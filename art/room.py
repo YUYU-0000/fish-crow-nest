@@ -112,15 +112,15 @@ for (qx,qy) in [(bx+7,by-6),(bx+8,by-8)]: px[qx,qy]=hx('#E6F3F6')
 rect(35,45,39,49,'#E9C46A'); rect(35,44,39,45,'#C0583F'); px[37,46]=hx('#F28A3A'); px[35,48]=hx('#C9A04A')
 # picture frame
 # string + nail
-px[101,3]=hx('#C9A04A')
-for k in range(1,7): px[101-k,3+k]=hx('#2C1A10'); px[101+k,3+k]=hx('#2C1A10')
-rect(92,10,111,25,'#2C1A10')
-rect(93,11,110,24,'#C08A4E'); rect(93,11,110,12,'#E0AE6C'); rect(93,11,94,24,'#D69E5C')   # bevel light
-rect(93,23,110,24,'#8A5A30'); rect(109,11,110,24,'#9A6638')                                # bevel dark
-rect(95,13,108,22,'#7A4E2C')
-rect(96,14,107,21,'#F6E7CC')
+px[101,5]=hx('#C9A04A')
+for k in range(1,7): px[101-k,5+k]=hx('#2C1A10'); px[101+k,5+k]=hx('#2C1A10')
+rect(92,12,111,27,'#2C1A10')
+rect(93,13,110,26,'#C08A4E'); rect(93,13,110,14,'#E0AE6C'); rect(93,13,94,26,'#D69E5C')   # bevel light
+rect(93,25,110,26,'#8A5A30'); rect(109,13,110,26,'#9A6638')                                # bevel dark
+rect(95,15,108,24,'#7A4E2C')
+rect(96,16,107,23,'#F6E7CC')
 heart=['.oo.oo.','oPPoPPo','oPPPPPo','.oPPPo.','..oPo..']
-draw(heart,{'o':'#7A2440','P':'#F07A8E'},98,15); px[97,15]=hx('#FFE27A'); px[106,19]=hx('#FFE27A')
+draw(heart,{'o':'#7A2440','P':'#F07A8E'},98,17); px[97,17]=hx('#FFE27A'); px[106,21]=hx('#FFE27A')
 # desk: thick top with edge, drawer + knob, shaded legs, grain
 rect(47,43,83,44,'#B47C50')            # top highlight
 rect(47,44,83,47,'#9E6C45')            # top
