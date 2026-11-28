@@ -42,6 +42,7 @@
   // 第二下才掉，有时撞一回没掉就退后再撞；在地上：直接过去
   // 用脑门顶开盖子（盖子弹出去），低头往罐口里一下一下地啄，吃完冒爱心走开，罐子和盖子都不管
   function fishEat(f, tries = 0) {
+    f.busy = 'props';
     const jar = byId('fishfood'), s = SURF.stand;
     if (jar.on === 'stand') {
       const DX = -6, DY = -15;                                           // 从站的地方蹦到柜门上：往左 6 格、往上 15 格
@@ -51,10 +52,12 @@
         f.pose.dy = Math.round(from[1] + (to[1] - from[1]) * k - Math.sin(k * Math.PI) * lift);
       };
       // 罐子掉下来：三成正好砸在她头上，不然掉在她身边吓她一跳（落地以后的事在 bonked、startled）
+      // 横着至少要快到弹起来再落回柜顶那一下（约 0.2 秒）已经出了柜子边，不然又落回柜顶上，她就一直撞下去
       const tumble = () => {
         if (jar.on !== 'stand') return;
         const hit = Nest.forced('bonk', () => chance(0.3));
-        Object.assign(jar, { on: 'fall', vx: ((hit ? f.x : f.x - 10) - cx(jar)) / 0.6, vy: -30 });
+        const clear = (s.x1 + 2 - cx(jar)) / 0.2;
+        Object.assign(jar, { on: 'fall', vx: Math.max(clear, ((hit ? f.x : f.x - 10) - cx(jar)) / 0.6), vy: -30 });
         if (hit) jar.bonk = { who: f, hit: f.guard(() => bonked(f)) };   // 中间被你拎走了就砸不到她（props.js）
         else jar.onLand = f.guard(() => startled(f));
       };

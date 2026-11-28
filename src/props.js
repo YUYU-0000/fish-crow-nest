@@ -206,11 +206,15 @@
     }
   }
   // 你拿着鱼食罐在鱼缸上方左右晃：每晃一下撒两三片；盖着的晃两下盖子先弹开
+  // 手抖不算：刚拎起来那半秒不算；甩一下要来回够 SWING 格、够快才算一下
+  const SHAKE_WAIT = 0.5, SWING = 6, SWING_SPEED = 60;
   function shake(p) {
+    if (Nest.clock - p.heldAt < SHAKE_WAIT || !overBowl(cx(p), p.y - p.h)) { p.swingFrom = cx(p); p.shakeDir = 0; return; }
     const dir = Math.sign(p.avx);
-    const turned = Math.abs(p.avx) > 40 && dir && dir !== p.shakeDir;
-    if (Math.abs(p.avx) > 40) p.shakeDir = dir;
-    if (!turned || !overBowl(cx(p), p.y - p.h)) return;
+    if (Math.abs(p.avx) < SWING_SPEED || dir === p.shakeDir) return;   // 太慢，或者还在往同一边甩
+    const far = Math.abs(cx(p) - p.swingFrom) >= SWING;
+    p.shakeDir = dir; p.swingFrom = cx(p);                             // 掉头了：从这儿算下一下
+    if (!far) return;                                                  // 甩的幅度太小，算手抖
     if (!p.open) {
       p.shakes = (p.shakes || 0) + 1;
       if (p.shakes < 2) return;
@@ -270,17 +274,29 @@
     }
   };
 
-  // ---------- 鼠标（hand.js 用 hit、pickUp、throwAt、poke） ----------
+  // ---------- 鼠标（hand.js 用 hit、center、pickUp、throwAt、poke） ----------
+  // 能点中的范围至少 HIT_W x HIT_H 格（以东西中心往外扩），小罐子、小绿植、盖子也好抓
+  const HIT_W = 7, HIT_H = 9;
+  const hitBox = (p) => {
+    const px = Math.max(1, (HIT_W - p.w) / 2), py = Math.max(1, (HIT_H - p.h) / 2);
+    return { x0: p.x - px, x1: p.x + p.w + px, y0: p.y - p.h - py, y1: p.y + py };
+  };
   let grabbed = null;
   api.handle = {
     hit(x, y) {
       grabbed = items.slice().reverse().find((p) => {
         if (p.on === 'nest') return Math.abs(x - NEST_SPOT.x - 2) <= 3 && Math.abs(y - NEST_SPOT.y) <= 3;   // 窝里那块布能掏出来
-        return free(p) && x >= p.x - 1 && x <= p.x + p.w && y >= p.y - p.h - 1 && y <= p.y;
+        const b = hitBox(p);
+        return free(p) && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
       }) || null;
       return !!grabbed;
     },
-    pickUp() { Object.assign(grabbed, { on: 'held', hop: 0, slide: 0 }); still(grabbed); },
+    center: () => (grabbed.on === 'nest' ? { x: NEST_SPOT.x + 2, y: NEST_SPOT.y } : { x: cx(grabbed), y: grabbed.y - grabbed.h / 2 }),
+    pickUp() {
+      Object.assign(grabbed, { on: 'held', hop: 0, slide: 0, heldAt: Nest.clock });
+      still(grabbed);
+      for (const c of Nest.creatures) if (c.busy === 'props') c.interrupt();   // 正在弄这些东西的那只：这件事算了
+    },
     throwAt(x, yTop, vx, vy) {
       const p = grabbed;
       Object.assign(p, { on: 'fall', x: x - p.w / 2, y: yTop + p.h, vx: vx * 0.6, vy: vy * 0.6 });
@@ -313,7 +329,13 @@
   });
   Nest.propsKit = kit;
   // 发呆时管不管这些东西（life.js 叫这个），安排了就返回 true；两只各自的在 props_crow.js、props_fish.js
-  api.decide = (c) => (c === Nest.fish ? api.fishDecide(c) : api.crowDecide(c));
+  // 安排上了就记一笔它在忙这些东西：你这时候拿走任何一样，它就不弄了（creature.js 的 interrupt）
+  api.decide = (c) => {
+    c.busy = 'props';
+    if (c === Nest.fish ? api.fishDecide(c) : api.crowDecide(c)) return true;
+    c.busy = null;
+    return false;
+  };
   api.items = items;
   api.demo = {                                                         // 出预览视频用（另外两个文件还会往里加）
     move(id, where, x) { const p = byId(id); Object.assign(p, { on: where, x, y: SURF[where].y, slide: 0 }); },

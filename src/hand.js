@@ -17,10 +17,13 @@
   };
 
   // 坐标都用画布里的像素（120x90）
+  // 按下去：点中好几样（比如缸里的小鱼身子挡着鱼食罐）就挑中心离鼠标最近的；一样近就按这个顺序：
+  // 亮片（最小）、两只里后画的、先画的、架上的东西
   hand.down = (x, y) => {
     hand.x = x; hand.y = y;
-    // 亮片最小，先试它；两只里后画的在上面，先试后画的
-    const who = [Nest.shineActs.handle, ...[...Nest.creatures].reverse(), Nest.props.handle].find((c) => c.hit(x, y));
+    const dist = (h) => { const c = h.center(); return Math.hypot(c.x - x, c.y - y); };
+    const hits = [Nest.shineActs.handle, ...[...Nest.creatures].reverse(), Nest.props.handle].filter((h) => h.hit(x, y));
+    const who = hits.reduce((best, h) => (!best || dist(h) < dist(best) ? h : best), null);
     if (!who) { hand.press = { x, y }; return false; }
     hand.pending = { who, x, y, t: Nest.clock };
     return true;

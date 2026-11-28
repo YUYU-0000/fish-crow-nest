@@ -35,6 +35,17 @@
     }
 
     setState(s) { this.state = s; this.t = 0; this.wig = 0; }
+    // 被打断：你把它正在弄的东西拿走了（props.js），这件事就算了：之前排好的都作废，嘴里叼的掉下去，
+    // 冒个问号；站在桌上、架上的先跳回地上再发呆。busy 是它在忙什么（'props' 在弄罐子盖子绿植），发呆时清掉
+    interrupt() {
+      if (!['idle', 'walk', 'hop', 'jump', 'act'].includes(this.state)) return;
+      this.task++;
+      this.then = null;
+      Nest.props.dropFrom(this);
+      Nest.fx.question(this.x + 2 * this.face, this.y - this.img.height - 6);
+      if (this.y < this.floor - 1) this.jumpTo(this.x, this.floor, 0.35, 4, () => this.idle());
+      else this.idle(Nest.rnd(0.8, 1.5));
+    }
     // 包一层：到时候还是同一件事才做，中间被拎起来过就不做了；alive() 问还算不算数
     guard(fn) {
       const task = this.task;
@@ -51,6 +62,7 @@
     // 在窝里坐下歇几秒，歇够了自己跳下来（updateSit）
     sitDown(sec) { this.setState('sit'); this.sitFor = sec; }
     idle(wait) {
+      this.busy = null;                                 // 手头的事做完了（busy 见 interrupt）
       this.setState('idle');
       this.y = this.floor;
       this.wait = wait ?? rnd(this.restMin, this.restMax);
@@ -373,6 +385,7 @@
       const b = this.box();
       return px >= b.x0 - 1 && px <= b.x1 + 1 && py >= b.y0 - 1 && py <= b.y1 + 1;
     }
+    center() { const b = this.box(); return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; }   // 跟别的东西挤在一块时比谁离鼠标近（hand.js）
 
     // ---------- 画 ----------
     onFloor() {

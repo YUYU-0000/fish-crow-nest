@@ -148,7 +148,7 @@
   // 布盖：啄两下把小绳啄松，叼住一扯，布盖滑下来搭在罐子旁边；木盖：叼起来放旁边
   function openJar(c, jar, then) {
     const lid = lidOf(jar), where = jar.on, beside = jar.x + jar.w + 1;
-    if (jar.open || lid.on !== 'jar') return then(c);
+    if (jar.open || lid.on !== 'jar' || !free(jar)) return then(c);
     if (jar.id === 'berry') {
       const peck = { d: 0.22, img: 'crow_lean', dy: -1, kick: 1, on: () => Nest.fx.add({ x: cx(jar), y: jar.y - jar.h, vy: -3, life: 0.3, color: '#C9A04A' }) };
       const up = { d: 0.22, img: null, dy: 0 };
@@ -235,6 +235,7 @@
   // 乌鸦哄她：跑过来歪头看一眼，挨过去蹭蹭，冒爱心；她停下不哭，眯眼；盖子还盖着就顺手用嘴顶开
   function comfort(c, f) {
     if (!f.crying || !c.isFree()) return;
+    c.busy = 'props';
     const side = f.x + 12 <= c.xMax ? 1 : -1;
     c.goTo(f.x + side * 12, () => {
       if (!f.crying) return c.idle();

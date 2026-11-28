@@ -75,7 +75,7 @@
     for (const [dx, dy] of [[-2, -2], [3, -2], [-2, 3], [3, 3], [0, -3]]) Nest.fx.add({ x: x + dx, y: y + dy, vy: -3, life: 0.35, color: '#FFF6C8' });
   };
 
-  // ---------- 鼠标：跟拎鱼和乌鸦同一套（hand.js 用 hit、pickUp、throwAt、poke） ----------
+  // ---------- 鼠标：跟拎鱼和乌鸦同一套（hand.js 用 hit、center、pickUp、throwAt、poke） ----------
   const spot = (s) => (s.state === 'hidden' ? { x: 98, y: 54 } : { x: s.x + 1, y: s.y + 1 });
   api.handle = {
     hit(x, y) {
@@ -84,6 +84,7 @@
       const p = spot(s);
       return Math.abs(x - p.x) <= 3 && Math.abs(y - p.y) <= 3;
     },
+    center: () => spot(S()),
     pickUp() {
       const s = S();
       if (s.state === 'hidden') Object.assign(s, { x: 97, y: 53 });             // 从窝里掏出来
