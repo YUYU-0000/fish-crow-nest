@@ -4,9 +4,8 @@
 // 窗帘只有乌鸦会拽：站在桌子左头，咬住右边那幅窗帘的下摆往后一扯
 // 图都是现成的：探身 crow_lean、拱 fish_push、平时那张；她定的：嘴一律不张开
 (() => {
-  const { chance } = Nest;
-  // 出预览视频时可以指定：Nest.wake.force 里的 lampAtBed、curtainAtBed、lightUp、darkDay
-  const roll = (p, key) => (key in Nest.wake.force ? Nest.wake.force[key] : chance(p));
+  // 出预览视频时可以在 Nest.force 里指定：lampAtBed、curtainAtBed、lightUp、darkDay
+  const { roll } = Nest;
   const seq = (...a) => Nest.acts.seq(...a);
   const room = () => Nest.room;
   const DESK = 43;                          // 桌面那一行

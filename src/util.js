@@ -4,6 +4,17 @@
   Nest.chance = (p) => Math.random() < p;
   Nest.other = (c) => (c === Nest.crow ? Nest.fish : Nest.crow);
 
+  // 随机走哪条路。出预览视频时可以在 Nest.force 里指定（键名写在各文件顶上），平时是空的，就按概率来
+  Nest.force = {};
+  Nest.roll = (p, key) => (key && key in Nest.force ? Nest.force[key] : Math.random() < p);
+  Nest.forced = (key, fallback) => (key in Nest.force ? Nest.force[key] : fallback());
+  // 按权重挑一个：opts = [[值, 权重], ...]
+  Nest.pick = (opts, key) => {
+    if (key && key in Nest.force) return Nest.force[key];
+    let r = Math.random() * opts.reduce((s, o) => s + o[1], 0);
+    return opts.find((o) => (r -= o[1]) < 0)[0];
+  };
+
   // 按程序里的时间过一会儿再做（不用 setTimeout：预览快进、电脑睡眠时也对得上）
   const timers = [];
   Nest.after = (sec, fn) => timers.push({ at: Nest.clock + sec, fn });

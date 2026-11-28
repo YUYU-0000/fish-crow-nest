@@ -142,8 +142,7 @@
   life.lampOn = (by) => {
     for (const c of Nest.creatures) {
       if (c.state !== 'sleep' || c.napUntil || !bedtime(c)) continue;
-      const wakes = 'lampWake' in Nest.wake.force ? Nest.wake.force.lampWake : chance(0.5);   // 出预览视频时可以指定
-      if (wakes && life.wake(c, 'lamp', { user: by === 'user' })) continue;
+      if (Nest.roll(0.5, 'lampWake') && life.wake(c, 'lamp', { user: by === 'user' })) continue;
       Nest.wake.dazzled(c);
     }
   };

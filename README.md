@@ -41,7 +41,7 @@
 - main.js：窗口（大小、位置、置顶、拖动、更新）
 - preload.js：窗口和画面之间传话
 - index.html、style.css：画面和右键菜单的样子
-- src/assets.js 读图，util.js 几个小工具，room.js 房间和天色，ambient.js 屋里自己会动的小东西（灰、泡泡、热气、灯晕、窗外、窗帘、相框），fx.js 小粒子（灰、水花、z），creature.js 鱼和乌鸦共用的身体（蹦、拎、丢、进缸、睡窝、窝里玩），life.js 作息和两只怎么互相跟着，acts.js 编排好的小段动作（整理窝、打滚、盖被子、一起挤、鱼缸里护着他和逗他），shine.js 亮片（藏、翻出来看、小鱼拱着玩、偷偷翻出来、送给她沉到缸底），reactions.js 小动作和点击反应，wake.js 半夜被吵醒、睡觉被吵、两只一起醒着，chores.js 自己调灯和窗帘，light.js 照 room.py 算每一格的明暗，props.js 能拿起来的小物件（样子在 props_art.js，art/props.py 导出），meet.js 两只碰面的互动，crow.js 乌鸦，fish.js 小鱼，hand.js 屋里的鼠标，ui.js 拖窗口和菜单，main.js 主循环
+- src/assets.js 读图，util.js 几个小工具（含出预览视频时指定走向的 Nest.force），room.js 房间和天色，ambient.js 屋里自己会动的小东西（灰、泡泡、热气、灯晕、窗外、窗帘、相框），fx.js 小粒子（灰、水花、z），creature.js 鱼和乌鸦共用的身体（蹦、拎、丢、进缸、睡窝、窝里玩），life.js 作息和两只怎么互相跟着，acts.js 编排好的小段动作（整理窝、打滚、盖被子、一起挤、鱼缸里护着他和逗他），shine.js 亮片（藏、翻出来看、小鱼拱着玩、偷偷翻出来、送给她沉到缸底），reactions.js 小动作和点击反应，wake.js 半夜被吵醒、睡觉被吵、两只一起醒着，chores.js 自己调灯和窗帘，light.js 照 room.py 算每一格的明暗，props.js 能拿起来的小物件本身（摆放、掉落、拖、存、撒鱼食；样子在 props_art.js，art/props.py 导出），props_crow.js 乌鸦收拾、吃、开盖找盖子、撒鱼食、哄她，props_fish.js 小鱼拱着玩、撞柜子吃鱼食、被砸哭，meet.js 两只碰面的互动，crow.js 乌鸦，fish.js 小鱼，hand.js 屋里的鼠标，ui.js 拖窗口和菜单，main.js 主循环
 - assets/：程序用的图，由 art/export.py 导出
 
 ## 说明

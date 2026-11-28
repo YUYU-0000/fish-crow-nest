@@ -13,14 +13,9 @@
   const bedPose = (c) => (c.floorBed ? ground : inNest);          // 睡着的那只：窝里还是地毯上
   const asleep = (c) => c.state === 'sleep';
   const asleepInNest = (c) => asleep(c) && !c.floorBed;
-  // 出预览视频时可以指定走哪条路：Nest.wake.force = { leave, nudge, nudgeWake, pullWake, startle, lampWake,
-  //   coax, back, backDelay, grumpy, grumpyKind, notice, together, togetherKind, lampOffNest；调灯的几个见 chores.js }
-  const roll = (p, key) => (key in Nest.wake.force ? Nest.wake.force[key] : chance(p));
-  const pick = (opts, key) => {
-    if (key && key in Nest.wake.force) return Nest.wake.force[key];
-    let r = Math.random() * opts.reduce((s, o) => s + o[1], 0);
-    return opts.find((o) => (r -= o[1]) < 0)[0];
-  };
+  // 出预览视频时可以在 Nest.force 里指定走哪条路：leave, nudge, nudgeWake, pullWake, startle, lampWake,
+  //   coax, back, backDelay, grumpy, grumpyKind, notice, together, togetherKind, lampOffNest
+  const { roll, pick } = Nest;
 
   const RUG = { crow: 27, fish: 37 };                             // 赌气去地毯上睡的位置
   const drowsy = (c) => c.drowsyName;
@@ -101,7 +96,7 @@
     ];
   };
 
-  const wake = { force: {} };
+  const wake = {};
 
   // ---------- 醒法 ----------
   const STARTS = {
@@ -307,7 +302,7 @@
   // 地毯上那只等吵它的睡着了，一半时候过一会儿迷迷糊糊爬回窝里，挨着躺下；不然睡到天亮
   function maybeComeBack(s) {
     if (!roll(0.5, 'back')) return;
-    Nest.after(Nest.wake.force.backDelay ?? rnd(20, 60), () => { if (asleep(s) && s.floorBed && life().sleepy(s)) backToNest(s); });
+    Nest.after(Nest.forced('backDelay', () => rnd(20, 60)), () => { if (asleep(s) && s.floorBed && life().sleepy(s)) backToNest(s); });
   }
   function backToNest(s) {
     s.floorBed = false;
