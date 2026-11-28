@@ -1,16 +1,16 @@
 // 小鱼和乌鸦的桌面小窝：Electron 主进程
 // 窗口结构参考了 cyber-nest（MIT，tweetyluckless）
-const { app, BrowserWindow, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, net } = require('electron');
+const { execFile } = require('child_process');
+const os = require('os');
 const path = require('path');
 const fs = require('fs');
 
-// 窗口 = 4:3 的画面 + 一圈边框（每边 3px 深色 + 1px 亮线）
-// 默认画面 288 宽（原来 480 的五分之三）；只能拖四个角缩放，自己算比例
+// 窗口 = 4:3 的画面 + 一圈边框（每边 3px 深色 + 1px 亮线），先固定大小
+// 画面 288x216（原来 480x360 的五分之三）；缩放以后再做
 const EDGE = 4;
-const DEF_W = 288 + EDGE * 2;
-const MIN_W = 180, MAX_W = 960;
-const hOf = (w) => Math.round((w - EDGE * 2) * 3 / 4) + EDGE * 2;
-const clampW = (w) => Math.min(MAX_W, Math.max(MIN_W, Math.round(w)));
+const W = 288 + EDGE * 2;
+const H = 216 + EDGE * 2;
 
 let win;
 const prefsFile = () => path.join(app.getPath('userData'), 'window.json');
@@ -24,7 +24,7 @@ function savePrefs(patch) {
 // 默认的 floating 级别在 Windows 上设了不生效，换成 screen-saver 级别（cyber-nest 踩过的坑）
 function setPinned(on) { win.setAlwaysOnTop(on, 'screen-saver'); }
 
-function startPos(prefs, W, H) {
+function startPos(prefs) {
   const { workArea: a } = screen.getPrimaryDisplay();
   const fallback = { x: a.x + a.width - W - 24, y: a.y + a.height - H - 24 };
   if (prefs.x == null) return fallback;
@@ -36,9 +36,8 @@ function startPos(prefs, W, H) {
 
 function createWindow() {
   const prefs = loadPrefs();
-  const W = clampW(prefs.w || DEF_W), H = hOf(W);
   win = new BrowserWindow({
-    ...startPos(prefs, W, H),
+    ...startPos(prefs),
     width: W,
     height: H,
     useContentSize: true,
@@ -66,34 +65,46 @@ function createWindow() {
 ipcMain.on('win:quit', () => app.quit());
 
 // 按住屋里拖窗口：记下起点，之后按鼠标挪了多少就挪多少
+// 每次都连宽高一起设死；只设位置的话，Windows 缩放不是 100% 时窗口会越拖越大
 let start = null;
 ipcMain.on('win:grab', (_e, sx, sy) => {
-  const b = win.getBounds();
-  start = { sx, sy, ...b };
+  const [x, y] = win.getPosition();
+  start = { sx, sy, x, y };
 });
 ipcMain.on('win:drag', (_e, sx, sy) => {
   if (!start) return;
-  win.setPosition(Math.round(start.x + sx - start.sx), Math.round(start.y + sy - start.sy));
-});
-// 拖角缩放：对角那个点不动，宽度跟着鼠标，高度按 4:3 算
-ipcMain.on('win:resize', (_e, corner, sx, sy) => {
-  if (!start) return;
-  const dx = sx - start.sx, dy = sy - start.sy;
-  const left = corner.includes('l'), top = corner.includes('t');
-  const byX = start.width + (left ? -dx : dx);
-  const byY = start.width + (top ? -dy : dy) * 4 / 3;
-  const w = clampW(Math.max(byX, byY));
-  const h = hOf(w);
-  const x = left ? start.x + start.width - w : start.x;
-  const y = top ? start.y + start.height - h : start.y;
-  win.setBounds({ x, y, width: w, height: h });
+  win.setBounds({ x: Math.round(start.x + sx - start.sx), y: Math.round(start.y + sy - start.sy), width: W, height: H });
 });
 ipcMain.on('win:release', () => {
   if (!start || !win) return;
   start = null;
-  const b = win.getBounds();
-  savePrefs({ x: b.x, y: b.y, w: b.width });
+  const [x, y] = win.getPosition();
+  savePrefs({ x, y });
 });
+
+// 右键"更新"：从 GitHub 下最新的压缩包，解压后覆盖程序文件（node_modules 不动），再重开
+const ZIP_URL = 'https://codeload.github.com/YUYU-0000/fish-crow-nest/zip/refs/heads/main';
+const ps = (s) => "'" + s.replace(/'/g, "''") + "'";
+ipcMain.handle('app:update', async () => {
+  try {
+    const res = await net.fetch(ZIP_URL);
+    if (!res.ok) throw new Error('下载失败 ' + res.status);
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nest-'));
+    const zip = path.join(tmp, 'new.zip');
+    fs.writeFileSync(zip, Buffer.from(await res.arrayBuffer()));
+    const out = path.join(tmp, 'x');
+    const cmd = `Expand-Archive -Force -LiteralPath ${ps(zip)} -DestinationPath ${ps(out)}; ` +
+      `Copy-Item -Recurse -Force -Path (Join-Path ${ps(path.join(out, 'fish-crow-nest-main'))} '*') -Destination ${ps(__dirname)}`;
+    await new Promise((ok, bad) => execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd],
+      { windowsHide: true }, (err) => (err ? bad(err) : ok())));
+    fs.rmSync(tmp, { recursive: true, force: true });
+    setTimeout(() => { app.relaunch(); app.quit(); }, 600);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, msg: String(e.message || e) };
+  }
+});
+
 ipcMain.handle('win:isPinned', () => win?.isAlwaysOnTop());
 ipcMain.handle('win:togglePin', () => {
   const pinned = !win.isAlwaysOnTop();

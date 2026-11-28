@@ -133,8 +133,19 @@
   });
   mPin.onclick = async () => { if (desk) mPin.classList.toggle('on', await desk.togglePin()); };
   document.getElementById('mQuit').onclick = () => desk && desk.quit();
+  const mUpdate = document.getElementById('mUpdate');
+  mUpdate.onclick = async () => {
+    if (!desk || mUpdate.disabled) return;
+    mUpdate.disabled = true;
+    mUpdate.textContent = '更新中…';
+    const r = await desk.update();
+    if (r.ok) { mUpdate.textContent = '好了，重开'; return; }
+    mUpdate.textContent = '更新失败';
+    console.warn(r.msg);
+    setTimeout(() => { mUpdate.textContent = '更新'; mUpdate.disabled = false; }, 3000);
+  };
 
-  // ---------- 拖窗口、拖角缩放 ----------
+  // ---------- 拖窗口 ----------
   // 现在按住屋里哪里都是拖窗口；以后能拎鱼和乌鸦了，按在它们身上就改成拎它们
   function hold(el, onMove) {
     el.addEventListener('pointerdown', (ev) => {
@@ -154,7 +165,6 @@
     });
   }
   hold(cvs, (x, y) => desk.drag(x, y));
-  for (const c of document.querySelectorAll('.corner')) hold(c, (x, y) => desk.resize(c.dataset.c, x, y));
 
   // ---------- 启动 ----------
   Promise.all(names.map(load)).then(() => {

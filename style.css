@@ -29,12 +29,6 @@ body {
   cursor: grab;
 }
 #room:active { cursor: grabbing; }
-/* 四个角：看不见，鼠标移上去变缩放箭头 */
-.corner { position: fixed; width: 14px; height: 14px; z-index: 2; }
-.corner[data-c=tl] { left: 0; top: 0; cursor: nwse-resize; }
-.corner[data-c=br] { right: 0; bottom: 0; cursor: nwse-resize; }
-.corner[data-c=tr] { right: 0; top: 0; cursor: nesw-resize; }
-.corner[data-c=bl] { left: 0; bottom: 0; cursor: nesw-resize; }
 /* 右键菜单：照 cyber-nest 的方块按钮，换成木头色 */
 #menu {
   position: fixed;
