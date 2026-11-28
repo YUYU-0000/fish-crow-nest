@@ -20,6 +20,7 @@
     Nest.clock += dt;
     Nest.hand.update();
     Nest.room.update(dt);
+    Nest.ambient.update(dt);                          // 屋里自己会动的小东西
     for (const c of Nest.creatures) c.update(dt);
     Nest.shineActs.follow();                          // 谁叼着亮片，亮片就跟着谁的嘴
     Nest.runTimers();                                 // 到点该做的小事（吐泡泡、冒爱心之类）
@@ -30,6 +31,7 @@
   function render() {
     Nest.room.draw(bgctx);
     ctx.drawImage(bg, 0, 0);
+    Nest.ambient.draw(ctx, bg);
     Nest.shineActs.draw(ctx, 'back');                 // 沉在缸底的亮片
     // 窝里的先画，盖上窝的前沿；其余的按站得靠前的后画，拎在手里的最后画
     const nest = Nest.creatures.filter((c) => c.inNest());
