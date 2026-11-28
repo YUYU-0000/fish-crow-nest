@@ -96,3 +96,15 @@ for who, states in HELD.items():
         for t in range(n):
             sheet.paste(H_[fn](t), (t * 32, j * 32))
     sheet.save(os.path.join(OUT, f'held_{who}.png'))
+
+
+# ---------- 睡觉闭眼（sleep.py 定稿） ----------
+def edit(rows, pts):
+    g = [list(r) for r in rows]
+    for (x, y, ch) in pts:
+        g[y][x] = ch
+    return [''.join(r) for r in g]
+
+
+spr(edit(crow + [F_BOTH], [(10, 3, 'B'), (11, 3, 'B'), (10, 4, 'K'), (11, 4, 'K')]), cc).save(os.path.join(OUT, 'crow_shut.png'))
+spr(edit(G['fish'], [(4, 3, 'O'), (5, 3, 'O'), (4, 4, 'K'), (5, 4, 'K')]), G['fc']).save(os.path.join(OUT, 'fish_shut.png'))

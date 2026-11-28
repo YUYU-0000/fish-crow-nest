@@ -11,6 +11,12 @@
   const HURRY = 45;          // 超过这么远就赶路
 
   class Crow extends Nest.Creature {
+    // 睡着了偶尔冒 z，隔一阵冒个小爱心
+    sleepExtras(dt) {
+      if (Math.random() < 0.02 * dt * 32) Nest.fx.z(this.x + 4, this.y - 16);
+      this.heartT = (this.heartT || 0) + dt;
+      if (this.heartT > 2.5) { this.heartT = 0; Nest.fx.heart(this.x - 8, this.y - 15); }
+    }
     chooseGait(dist) { return dist > HURRY ? 'hop' : 'walk'; }
     updateGait(dt) {
       this.t += dt;
@@ -28,10 +34,14 @@
   }
 
   Nest.crow = new Crow({
-    name: 'crow', spriteName: 'crow', nativeFace: 1,
+    name: 'crow', spriteName: 'crow', shutName: 'crow_shut', nativeFace: 1,
     x: 40, floor: 78, xMin: 12, xMax: 108, restMin: 1.5, restMax: 5,
     hop: { seq: [0, 0, 1, 2, 2, 3, 4, 5, 5], step: 0.085, speed: 30 },
     // 拎起来：挣扎、装死、生气、享受、啄手；挣扎、生气、啄手算活泼
     held: { sheet: 'held_crow', counts: [40, 12, 4, 12, 4], lively: [0, 2, 4] },
+    // 被丢进鱼缸：扑腾着跳出来，落地甩水
+    bowl: { flail: true, outX: 64 },
+    // 窝：走到 approach 再跳进去，睡在 (x, y)，脸朝左
+    nest: { approach: 92, x: 108, y: 59, h: 12, face: -1 },
   });
 })();

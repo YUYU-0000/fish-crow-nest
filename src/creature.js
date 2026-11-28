@@ -1,116 +1,221 @@
-// 小鱼和乌鸦共用的身体：走、蹦、被拎着、被丢出去落地弹
-// 数值照 art/NOTES.md 和 art/held_anim.py、art/throw.py
+// 小鱼和乌鸦共用的身体
+// 会的：走（各自走法）、蹦着走、跳到某处、被拎着、被丢出去落地弹、进鱼缸、睡窝
+// 数值照 art/NOTES.md 和 art/ 里的定稿脚本（held_anim、throw、bowl、sleep）
 (() => {
   const W = 120;
   const rnd = (a, b) => a + Math.random() * (b - a);
 
-  // 蹦一下：(横向缩放, 纵向缩放, 离地高度)，蹲、拉长起跳、最高、下落拉长、落地压扁、回弹
+  // 蹦一下：(横向缩放, 纵向缩放, 离地高度)：蹲、拉长起跳、最高、下落拉长、落地压扁、回弹
   const HOP = [[1.2, 0.8, 0], [0.9, 1.15, 3], [1, 1, 7], [0.92, 1.1, 4], [1.25, 0.75, 0], [1.05, 0.95, 0]];
-
-  // 被拎着：t 每 6/32 秒走一格；刚拎起弹一下；活泼的状态抖得快、一秒翻两次
-  const HELD_TICK = 6 / 32;
-
-  // 丢出去
+  const HELD_TICK = 6 / 32;   // 拎着的动画每格秒数
   const GRAV = 260;
   const X_MIN = 8, X_MAX = W - 8;
+  const WATER = 'rgba(111,178,204,0.28)';
+
+  // 一块小画布，用来给泡在水里的身子上一层水色
+  const tmp = document.createElement('canvas');
+  tmp.width = tmp.height = 48;
+  const tctx = tmp.getContext('2d');
+  tctx.imageSmoothingEnabled = false;
 
   class Creature {
     constructor(o) {
       Object.assign(this, o);
-      this.state = 'idle';
-      this.wait = rnd(0.5, 2);
-      this.face = 1;          // 1 朝右，-1 朝左
-      this.t = 0;
-      this.y = this.floor;    // 脚底所在行
-      this.vx = 0; this.vy = 0;
-      this.sq = 0; this.sqv = 0;
+      this.y = this.floor;      // 脚底所在行，什么状态都用它
+      this.face = 1;            // 1 朝右，-1 朝左
+      this.vx = this.vy = 0;
+      this.sq = this.sqv = 0;   // 压扁弹簧
+      this.wig = 0;             // 抖动的横向偏移
+      this.then = null;         // 走到地方以后要做的事
+      this.idle(rnd(0.5, 2));
     }
 
-    get sprite() { return Nest.img[this.spriteName]; }
-
-    // 现在身子占的框，给鼠标点中用
-    box() {
-      const s = this.sprite;
-      const lift = this.state === 'hop' ? HOP[this.hopFrame()][2] : 0;
-      const bottom = (this.state === 'fall' ? this.y : this.floor) - lift;
-      return { x0: this.x - s.width / 2, x1: this.x + s.width / 2, y0: bottom - s.height, y1: bottom };
-    }
-    hit(px, py) {
-      if (this.state === 'held') return false;
-      const b = this.box();
-      return px >= b.x0 - 1 && px <= b.x1 + 1 && py >= b.y0 - 1 && py <= b.y1 + 1;
+    setState(s) { this.state = s; this.t = 0; this.wig = 0; }
+    idle(wait) {
+      this.setState('idle');
+      this.y = this.floor;
+      this.wait = wait ?? rnd(this.restMin, this.restMax);
     }
 
-    // ---------- 平时：发呆一会儿，挑个地方走过去 ----------
-    pickTarget() {
+    // ---------- 拿主意 ----------
+    think() {
+      if (Nest.room.sleepy()) return this.goToBed();
+      this.wander();
+    }
+    wander() {
       let tx;
       do { tx = rnd(this.xMin, this.xMax); } while (Math.abs(tx - this.x) < 15);
-      this.tx = tx;
-      this.face = tx > this.x ? 1 : -1;
-      this.t = 0;
-      this.state = this.chooseGait(Math.abs(tx - this.x));
+      this.goTo(tx);
     }
-    arrive() {
-      this.state = 'idle';
-      this.wait = rnd(this.restMin, this.restMax);
+    goToBed() {
+      const n = this.nest;
+      this.goTo(n.approach, () => this.jumpTo(n.x, n.y, 0.5, n.h, () => this.settle(), true));
+    }
+
+    // ---------- 地上走 ----------
+    goTo(tx, then = null) {
+      this.tx = tx;
+      this.then = then;
+      if (Math.abs(tx - this.x) < 1) return this.arrive();
+      this.face = tx > this.x ? 1 : -1;
+      this.setState(this.chooseGait(Math.abs(tx - this.x)));
     }
     reached() { return (this.x - this.tx) * this.face >= 0; }
-
-    hopFrame() {
-      return this.hop.seq[Math.floor(this.t / this.hop.step) % this.hop.seq.length];
+    arrive() {
+      const next = this.then;
+      this.then = null;
+      if (next) next(); else this.idle();
     }
+
+    hopFrame() { return this.hop.seq[Math.floor(this.t / this.hop.step) % this.hop.seq.length]; }
     updateHop(dt) {
       this.t += dt;
-      // 只有离地的时候往前挪
-      if (HOP[this.hopFrame()][2] > 0) this.x += this.face * this.hop.speed * dt;
-      const cycleEnd = Math.floor(this.t / this.hop.step) % this.hop.seq.length === 0;
-      if (this.reached()) { this.x = this.tx; if (cycleEnd) this.arrive(); }
+      if (HOP[this.hopFrame()][2] > 0) this.x += this.face * this.hop.speed * dt;   // 离地时才往前
+      if (!this.reached()) return;
+      this.x = this.tx;
+      if (Math.floor(this.t / this.hop.step) % this.hop.seq.length === 0) this.arrive();  // 蹦完这一下再停
+    }
+
+    // ---------- 跳到某处（进出鱼缸、上下窝） ----------
+    jumpTo(tx, ty, dur, h, then, toNest = false) {
+      this.setState('jump');
+      this.jump = { fx: this.x, fy: this.y, tx, ty, dur, h, then, toNest };
+      this.face = tx > this.x ? 1 : tx < this.x ? -1 : this.face;
+    }
+    updateJump(dt) {
+      const j = this.jump;
+      this.t += dt;
+      const k = Math.min(1, this.t / j.dur);
+      this.x = j.fx + (j.tx - j.fx) * k;
+      this.y = j.fy + (j.ty - j.fy) * k - Math.sin(k * Math.PI) * j.h;
+      if (k < 1) return;
+      this.sqv += 6;
+      if (j.ty >= this.floor - 1) Nest.fx.dust(this.x, this.floor, 4);
+      j.then();
     }
 
     // ---------- 拎起、丢出 ----------
     pickUp() {
-      this.state = 'held';
-      this.heldT = 0;
+      this.setState('held');
+      this.then = null;
       this.heldKind = Math.floor(Math.random() * this.held.counts.length);
     }
     throwAt(x, yTop, vx, vy) {
-      this.state = 'fall';
+      this.setState('fall');
       this.x = x;
-      this.y = yTop + this.sprite.height;
+      this.y = yTop + this.img.height;
       this.vx = vx; this.vy = vy;
-      this.face = vx > 5 ? 1 : vx < -5 ? -1 : this.face;
+      if (Math.abs(vx) > 5) this.face = Math.sign(vx);
     }
     updateFall(dt) {
       this.vy += GRAV * dt;
       this.x += this.vx * dt;
       this.y += this.vy * dt;
       this.vx *= 0.998;
-      if (this.x < X_MIN || this.x > X_MAX) {        // 撞墙弹回来
+      if (Nest.inBowl(this.x, this.y - 4) && this.vy > 0) return this.dunk(2.2);   // 掉进鱼缸
+      if (this.x < X_MIN || this.x > X_MAX) {                                     // 撞墙
         this.x = Math.max(X_MIN, Math.min(X_MAX, this.x));
         this.sqv += Math.min(4, Math.abs(this.vx) / 120);
         this.vx = -this.vx * 0.6;
       }
-      const top = this.y - this.sprite.height;
-      if (top < 2 && this.vy < 0) {                   // 撞到天花板也弹回来，不飞出画面
-        this.y = 2 + this.sprite.height;
+      if (this.y - this.img.height < 2 && this.vy < 0) {                          // 撞天花板
+        this.y = 2 + this.img.height;
         this.sqv += Math.min(4, -this.vy / 120);
         this.vy = -this.vy * 0.5;
       }
-      if (this.y >= this.floor) {                     // 落地：够快就弹起来，扬点灰
+      if (this.y >= this.floor) {                                                 // 落地，够快就弹
         this.y = this.floor;
         if (this.vy > 45) {
           this.sqv += Math.min(11, this.vy / 22);
-          const n = Math.min(8, Math.round(this.vy / 30));
-          for (let i = 0; i < n; i++) {
-            const side = i % 2 ? 1 : -1;
-            Nest.dust.push({ x: this.x + side * (3 + Math.random() * 5), y: this.y - 1, life: 0.5, rise: 3 + Math.random() * 5 });
-          }
+          Nest.fx.dust(this.x, this.y, Math.min(8, Math.round(this.vy / 30)));
           this.vy = -this.vy * 0.55;
           this.vx *= 0.8;
         } else {
           this.vx = this.vy = 0;
-          this.arrive();
+          this.idle();
         }
+      }
+    }
+
+    // ---------- 鱼缸 ----------
+    // 掉进水里：鱼游一会儿，乌鸦扑腾着出来；swim 是鱼在水里待几秒
+    dunk(swim) {
+      const b = Nest.BOWL;
+      Nest.fx.splash(this.x, b.y - b.r + 3, 14);
+      this.sqv += 5;
+      this.y = b.y + 6;
+      this.setState(this.bowl.flail ? 'flail' : 'swim');
+      this.swimFor = swim;
+    }
+    updateWater(dt) {
+      const b = Nest.BOWL;
+      this.t += dt;
+      if (this.state === 'swim') {
+        this.x = b.x + Math.sin(this.t * 1.6) * 2.5;
+        this.y = b.y + 6 + Math.sin(this.t * 3.1) * 1.2;
+        this.face = Math.cos(this.t * 1.6) < 0 ? -1 : 1;
+        if (Math.random() < 0.06 * dt * 32) Nest.fx.bubble(this.x + this.face * 6, this.y - 6);
+        if (this.t > this.swimFor) this.leaveBowl(8);
+      } else {
+        this.wig = Math.round(Math.sin(this.t * 22));
+        this.face = Math.floor(this.t * 2) % 2 ? -1 : 1;
+        this.y = b.y + 5 + Math.sin(this.t * 9);
+        if (Math.random() < 0.35 * dt * 32) Nest.fx.splash(this.x, b.y - b.r + 2, 1);
+        if (this.t > 1.4) this.leaveBowl(10);
+      }
+    }
+    leaveBowl(n) {
+      const b = Nest.BOWL;
+      Nest.fx.splash(this.x, b.y - b.r + 3, n);
+      this.jumpTo(this.bowl.outX, this.floor, 0.55, 16, () => (this.bowl.flail ? this.shake() : this.idle()));
+    }
+    shake() { this.setState('shake'); }
+    updateShake(dt) {
+      this.t += dt;
+      if (this.t < 1) {
+        this.wig = Math.round(Math.sin(this.t * 30));
+        if (Math.random() < 0.5 * dt * 32) Nest.fx.drop(this.x, this.y - 8);
+      } else {
+        this.sqv += 4;
+        this.idle();
+      }
+    }
+
+    // ---------- 睡窝 ----------
+    settle() { this.setState('settle'); this.face = this.nest.face; }
+    updateSleep(dt) {
+      this.t += dt;
+      if (this.state === 'settle' && this.t > 0.8) this.setState('sleep');
+      if (this.state === 'sleep') {
+        this.sq = Math.sin(this.t * 2.2) * 0.06;     // 呼吸
+        this.sleepExtras?.(dt);
+      }
+      if (!Nest.room.sleepy()) {                     // 天亮了，跳下来
+        this.sq = 0;
+        this.jumpTo(this.nest.approach, this.floor, 0.45, 10, () => this.idle());
+      }
+    }
+    inNest() {
+      return this.state === 'settle' || this.state === 'sleep' ||
+        (this.state === 'jump' && this.jump.toNest && this.t > this.jump.dur * 0.55);
+    }
+
+    // ---------- 每帧 ----------
+    update(dt) {
+      if (this.state !== 'sleep') this.updateSquash(dt);
+      switch (this.state) {
+        case 'idle':
+          this.wait -= dt;
+          if (this.wait <= 0) this.think();
+          break;
+        case 'hop': this.updateHop(dt); break;
+        case 'jump': this.updateJump(dt); break;
+        case 'held': this.t += dt; break;
+        case 'fall': this.updateFall(dt); break;
+        case 'swim': case 'flail': this.updateWater(dt); break;
+        case 'shake': this.updateShake(dt); break;
+        case 'settle': case 'sleep': this.updateSleep(dt); break;
+        default: this.updateGait(dt);
       }
     }
     updateSquash(dt) {
@@ -120,27 +225,26 @@
       if (Math.abs(this.sq) < 0.004 && Math.abs(this.sqv) < 0.05) this.sq = this.sqv = 0;
     }
 
-    update(dt) {
-      this.updateSquash(dt);
-      switch (this.state) {
-        case 'idle':
-          this.wait -= dt;
-          if (this.wait <= 0) this.pickTarget();
-          break;
-        case 'hop': this.updateHop(dt); break;
-        case 'held': this.heldT += dt; break;
-        case 'fall': this.updateFall(dt); break;
-        default: this.updateGait(dt);
-      }
+    // ---------- 鼠标点中 ----------
+    get img() { return Nest.img[this.state === 'sleep' ? this.shutName : this.spriteName]; }
+    box() {
+      const s = this.img;
+      const lift = this.state === 'hop' ? HOP[this.hopFrame()][2] : 0;
+      const bottom = this.y - lift;
+      return { x0: this.x - s.width / 2, x1: this.x + s.width / 2, y0: bottom - s.height, y1: bottom };
+    }
+    hit(px, py) {
+      if (this.state === 'held') return false;
+      const b = this.box();
+      return px >= b.x0 - 1 && px <= b.x1 + 1 && py >= b.y0 - 1 && py <= b.y1 + 1;
     }
 
     // ---------- 画 ----------
-    shadow(ctx) {
-      if (this.state === 'held') return;
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
-      ctx.fillRect(Math.round(this.x) - 5, this.floor, 10, 1);
+    onFloor() {
+      return ['idle', 'walk', 'hop', 'fall', 'shake'].includes(this.state) ||
+        (this.state === 'jump' && this.jump.ty >= this.floor - 1);
     }
-    // 以 (ax, ay) 为准点画图：缩放、翻转都绕着它
+    // 以 (ax, ay) 为准点画：缩放、翻转都绕着它
     blit(ctx, im, sx0, sy0, w, h, ax, ay, ox, oy, scaleX, scaleY, flip) {
       const dw = Math.max(1, Math.round(w * scaleX)), dh = Math.max(1, Math.round(h * scaleY));
       const left = Math.round(ax - ox * dw / w), top = Math.round(ay - oy * dh / h);
@@ -150,37 +254,52 @@
       ctx.restore();
     }
     drawBody(ctx, lift, scaleX, scaleY) {
-      const s = this.sprite;
+      const s = this.img;
       const flip = this.face !== this.nativeFace;
-      const bottom = (this.state === 'fall' ? this.y : this.floor) - lift;
-      this.blit(ctx, s, 0, 0, s.width, s.height, this.x, bottom, s.width / 2, s.height, scaleX, scaleY, flip);
+      const ax = this.x + this.wig, ay = this.y - lift;
+      if (this.state !== 'swim' && this.state !== 'flail') {
+        return this.blit(ctx, s, 0, 0, s.width, s.height, ax, ay, s.width / 2, s.height, scaleX, scaleY, flip);
+      }
+      // 泡在水里：先画到小画布，盖一层水色，只留在缸里的那部分
+      tctx.clearRect(0, 0, 48, 48);
+      const ox = Math.round(ax) - 24, oy = Math.round(ay) - 40;
+      this.blit(tctx, s, 0, 0, s.width, s.height, ax - ox, ay - oy, s.width / 2, s.height, scaleX, scaleY, flip);
+      const b = Nest.BOWL;
+      tctx.save();
+      tctx.globalCompositeOperation = 'source-atop';
+      tctx.beginPath();
+      tctx.arc(b.x - ox + 0.5, b.y - oy + 0.5, b.r - 1, 0, Math.PI * 2);
+      tctx.clip();
+      tctx.fillStyle = WATER;
+      tctx.fillRect(0, b.y - 6 - oy, 48, 48);      // 水面以下
+      tctx.restore();
+      ctx.drawImage(tmp, ox, oy);
     }
     drawHeld(ctx) {
-      const sec = this.heldT;
-      const n = this.held.counts[this.heldKind];
-      const frame = Math.floor(sec / HELD_TICK) % n;
+      const sec = this.t;
+      const frame = Math.floor(sec / HELD_TICK) % this.held.counts[this.heldKind];
       const lively = this.held.lively.includes(this.heldKind);
-      const sq = -0.3 * Math.exp(-sec * 5) * Math.cos(sec * 15);
-      const scaleX = (1 + sq * 0.8) * 0.94, scaleY = (1 - sq) * 1.08;
+      const sq = -0.3 * Math.exp(-sec * 5) * Math.cos(sec * 15);   // 刚拎起弹一下
       const wig = Math.round(Math.sin(sec * (lively ? 22 : 6)));
-      const flip = lively && Math.floor(sec * 2) % 2 === 1;
+      const flip = lively && Math.floor(sec * 2) % 2 === 1;          // 活泼的一秒翻两次
       // 鼠标捏在后颈：格子里 (16, 7)
       this.blit(ctx, Nest.img[this.held.sheet], frame * 32, this.heldKind * 32, 32, 32,
-        Nest.hand.x + wig, Nest.hand.y, 16, 7, scaleX, scaleY, flip);
+        Nest.hand.x + wig, Nest.hand.y, 16, 7, (1 + sq * 0.8) * 0.94, (1 - sq) * 1.08, flip);
     }
     draw(ctx) {
-      this.shadow(ctx);
+      if (this.onFloor()) {
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(Math.round(this.x) - 5, this.floor, 10, 1);
+      }
       if (this.state === 'held') return this.drawHeld(ctx);
       if (this.state === 'hop') {
         const [hx, hy, lift] = HOP[this.hopFrame()];
         return this.drawBody(ctx, lift, hx, hy);
       }
-      if (this.state === 'fall') {
-        const st = Math.min(0.22, Math.abs(this.vy) / 1100);   // 飞的时候顺着速度拉长一点
-        return this.drawBody(ctx, 0, 1 + this.sq * 0.8 - st * 0.5, 1 - this.sq + st);
-      }
-      if (this.state === 'idle' && this.sq) return this.drawBody(ctx, 0, 1 + this.sq * 0.8, 1 - this.sq);
-      this.drawGait(ctx);
+      if (this.state === 'walk') return this.drawGait(ctx);
+      // 飞着的时候顺着速度拉长一点
+      const st = this.state === 'fall' ? Math.min(0.22, Math.abs(this.vy) / 1100) : 0;
+      this.drawBody(ctx, 0, 1 + this.sq * 0.8 - st * 0.5, 1 - this.sq + st);
     }
 
     // 各自的走法，crow.js / fish.js 里覆盖
@@ -190,5 +309,4 @@
   }
 
   Nest.Creature = Creature;
-  Nest.HOP = HOP;
 })();

@@ -1,4 +1,5 @@
 // 房间：跟电脑时间换天色（慢慢过渡），点窗帘拉开合上，点台灯开关（很快地过渡）
+// 还有鱼缸和窝的位置：鱼缸用来判断掉没掉进水里，窝的前沿要盖在睡着的两只前面
 (() => {
   const TIME_FADE = 40;      // 换时间段
   const CLICK_FADE = 0.25;   // 点窗帘、台灯
@@ -18,7 +19,22 @@
   const LAMP = { x0: 52, x1: 67, y0: 16, y1: 35 };
   const inside = (r, x, y) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
 
-  const room = { curt: 'open', lamp: 'on', time: null, prev: null, fade: 1, fadeDur: 1 };
+  // 鱼缸（art/room.py 的 bx, by, r）
+  Nest.BOWL = { x: 25, y: 39, r: 11 };
+  Nest.inBowl = (x, y) => (x - 25) ** 2 + (y - 39) ** 2 <= 10 ** 2 && y > 39 - 6;
+
+  // 窝的前沿（art/sleep.py 的 basket_mask），每一列从哪行盖到哪行
+  const BASKET = [];
+  for (let x = 88; x < 116; x++) {
+    const e = ((x - 101.5) / 13.5) ** 2;
+    if (e > 1) continue;
+    let top = 54 + Math.round(e * 1.2);
+    const bot = 64 - Math.round(e * 1.5);
+    if (x >= 94 && x < 106) top = Math.min(top, 54);
+    BASKET.push([x, top, bot - top + 1]);
+  }
+
+  const room = { curt: 'open', lamp: 'on', time: null, prev: null, fade: 1, fadeDur: 1, lampAuto: false };
   const name = () => `room_${room.time}_${room.curt}_${room.lamp}`;
 
   // 记下换之前的样子，从它淡到新的
@@ -31,11 +47,20 @@
     room.fadeDur = dur;
   }
 
+  // 晚上、深夜、凌晨是睡觉的时候
+  room.sleepy = () => ['night', 'deep', 'dawn'].includes(room.time);
+
   room.update = (dt) => {
     const t = timeKey(Nest.hour());
     if (room.time === null) room.time = t;
     if (t !== room.time) change(() => { room.time = t; }, TIME_FADE);
     if (room.fade < 1) room.fade = Math.min(1, room.fade + dt / room.fadeDur);
+    // 两只都睡着了就自己关灯（一晚一次，之后你再开它不管）
+    if (!room.sleepy()) room.lampAuto = false;
+    else if (!room.lampAuto && Nest.creatures.every((c) => c.state === 'sleep')) {
+      room.lampAuto = true;
+      change(() => { room.lamp = 'off'; }, 1);
+    }
   };
 
   // 点到了窗帘或台灯就换，返回有没有点中
@@ -58,6 +83,11 @@
     }
     ctx.drawImage(Nest.img[name()], 0, 0);
     ctx.globalAlpha = 1;
+  };
+
+  // 把窝的前沿从房间图上抠下来，盖在睡在窝里的两只前面
+  room.drawBasketFront = (ctx, bg) => {
+    for (const [x, y, h] of BASKET) ctx.drawImage(bg, x, y, 1, h, x, y, 1, h);
   };
 
   Nest.room = room;

@@ -5,27 +5,32 @@
   Nest.hour = () => (params.has('hour') ? +params.get('hour') : new Date().getHours());
   Nest.clock = 0;                                   // 程序开着多少秒
   Nest.creatures = [Nest.crow, Nest.fish];
-  Nest.dust = [];                                   // 落地扬起的灰
 
   const ctx = document.getElementById('room').getContext('2d');
   ctx.imageSmoothingEnabled = false;
+  // 房间先画到这张后台画布上，窝的前沿要从它上面抠
+  const bg = document.createElement('canvas');
+  bg.width = 120; bg.height = 90;
+  const bgctx = bg.getContext('2d');
 
   function update(dt) {
     Nest.clock += dt;
     Nest.room.update(dt);
     for (const c of Nest.creatures) c.update(dt);
-    for (const d of Nest.dust) { d.life -= dt * 1.6; d.y -= dt * d.rise; }
-    Nest.dust = Nest.dust.filter((d) => d.life > 0);
+    Nest.fx.update(dt);
   }
 
   function render() {
-    Nest.room.draw(ctx);
-    // 站得靠前的后画；拎在手里的最后画
-    const order = [...Nest.creatures].sort((a, b) =>
+    Nest.room.draw(bgctx);
+    ctx.drawImage(bg, 0, 0);
+    // 窝里的先画，盖上窝的前沿；其余的按站得靠前的后画，拎在手里的最后画
+    const nest = Nest.creatures.filter((c) => c.inNest());
+    const rest = Nest.creatures.filter((c) => !c.inNest()).sort((a, b) =>
       (a.state === 'held') - (b.state === 'held') || a.floor - b.floor);
-    for (const c of order) c.draw(ctx);
-    ctx.fillStyle = '#C9A37A';
-    for (const d of Nest.dust) ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, 1);
+    for (const c of nest) c.draw(ctx);
+    if (nest.length) Nest.room.drawBasketFront(ctx, bg);
+    for (const c of rest) c.draw(ctx);
+    Nest.fx.draw(ctx);
   }
 
   Nest.loadAll().then(() => {
