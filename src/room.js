@@ -34,6 +34,9 @@
     BASKET.push([x, top, bot - top + 1]);
   }
 
+  // 丢下来时窝接得住的范围：窝口那一截，脚从上面穿过窝沿那一行（57）就算接住
+  Nest.inNestCatch = (x, yBefore, yNow) => x >= 90 && x <= 113 && yBefore < 57 && yNow >= 57;
+
   const room = { curt: 'open', lamp: 'on', time: null, prev: null, fade: 1, fadeDur: 1, lampAuto: false };
   const name = () => `room_${room.time}_${room.curt}_${room.lamp}`;
 

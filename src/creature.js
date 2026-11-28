@@ -140,6 +140,7 @@
       this.y += this.vy * dt;
       this.vx *= 0.998;
       if (Nest.inBowl(this.x, this.y - 4) && this.vy > 0) return this.dunk(2.2);   // 掉进鱼缸
+      if (this.vy > 0 && Nest.inNestCatch(this.x, this.y - this.vy * dt, this.y)) return this.caught();   // 落到窝上
       if (this.x < X_MIN || this.x > X_MAX) {                                     // 撞墙
         this.x = Math.max(X_MIN, Math.min(X_MAX, this.x));
         this.sqv += Math.min(4, Math.abs(this.vx) / 120);
@@ -179,6 +180,19 @@
       const a = this.act;
       this.act = null;
       a.done(this);
+    }
+
+    // 丢到窝上被接住：垫子软，陷下去弹一下（不扬灰），挪到自己的位置，再看它想干嘛（acts.js）
+    caught() {
+      this.vx = 0;
+      this.sqv += Math.min(5, this.vy / 40);
+      this.vy = 0;
+      this.y = this.nest.y;
+      this.x = Math.max(92, Math.min(111, this.x));
+      Nest.acts.seq(this, [{ d: 0.45 }], { nest: true }, () => {
+        const n = this.nest;
+        this.jumpTo(n.x, n.y, 0.3, 3, () => Nest.acts.inNestChoice(this), true);
+      });
     }
 
     // ---------- 鱼缸 ----------
