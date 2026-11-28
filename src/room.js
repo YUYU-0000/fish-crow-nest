@@ -37,7 +37,7 @@
   // 丢下来时窝接得住的范围：窝口那一截，脚从上面穿过窝沿那一行（57）就算接住
   Nest.inNestCatch = (x, yBefore, yNow) => x >= 90 && x <= 113 && yBefore < 57 && yNow >= 57;
 
-  const room = { curt: 'open', lamp: 'on', time: null, prev: null, fade: 1, fadeDur: 1, lampAuto: false };
+  const room = { curt: 'open', lamp: 'on', time: null, prev: null, fade: 1, fadeDur: 1, darkFor: 0 };
   const name = () => `room_${room.time}_${room.curt}_${room.lamp}`;
 
   // 记下换之前的样子，从它淡到新的
@@ -50,25 +50,19 @@
     room.fadeDur = dur;
   }
 
-  const isNight = () => ['night', 'deep', 'dawn'].includes(room.time);
-
   room.update = (dt) => {
     const t = timeKey(Nest.minutes() / 60);
     if (room.time === null) room.time = t;
     if (t !== room.time) change(() => { room.time = t; }, TIME_FADE);
     if (room.fade < 1) room.fade = Math.min(1, room.fade + dt / room.fadeDur);
-    // 两只都睡着了就自己关灯（一晚一次，之后你再开它不管）
-    if (!isNight()) room.lampAuto = false;
-    else if (!room.lampAuto && Nest.creatures.every((c) => c.state === 'sleep')) {
-      room.lampAuto = true;
-      room.setLamp('off', 1);
-    }
+    // 白天窗帘拉着多久了：太久了乌鸦会去拽开（chores.js）
+    room.darkFor = room.curt === 'closed' && ['morning', 'day', 'dusk'].includes(room.time) ? room.darkFor + dt : 0;
   };
 
   // 点到了窗帘或台灯就换，返回有没有点中
   room.click = (x, y) => {
     if (inside(CURTAIN, x, y)) {
-      change(() => { room.curt = room.curt === 'open' ? 'closed' : 'open'; }, CLICK_FADE);
+      room.setCurtain(room.curt === 'open' ? 'closed' : 'open', CLICK_FADE);
       return true;
     }
     if (inside(LAMP, x, y)) {
@@ -79,12 +73,14 @@
   };
 
   // 开关灯：晚上关灯它们会早点睡；睡觉时间开灯会把睡着的晃到（life.js）
-  room.setLamp = (lamp, fade) => {
+  // by 是谁开的：'user' 是你，不然是它们自己（chores.js）
+  room.setLamp = (lamp, fade, by = 'user') => {
     if (lamp === room.lamp) return;
     change(() => { room.lamp = lamp; }, fade);
     if (lamp === 'off') Nest.life.lampOff();
-    else Nest.life.lampOn();
+    else Nest.life.lampOn(by);
   };
+  room.setCurtain = (curt, fade) => change(() => { room.curt = curt; }, fade);
 
   room.draw = (ctx) => {
     if (room.fade < 1) {

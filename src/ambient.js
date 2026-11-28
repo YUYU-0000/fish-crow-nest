@@ -162,7 +162,7 @@
     if (bird) { bird.x += 14 * dt; bird.y += Math.sin(bird.x / 3) * 0.05; if (bird.x > 42) bird = null; }
     if (room().time === 'night' || room().time === 'deep') {
       shootWait -= dt;
-      if (!shoot && shootWait <= 0) { shoot = { x: rnd(14, 30), y: 11, age: 0 }; shootWait = rnd(90, 240); }
+      if (!shoot && shootWait <= 0) { shoot = { x: rnd(14, 30), y: 11, age: 0 }; shootWait = rnd(90, 240); Nest.ambient.onShoot?.(); }
     }
     if (shoot) { shoot.age += dt; shoot.x += 26 * dt; shoot.y += 13 * dt; if (shoot.age > 0.6) shoot = null; }
   }
@@ -236,8 +236,11 @@
       bird = { x: 8, y: 18, dir: 1 }; shoot = { x: 16, y: 11, age: 0 };
       breeze = 0.8; glint = 0.35; bubbleWait = 0;
     },
-    // 半夜睡不着的那只走到窗边：流星过一会儿就来
+    // 半夜睡不着的那只走到窗边：流星过一会儿就来；onShoot 是流星出来那一下要做的事（wake.js 一起看星星）
     starSoon() { shootWait = Math.min(shootWait, rnd(2, 6)); },
+    onShoot: null,
+    // 窗帘被扯了一下：下摆晃一晃
+    flutter() { breeze = 0.8; },
     update(dt) {
       updateMotes(dt); updateBowl(dt); updateSteam(dt); updateLamp(dt);
       updateWindow(dt); updateCurtain(dt); updateFrame(dt);

@@ -80,7 +80,7 @@
     c.awakeHalf = !morning && (opts.half ?? chance(HALF[how] ?? 0));
     c.wokeByUser = !!opts.user;
     c.sleepImg = null;
-    c.mood = null; c.quiet = false; c.annoy = 0;
+    c.mood = null; c.quiet = false; c.annoy = 0; c.lit = false; c.lightChecked = false;
     c.awakeFrom = Nest.clock;
     c.awakeUntil = Nest.clock + (opts.sec ?? (morning ? (left + 1) * 60 : rnd(...(c.awakeHalf ? HALF_AWAKE : AWAKE))));
     Nest.wake.start(c, how);
@@ -138,11 +138,12 @@
   };
 
   // 睡觉时间把灯打开：睡着的被晃到，一半时候醒过来，一半缩一缩接着睡（wake.js 的 dazzled）
-  life.lampOn = () => {
+  // by 是谁开的：你开的不限次数，另一只开的算它自己醒
+  life.lampOn = (by) => {
     for (const c of Nest.creatures) {
       if (c.state !== 'sleep' || c.napUntil || !bedtime(c)) continue;
       const wakes = 'lampWake' in Nest.wake.force ? Nest.wake.force.lampWake : chance(0.5);   // 出预览视频时可以指定
-      if (wakes && life.wake(c, 'lamp', { user: true })) continue;
+      if (wakes && life.wake(c, 'lamp', { user: by === 'user' })) continue;
       Nest.wake.dazzled(c);
     }
   };
@@ -152,8 +153,9 @@
     const o = other(c), n = c.nest;
     if (c.pulled) { c.pulled = false; Nest.wake.afterPull(c); return true; }      // 半夜被拽下来刚落地
     if (life.sleepy(c)) {
-      if (c.awakeFrom) c.intoNest(() => Nest.wake.fallAsleep(c));                 // 困着醒着够了，回窝点着头睡过去
-      else c.goToBed();
+      if (c.awakeFrom) Nest.chores.beforeBed(c, () => c.intoNest(() => Nest.wake.fallAsleep(c)));   // 困着醒着够了，回窝点着头睡过去
+      else if (c.napUntil) c.goToBed();
+      else Nest.chores.beforeBed(c, () => c.goToBed());                          // 睡前嫌亮去关灯、偶尔拉窗帘
       return true;
     }
     if (life.drowsy(c)) { Nest.wake.decide(c); return true; }                      // 半夜醒着，在屋里慢吞吞转转
@@ -172,6 +174,8 @@
         return true;
       }
     }
+    // 白天窗帘拉着太久，乌鸦去拽开（chores.js）
+    if (Nest.chores.daytime(c)) return true;
     // 地上有亮片：他多半回去捡起来接着藏，她可能先去拱着玩（shine.js）
     if (Nest.shineActs.decide(c)) return true;
     // 发呆时的小动作：理毛、看窗外（reactions.js）

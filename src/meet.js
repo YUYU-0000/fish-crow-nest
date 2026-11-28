@@ -174,6 +174,7 @@
   };
 
   meet.scenes = scenes;
+  meet.gather = gather;
   meet.rim = rim;
   Nest.meet = meet;
 })();

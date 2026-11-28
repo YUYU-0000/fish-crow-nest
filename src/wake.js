@@ -1,6 +1,7 @@
 // 半夜被弄醒：几种醒法各演一段；醒了多半是半醒，眼睛大多闭着，一会儿就睡回去；少数醒透了，困着醒着
 // 睡着的被吵会攒烦：翻个面背过去、挪远一点、最后起来跳下床去地毯上睡（乌鸦有时反过来给她盖被子哄她睡）
-// 被你一晚上拽下来好几次会有起床气；什么时候醒、醒多久归 life.js，这里只管演
+// 被你一晚上拽下来好几次会有起床气；两只都醒透了会凑一块儿干点什么
+// 什么时候醒、醒多久归 life.js，开关灯和窗帘归 chores.js，这里只管演
 // 新图只有三张（art/wake.py）：两只的困眼、乌鸦把头埋进背上的毛里；其余靠动作和头上冒的小东西
 // 写法照 cyber-nest：不转身子、不慢慢滑，姿势卡拍子一下换到位，压扁弹簧给一脚（1 到 3）
 (() => {
@@ -13,7 +14,7 @@
   const asleep = (c) => c.state === 'sleep';
   const asleepInNest = (c) => asleep(c) && !c.floorBed;
   // 出预览视频时可以指定走哪条路：Nest.wake.force = { leave, nudge, nudgeWake, pullWake, startle, lampWake,
-  //   coax, back, backDelay, grumpy, grumpyKind, notice }
+  //   coax, back, backDelay, grumpy, grumpyKind, notice, together, togetherKind, lampOffNest；调灯的几个见 chores.js }
   const roll = (p, key) => (key in Nest.wake.force ? Nest.wake.force[key] : chance(p));
   const pick = (opts, key) => {
     if (key && key in Nest.wake.force) return Nest.wake.force[key];
@@ -402,6 +403,15 @@
     if (mood === 'quiet') c.quiet = true;
     const k = progress(c);
     if (!c.awakeHalf && k > 0.6 && chance(0.2)) { c.awakeUntil = Nest.clock; return wake.fallAsleep(c); }   // 提前困得撑不住
+    if (!c.awakeHalf) {
+      // 灯亮着嫌晃：下去关了再回来坐着
+      if (Nest.room.lamp === 'on' && !c.lit && roll(0.25, 'lampOffNest')) {
+        return c.jumpTo(c.nest.approach, c.floor, 0.6, 6, () => Nest.chores.lamp(c, 'off', (c) => c.intoNest(() => wake.nestLoop(c))));
+      }
+      // 另一只也醒透了在地上：下去找它
+      const o = other(c);
+      if (life().drowsy(o) && !o.awakeHalf && o.isFree() && chance(0.3)) return leaveBed(c);
+    }
     const loud = !c.quiet;
     const opts = c.awakeHalf
       ? [['doze', 4], ['blink', 1.5], ['shiftShut', loud ? 0.6 : 0]]
@@ -441,7 +451,9 @@
   const rest = (c) => c.idle(rnd(0.6, 1.5));
   wake.decide = (c) => {
     if (c.awakeHalf) return seq(c, dozeHere(c, 1), ground, rest);       // 半醒的在地上也就站着打盹，困了回窝
+    if (!c.lightChecked) { c.lightChecked = true; return Nest.chores.lightUp(c, rest); }   // 刚下床嫌黑，先开灯
     const o = other(c), shine = Nest.shine && Nest.shine.state === 'hidden';
+    if (bothUp(c) && Nest.clock > togetherAt && roll(0.6, 'together')) return together(c);
     const opts = [['bowl', 2], ['stroll', 2], ['here', 2], ['window', Nest.room.curt === 'open' ? 3 : 0]];
     if (c === Nest.fish) opts.push(['swim', 1], ['sneak', shine && asleepInNest(o) ? 1.5 : 0]);
     else opts.push(['shine', shine ? 1 : 0]);
@@ -470,6 +482,70 @@
     seq(c, dozeHere(c, 2), ground, rest);
   };
 
+  // ---------- 两只都醒透了：凑一块儿 ----------
+  // 窗边一起看星星（流星划过两只一起冒 !）、去鱼缸（她游他站缸沿看）、他把亮片翻出来给她看、
+  // 窝里挤着坐、他给她理毛、地毯上慢慢追着玩；最后多半一只先困了，另一只跟着（life.js 的 fellAsleep）
+  let togetherAt = 0;
+  const bothUp = (c) => { const o = other(c); return life().drowsy(o) && !o.awakeHalf && o.isFree(); };
+  function together() {
+    togetherAt = Nest.clock + rnd(25, 50);
+    const c = Nest.crow, f = Nest.fish, m = Nest.meet;
+    const what = pick([['stars', Nest.room.curt === 'open' ? 3 : 0], ['bowl', 2], ['shine', Nest.shine ? 1 : 0],
+      ['squeeze', 2], ['preen', 2], ['chase', 2]], 'togetherKind');
+    if (what === 'stars') {
+      return m.gather(46, 36, () => {
+        c.face = f.face = -1;
+        Nest.ambient.starSoon();
+        Nest.ambient.onShoot = () => { exclaim(c); exclaim(f); };
+        const sec = rnd(9, 14);
+        const gaze = (who) => seq(who, [{ d: sec, img: drowsy(who),
+          tick: (t, dt, w) => { w.pose.img = t % 3.1 > 2.85 ? w.shutName : drowsy(w); } }], ground, (w) => {
+          Nest.ambient.onShoot = null;
+          rest(w);
+        });
+        gaze(c); gaze(f);
+      });
+    }
+    if (what === 'bowl') {
+      const b = Nest.BOWL;
+      return f.goTo(44, () => f.jumpTo(b.x, b.y + 6, 0.6, 10, () => {
+        f.dunk(rnd(8, 12));
+        Nest.after(0.8, () => { if (f.state === 'swim' && c.state !== 'held' && !c.inNest()) m.rim(); });   // 他跟过去跳上缸沿
+      }));
+    }
+    if (what === 'shine') return Nest.shineActs.crowPlay(c);
+    if (what === 'squeeze') {
+      f.goSit(rnd(12, 16));
+      let tries = 0;
+      const join = () => {                                               // 等她在窝里坐下了，他再进去挤
+        if (f.state === 'sit') return c.intoNest(() => Nest.acts.squeeze(c));
+        if (++tries < 15 && c.state !== 'held') Nest.after(0.4, join);
+      };
+      c.idle(8);
+      return join();
+    }
+    if (what === 'chase') return m.scenes.chase();
+    // 理毛：他站到她旁边，探身轻轻啄她头顶三下，她眯眼脸红，冒爱心
+    const mid = Math.max(30, Math.min(90, (c.x + f.x) / 2));
+    m.gather(mid + 7, mid - 6, () => {
+      c.face = -1; f.face = 1;
+      seq(c, [
+        { d: 0.3 },
+        { d: 0.12, kick: 1.4 },
+        { d: 0.25, img: 'crow_lean', kick: -1.4 },
+        { d: 0.22, dy: 1 }, { d: 0.22, dy: 0 },
+        { d: 0.22, dy: 1 }, { d: 0.22, dy: 0 },
+        { d: 0.22, dy: 1, on: () => Nest.fx.heart(f.x - 2, f.y - 16) }, { d: 0.3, dy: 0 },
+        { d: 0.5, img: null, kick: -1.4 },
+      ], ground, rest);
+      seq(f, [
+        { d: 0.7 },
+        { d: 1.6, img: 'fish_happy', kick: 1.2 },
+        { d: 0.6, img: null },
+      ], ground, rest);
+    });
+  }
+
   // ---------- 出预览视频用 ----------
   // 两只都在窝里睡着、灯关着（配 ?hour=2：凌晨两点一定是睡觉时间）
   wake.demoSleep = () => {
@@ -478,7 +554,6 @@
       c.x = n.x; c.y = n.y; c.face = n.face;
       c.setState('sleep');
     }
-    Nest.room.lampAuto = true;
     Nest.room.setLamp('off', 0.01);
   };
 
