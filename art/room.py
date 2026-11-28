@@ -109,7 +109,7 @@ for y in range(by+6,by+10): px[bx-4,y]=hx('#3E8A4A')
 fsm=['..ooo..oo','.oOOOo.oT','oWKOOOoTo','oOOOOOOo.','.oOOOo.oT','..ooo..oo']
 draw(fish,fc,bx-8,by-4,flip=True)
 for (qx,qy) in [(bx+7,by-6),(bx+8,by-8)]: px[qx,qy]=hx('#E6F3F6')
-rect(35,45,39,49,'#E9C46A'); rect(35,44,39,45,'#C0583F'); px[37,46]=hx('#F28A3A'); px[35,48]=hx('#C9A04A')
+# 鱼食罐能拿起来挪，单独画在 props.py
 # picture frame
 # string + nail
 px[101,5]=hx('#C9A04A')
@@ -145,6 +145,11 @@ for y in range(25,33):
 for x in range(53,65):
     if x%2: px[x,33]=hx('#F8D88A')
 rect(57,24,61,25,'#C08A3E')
+# 墙上的小木架（粮仓）：挂在灯右边那块空墙中间，离相框留几格（2026-11-28 加）
+# 架上的罐子和绿植能拿起来挪，单独画在 props.py，程序里画
+rect(69,31,89,32,'#A8744A'); rect(69,32,89,33,'#946642'); rect(69,33,89,34,'#5E3A22')     # 板子：受光、本色、底下暗
+for bx_, d_ in ((71, 1), (86, -1)):                                                        # 两个三角托架，底下淡淡一点影子
+    rect(bx_,34,bx_+1,36,'#704630'); px[bx_+d_,34]=hx('#704630'); px[bx_,36]=hx('#553420')
 # rug: round braided rug, cream & pink rings
 nx,ny=62,80
 ring=['#B08A6A','#EBD9BC','#E8B4B0','#EBD9BC','#E8B4B0','#F3E6D0']

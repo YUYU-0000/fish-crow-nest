@@ -23,6 +23,7 @@
     Nest.ambient.update(dt);                          // 屋里自己会动的小东西
     for (const c of Nest.creatures) c.update(dt);
     Nest.shineActs.update(dt);                        // 亮片跟着嘴或鼠标走，掉下来、沉下去
+    Nest.props.update(dt);                            // 罐子和绿植：叼着、拿着、往下掉
     Nest.runTimers();                                 // 到点该做的小事（吐泡泡、冒爱心之类）
     Nest.meet.update(dt);                             // 两只走着碰上了
     Nest.fx.update(dt);
@@ -32,6 +33,7 @@
     Nest.room.draw(bgctx);
     ctx.drawImage(bg, 0, 0);
     Nest.ambient.draw(ctx, bg);
+    Nest.props.draw(ctx, 'back');                     // 架上、桌上、地上的罐子和绿植
     Nest.shineActs.draw(ctx, 'back');                 // 沉在缸底的亮片
     // 窝里的先画，盖上窝的前沿；其余的按站得靠前的后画，拎在手里的最后画
     const nest = Nest.creatures.filter((c) => c.inNest());
@@ -41,6 +43,7 @@
     Nest.drawNestProps(ctx);                          // 被拽动的垫子
     if (nest.length || Nest.blanket) Nest.room.drawBasketFront(ctx, bg);
     for (const c of rest) c.draw(ctx);
+    Nest.props.draw(ctx, 'front');                    // 叼着的、拿在手上的、正在掉的
     Nest.shineActs.draw(ctx, 'front');
     Nest.fx.draw(ctx);
   }

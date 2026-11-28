@@ -1,4 +1,4 @@
-// 屋里的鼠标：点一下鱼、乌鸦、亮片有反应；按住不放或拖一下就拎起来，松手按甩的速度丢出去；
+// 屋里的鼠标：点一下鱼、乌鸦、亮片、架上的罐子有反应；按住不放或拖一下就拎起来，松手按甩的速度丢出去；
 // 点一下窗帘、台灯就开关
 // 窗口四边留给拖窗口（ui.js），这里不管
 (() => {
@@ -20,7 +20,7 @@
   hand.down = (x, y) => {
     hand.x = x; hand.y = y;
     // 亮片最小，先试它；两只里后画的在上面，先试后画的
-    const who = [Nest.shineActs.handle, ...[...Nest.creatures].reverse()].find((c) => c.hit(x, y));
+    const who = [Nest.shineActs.handle, ...[...Nest.creatures].reverse(), Nest.props.handle].find((c) => c.hit(x, y));
     if (!who) { hand.press = { x, y }; return false; }
     hand.pending = { who, x, y, t: Nest.clock };
     return true;

@@ -247,3 +247,10 @@ exec(open('wake.py').read(), W_)
 for name, im in W_['make']().items():
     im.save(os.path.join(OUT, name + '.png'))
 walk_sheet('crow_walk_drowsy', W_['crow_drowsy_rows']())
+
+
+# ---------- 能拿起来的小物件（props.py，2026-11-28） ----------
+# 程序要按位置算明暗，所以导出成 src/props_art.js，不是图片
+P_ = {'__name__': 'props'}
+exec(open('props.py').read(), P_)
+P_['write_js'](os.path.join('..', 'src', 'props_art.js'))

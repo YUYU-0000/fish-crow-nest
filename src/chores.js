@@ -41,7 +41,7 @@
       : [
         { d: 0.3 },
         { d: 0.12, kick: 2 },
-        { d: 0.25, img: 'fish_push', dx: -1, kick: -2, on: flip },   // 脑门拱一下灯
+        { d: 0.25, img: 'fish_push', dx: -1, kick: -2, on: () => { flip(); Nest.props.bump(62, 82, 1); } },   // 脑门拱一下灯，顺带碰掉桌边的东西
         { d: 0.3, dx: 0, img: null },
         { d: 0.3 },
       ];

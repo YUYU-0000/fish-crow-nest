@@ -34,7 +34,7 @@
 
     setState(s) { this.state = s; this.t = 0; this.wig = 0; }
     // 闲着（发呆、走路、蹦着走）才能被叫去干别的
-    isFree() { return ['idle', 'walk', 'hop'].includes(this.state); }
+    isFree() { return ['idle', 'walk', 'hop'].includes(this.state) && !this.carrying; }   // 嘴里叼着罐子的在忙（props.js）
     // 在窝里坐下歇几秒，歇够了自己跳下来（updateSit）
     sitDown(sec) { this.setState('sit'); this.sitFor = sec; }
     idle(wait) {
@@ -133,6 +133,7 @@
       this.napUntil = 0;
       Nest.life.pickedUp(this);                         // 睡觉时间被拽下来，落地以后迷糊一下（wake.js）
       Nest.shineActs.dropFrom(this);                    // 嘴里叼着亮片就掉地上
+      Nest.props.dropFrom(this);                        // 叼着罐子就掉下去
       Nest.acts.dropBlanket(this, true);                // 垫子拽到一半就放回去，盖着的被子掀开
       this.heldKind = Math.floor(Math.random() * this.held.counts.length);
     }

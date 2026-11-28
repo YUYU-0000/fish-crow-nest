@@ -176,6 +176,8 @@
     }
     // 白天窗帘拉着太久，乌鸦去拽开（chores.js）
     if (Nest.chores.daytime(c)) return true;
+    // 架上的罐子和绿植：乌鸦收拾、按他的喜好摆、偶尔拿一罐吃；小鱼拱地上的玩（props.js）
+    if (Nest.props.decide(c)) return true;
     // 地上有亮片：他多半回去捡起来接着藏，她可能先去拱着玩（shine.js）
     if (Nest.shineActs.decide(c)) return true;
     // 发呆时的小动作：理毛、看窗外（reactions.js）
