@@ -30,7 +30,7 @@
 - main.js：窗口（大小、位置、置顶、拖动、更新）
 - preload.js：窗口和画面之间传话
 - index.html、style.css：画面和右键菜单的样子
-- src/assets.js 读图，room.js 房间和天色，fx.js 小粒子（灰、水花、z），creature.js 鱼和乌鸦共用的身体（蹦、拎、丢、进缸、睡窝），crow.js 乌鸦，fish.js 小鱼，hand.js 屋里的鼠标，ui.js 拖窗口和菜单，main.js 主循环
+- src/assets.js 读图，room.js 房间和天色，fx.js 小粒子（灰、水花、z），creature.js 鱼和乌鸦共用的身体（蹦、拎、丢、进缸、睡窝、窝里玩），life.js 作息和两只怎么互相跟着，crow.js 乌鸦，fish.js 小鱼，hand.js 屋里的鼠标，ui.js 拖窗口和菜单，main.js 主循环
 - assets/：程序用的图，由 art/export.py 导出
 
 ## 说明

@@ -47,16 +47,15 @@
     room.fadeDur = dur;
   }
 
-  // 晚上、深夜、凌晨是睡觉的时候
-  room.sleepy = () => ['night', 'deep', 'dawn'].includes(room.time);
+  const isNight = () => ['night', 'deep', 'dawn'].includes(room.time);
 
   room.update = (dt) => {
-    const t = timeKey(Nest.hour());
+    const t = timeKey(Nest.minutes() / 60);
     if (room.time === null) room.time = t;
     if (t !== room.time) change(() => { room.time = t; }, TIME_FADE);
     if (room.fade < 1) room.fade = Math.min(1, room.fade + dt / room.fadeDur);
     // 两只都睡着了就自己关灯（一晚一次，之后你再开它不管）
-    if (!room.sleepy()) room.lampAuto = false;
+    if (!isNight()) room.lampAuto = false;
     else if (!room.lampAuto && Nest.creatures.every((c) => c.state === 'sleep')) {
       room.lampAuto = true;
       change(() => { room.lamp = 'off'; }, 1);
@@ -71,6 +70,7 @@
     }
     if (inside(LAMP, x, y)) {
       change(() => { room.lamp = room.lamp === 'on' ? 'off' : 'on'; }, CLICK_FADE);
+      if (room.lamp === 'off') Nest.life.lampOff();      // 晚上关灯，它们会早点睡
       return true;
     }
     return false;

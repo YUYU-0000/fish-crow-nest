@@ -1,8 +1,11 @@
 // 主循环：画布 120x90 原尺寸，CSS 放大到窗口
 (() => {
   const params = new URLSearchParams(location.search);
-  // 地址里带 ?hour=20 可以假装是几点，预览用
-  Nest.hour = () => (params.has('hour') ? +params.get('hour') : new Date().getHours());
+  // 现在是一天里的第几分钟。预览用：?hour=20 假装从 20 点开始，?warp=10 让时间 10 倍快
+  Nest.minutes = () => {
+    if (!params.has('hour')) { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+    return (+params.get('hour') * 60 + Nest.clock * (+params.get('warp') || 0)) % 1440;
+  };
   Nest.clock = 0;                                   // 程序开着多少秒
   Nest.creatures = [Nest.crow, Nest.fish];
 

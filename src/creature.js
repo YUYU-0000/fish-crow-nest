@@ -1,5 +1,6 @@
 // 小鱼和乌鸦共用的身体
-// 会的：走（各自走法）、蹦着走、跳到某处、被拎着、被丢出去落地弹、进鱼缸、睡窝
+// 会的：走（各自走法）、蹦着走、跳到某处、被拎着、被丢出去落地弹、进鱼缸、睡窝和在窝里玩
+// 什么时候睡、两只怎么互相跟着，归 life.js 管
 // 数值照 art/NOTES.md 和 art/ 里的定稿脚本（held_anim、throw、bowl、sleep）
 (() => {
   const W = 120;
@@ -39,17 +40,37 @@
 
     // ---------- 拿主意 ----------
     think() {
-      if (Nest.room.sleepy()) return this.goToBed();
-      this.wander();
+      if (!Nest.life.decide(this)) this.wander();
     }
     wander() {
       let tx;
       do { tx = rnd(this.xMin, this.xMax); } while (Math.abs(tx - this.x) < 15);
       this.goTo(tx);
     }
-    goToBed() {
+    // 走到窝边跳进去，进去以后做 then
+    intoNest(then) {
       const n = this.nest;
-      this.goTo(n.approach, () => this.jumpTo(n.x, n.y, 0.5, n.h, () => this.settle(), true));
+      this.goTo(n.approach, () => this.jumpTo(n.x, n.y, 0.5, n.h, then, true));
+    }
+    outOfNest() {
+      this.jumpTo(this.nest.approach, this.floor, 0.45, 10, () => this.idle());
+    }
+    goToBed() { this.intoNest(() => this.settle()); }
+    goNap(sec) { this.napUntil = Nest.clock + sec; this.goToBed(); }
+    goSit(sec) { this.intoNest(() => { this.setState('sit'); this.sitFor = sec; }); }
+    goBounce(n) { this.intoNest(() => this.bounce(n)); }
+    // 在窝上蹦：窝软，落下去压得更扁
+    bounce(n) {
+      if (n <= 0) return this.outOfNest();
+      const k = this.nest;
+      this.jumpTo(k.x, k.y, 0.4, 8, () => { this.sqv += 10; this.bounce(n - 1); }, true);
+    }
+    // 坐在窝里左右看看
+    updateSit(dt) {
+      this.t += dt;
+      if (Nest.life.sleepy(this)) return this.settle();
+      this.face = Math.floor(this.t / 1.2) % 2 ? -this.nest.face : this.nest.face;
+      if (this.t > this.sitFor) this.outOfNest();
     }
 
     // ---------- 地上走 ----------
@@ -78,8 +99,9 @@
 
     // ---------- 跳到某处（进出鱼缸、上下窝） ----------
     jumpTo(tx, ty, dur, h, then, toNest = false) {
+      const fromNest = this.inNest();
       this.setState('jump');
-      this.jump = { fx: this.x, fy: this.y, tx, ty, dur, h, then, toNest };
+      this.jump = { fx: this.x, fy: this.y, tx, ty, dur, h, then, toNest, fromNest };
       this.face = tx > this.x ? 1 : tx < this.x ? -1 : this.face;
     }
     updateJump(dt) {
@@ -98,6 +120,7 @@
     pickUp() {
       this.setState('held');
       this.then = null;
+      this.napUntil = 0;
       this.heldKind = Math.floor(Math.random() * this.held.counts.length);
     }
     throwAt(x, yTop, vx, vy) {
@@ -182,22 +205,32 @@
     }
 
     // ---------- 睡窝 ----------
-    settle() { this.setState('settle'); this.face = this.nest.face; }
+    settle() {
+      this.setState('settle');
+      this.face = this.nest.face;
+      // 另一只已经睡着了：轻轻挨着躺下，冒个小爱心
+      const o = this === Nest.crow ? Nest.fish : Nest.crow;
+      if (o.state === 'sleep') Nest.fx.heart(this.x - 2, this.y - 16);
+    }
     updateSleep(dt) {
       this.t += dt;
-      if (this.state === 'settle' && this.t > 0.8) this.setState('sleep');
+      if (this.state === 'settle' && this.t > 0.8) {
+        this.setState('sleep');
+        Nest.life.fellAsleep(this);
+      }
       if (this.state === 'sleep') {
         this.sq = Math.sin(this.t * 2.2) * 0.06;     // 呼吸
         this.sleepExtras?.(dt);
       }
-      if (!Nest.room.sleepy()) {                     // 天亮了，跳下来
+      if (!Nest.life.sleepy(this)) {                 // 醒了，跳下来
         this.sq = 0;
-        this.jumpTo(this.nest.approach, this.floor, 0.45, 10, () => this.idle());
+        this.napUntil = 0;
+        this.outOfNest();
       }
     }
     inNest() {
-      return this.state === 'settle' || this.state === 'sleep' ||
-        (this.state === 'jump' && this.jump.toNest && this.t > this.jump.dur * 0.55);
+      if (['settle', 'sleep', 'sit'].includes(this.state)) return true;
+      return this.state === 'jump' && this.jump.toNest && (this.jump.fromNest || this.t > this.jump.dur * 0.55);
     }
 
     // ---------- 每帧 ----------
@@ -215,6 +248,7 @@
         case 'swim': case 'flail': this.updateWater(dt); break;
         case 'shake': this.updateShake(dt); break;
         case 'settle': case 'sleep': this.updateSleep(dt); break;
+        case 'sit': this.updateSit(dt); break;
         default: this.updateGait(dt);
       }
     }
