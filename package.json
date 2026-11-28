@@ -1,0 +1,13 @@
+{
+  "name": "fish-crow-nest",
+  "version": "0.1.0",
+  "description": "小鱼和乌鸦的桌面小窝",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^39.0.0"
+  }
+}

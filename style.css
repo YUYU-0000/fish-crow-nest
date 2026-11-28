@@ -1,0 +1,58 @@
+:root {
+  --wood: #5e3b27;
+  --wood2: #75503a;
+  --line: #2a1a10;
+  --hi: #8a6248;
+  --text: #f6e7d2;
+  --gold: #ffcf4a;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--line);
+  user-select: none;
+  font: 12px/1.3 "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  color: var(--text);
+}
+/* 上沿细条：按住这里拖窗口 */
+#bar {
+  height: 10px;
+  background: var(--wood);
+  border-bottom: 2px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--hi);
+  -webkit-app-region: drag;
+}
+#room {
+  display: block;
+  width: 480px;
+  height: 360px;
+  image-rendering: pixelated;
+}
+/* 右键菜单：照 cyber-nest 的方块按钮，换成木头色 */
+#menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px;
+  background: var(--wood2);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+#menu[hidden] { display: none; }
+#menu button {
+  min-width: 64px;
+  height: 22px;
+  padding: 0 8px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+#menu button:hover { background: var(--hi); }
+#menu button.on { color: var(--gold); }
+#mQuit:hover { background: #a8324a; }
