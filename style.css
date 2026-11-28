@@ -27,8 +27,9 @@ body { border: 3px solid var(--line); }
   height: 100%;
   border: 1px solid var(--hi);
   image-rendering: pixelated;
+  cursor: grab;              /* 屋里是摸摸的小手 */
 }
-#room.edge { cursor: move; }
+#room.edge { cursor: move; } /* 贴边是拖窗口的十字箭头 */
 
 /* 右键菜单：cyber-nest 的方块按钮，换木头色 */
 #menu {
