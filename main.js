@@ -1,6 +1,6 @@
 // 小鱼和乌鸦的桌面小窝：Electron 主进程
 // 窗口写法参考 cyber-nest（MIT，tweetyluckless）
-const { app, BrowserWindow, ipcMain, screen, net } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, powerMonitor, net } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -21,19 +21,46 @@ function savePrefs(patch) {
   try { fs.writeFileSync(prefsFile(), JSON.stringify({ ...loadPrefs(), ...patch })); } catch {}
 }
 
-// 记住的位置不在任何屏幕上（换了显示器之类）就放回右下角
-function startPos(prefs) {
+// ---------- 窗口在不在屏幕上 ----------
+// 主屏幕右下角：第一次打开、或者原来的位置看不见了，就放这儿
+function corner() {
   const { workArea: a } = screen.getPrimaryDisplay();
-  const corner = { x: a.x + a.width - W - 24, y: a.y + a.height - H - 24 };
-  if (prefs.x == null) return corner;
-  const visible = screen.getAllDisplays().some(({ workArea: b }) =>
-    prefs.x + 40 > b.x && prefs.x < b.x + b.width - 40 && prefs.y >= b.y && prefs.y < b.y + b.height - 20);
-  return visible ? { x: prefs.x, y: prefs.y } : corner;
+  return { x: a.x + a.width - W - 24, y: a.y + a.height - H - 24 };
+}
+// 至少露出一截能抓住拖回来，才算在屏幕上
+const onScreen = (x, y) => screen.getAllDisplays().some(({ workArea: b }) =>
+  x + 40 > b.x && x < b.x + b.width - 40 && y >= b.y && y < b.y + b.height - 20);
+const startPos = (prefs) => (prefs.x != null && onScreen(prefs.x, prefs.y) ? { x: prefs.x, y: prefs.y } : corner());
+
+// 窗口跑到屏幕外面了（拔了显示器、改了缩放）就挪回右下角；连宽高一起设，理由见下面拖窗口
+function keepOnScreen() {
+  const [x, y] = win.getPosition();
+  if (onScreen(x, y)) return;
+  const c = corner();
+  win.setBounds({ ...c, width: W, height: H });
+  savePrefs(c);
 }
 
 // Windows 上默认的 floating 级别不生效，要用 screen-saver 级别（cyber-nest 踩过的坑）
+let pinned = true;
 function setPinned(on) {
+  pinned = on;
   win.setAlwaysOnTop(on, 'screen-saver');
+}
+
+// 把窗口亮出来：挪回屏幕里、显示、重新置顶、提到最前
+// 更新完重开、休眠醒来以后，Windows 偶尔让窗口在后台开着却不画出来，所以这几步每次都重做一遍
+// focus：开程序时抢一下焦点；醒来、屏幕变化时不抢，免得打断鱼鱼正在用的窗口
+function reveal(focus) {
+  if (!win || win.isDestroyed()) return;
+  keepOnScreen();
+  if (win.isMinimized()) win.restore();
+  if (focus) win.show(); else win.showInactive();
+  if (pinned) {
+    win.setAlwaysOnTop(false);                       // 先放下再置顶，Windows 才会真的重新排到最上面
+    setPinned(true);
+  }
+  win.moveTop();
 }
 
 function createWindow() {
@@ -58,9 +85,20 @@ function createWindow() {
   setPinned(prefs.pinned ?? true);
   win.setMenu(null);
   win.loadFile('index.html');
-  setTimeout(() => win && !win.isVisible() && win.show(), 4000);   // 万一没收到"好了"也别一直藏着
+  // 画面说"好了"就亮出来；4 秒后不管收没收到再亮一次，就算看着已经显示了也重做，防着显示了却没画出来
+  setTimeout(() => reveal(false), 4000);
 }
-ipcMain.on('app:ready', () => win && !win.isVisible() && win.show());
+ipcMain.on('app:ready', () => reveal(true));
+
+// 电脑休眠醒来、解锁、插拔显示器、改缩放：等一秒屏幕稳下来，再亮一次
+function watchScreen() {
+  const later = () => setTimeout(() => reveal(false), 1000);
+  powerMonitor.on('resume', later);
+  powerMonitor.on('unlock-screen', later);
+  screen.on('display-added', later);
+  screen.on('display-removed', later);
+  screen.on('display-metrics-changed', later);
+}
 
 // ---------- 拖窗口 ----------
 // 每次连宽高一起设：只设位置的话，Windows 显示缩放不是 100% 时窗口会越拖越大
@@ -86,10 +124,9 @@ ipcMain.on('win:release', () => {
 });
 
 // ---------- 右键菜单 ----------
-ipcMain.handle('win:isPinned', () => win.isAlwaysOnTop());
+ipcMain.handle('win:isPinned', () => pinned);
 ipcMain.handle('win:togglePin', () => {
-  const pinned = !win.isAlwaysOnTop();
-  setPinned(pinned);
+  setPinned(!pinned);
   savePrefs({ pinned });
   return pinned;
 });
@@ -142,7 +179,9 @@ ipcMain.handle('app:update', async () => {
       await powershell(`Copy-Item -Recurse -Force -Path (Join-Path ${quote(path.join(out, 'fish-crow-nest-main'))} '*') ` +
         `-Destination ${quote(__dirname)}`);
     } catch (e) { throw new Error(`换文件失败：${e.message}`); }
-    setTimeout(() => { app.relaunch(); app.quit(); }, 600);
+    // 重开时带上"刚更新完"的记号（下面启动那段用）；旧的记号先去掉，免得越更新越长
+    const args = process.argv.slice(1).filter((a) => a !== UPDATED);
+    setTimeout(() => { app.relaunch({ args: [...args, UPDATED] }); app.quit(); }, 600);
     return { ok: true };
   } catch (e) {
     return { ok: false, msg: String(e.message || e) };
@@ -152,12 +191,16 @@ ipcMain.handle('app:update', async () => {
 });
 
 // ---------- 启动：只开一个，再双击 start.bat 就把原来的窗口叫到前面 ----------
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
-} else {
-  app.on('second-instance', () => {
-    if (win) { win.show(); win.focus(); }
-  });
-  app.whenReady().then(createWindow);
+// 刚更新完重开的那个，旧的可能还没退干净、占着"只开一个"的位置：每半秒再试一次，最多等 10 秒
+const UPDATED = '--updated';
+function start() {
+  app.on('second-instance', () => { if (win) { reveal(true); win.focus(); } });
   app.on('window-all-closed', () => app.quit());
+  app.whenReady().then(() => { createWindow(); watchScreen(); });
 }
+function claim(triesLeft) {
+  if (app.requestSingleInstanceLock()) return start();
+  if (triesLeft <= 0) return app.quit();
+  setTimeout(() => claim(triesLeft - 1), 500);
+}
+claim(process.argv.includes(UPDATED) ? 20 : 0);
