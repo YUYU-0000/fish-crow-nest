@@ -226,6 +226,12 @@ g = grid(FBASE); fish_eye_clear(g)                       # 愣住：眼睛缩成
 put(g, [(5, 3), (5, 4)], 'K'); put(g, [(1, 5)], 'K'); save(g, FC2, 'fish_stunned')
 g = grid(FBASE); fish_eye_clear(g)                       # 偷偷的：两格宽的一条线，眯着眼抿嘴偷笑，脸红
 put(g, [(4, 4), (5, 4)], 'K'); put(g, [(1, 6)], 'K'); put(g, [(6, 6), (7, 6)], 'E'); save(g, FC2, 'fish_sly')
+g = grid(FBASE); fish_eye_clear(g)                       # 哭（被罐子砸到）两张，程序里随机用：< 眼尖角朝前 / > 眼尖角朝后，腮帮子不鼓，眼角往下淌一道泪（2026-11-28）
+put(g, [(5, 3), (4, 4), (5, 5)], 'K'); put(g, [(6, 5), (6, 6)], 'L'); put(g, [(6, 7)], 'l')
+save(g, dict(FC2, L='#8CCBE6', l='#C8ECF8'), 'fish_cry')
+g = grid(FBASE); fish_eye_clear(g)
+put(g, [(4, 3), (5, 4), (4, 5)], 'K'); put(g, [(6, 5), (6, 6)], 'L'); put(g, [(6, 7)], 'l')
+save(g, dict(FC2, L='#8CCBE6', l='#C8ECF8'), 'fish_cry_back')
 g = grid(FBASE)                                          # 收到礼物：眼睛亮晶晶，脸红，张嘴
 put(g, [(4, 3), (5, 4)], 'W'); put(g, [(5, 3), (4, 4)], 'K'); put(g, [(2, 6), (6, 6), (7, 6)], 'E'); put(g, [(1, 5)], 'K')
 save(g, FC2, 'fish_delight')
