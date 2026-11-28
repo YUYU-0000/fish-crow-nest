@@ -89,22 +89,28 @@
 
   // ---------- 盖被子（晚上小鱼先睡了，乌鸦去给她盖） ----------
   // 探身叼住垫子，一截一截往她身上拽，盖好了挺身，冒个小爱心，跳下去
+  const tuckSteps = (f) => [
+    { d: 0.12, kick: 1.8 },
+    { d: 0.25, img: 'crow_lean_open', dy: 1, kick: -1.8 },
+    { d: 0.28, img: 'crow_lean', kick: 1, on: setBlanket(92, 105, 53) },
+    { d: 0.28, img: 'crow_lean_open', dx: -2, kick: -1, on: setBlanket(90, 103, 53) },
+    { d: 0.28, img: 'crow_lean', kick: 1, on: setBlanket(88, 101, 52) },
+    { d: 0.12, kick: 1.8 },
+    { d: 0.9, img: 'crow_soft', dx: 0, dy: 0, kick: -2.4,
+      on: () => { Nest.blanket.covering = f; Nest.fx.heart(f.x - 2, f.y - 16); } },
+  ];
   acts.tuckIn = (c) => {
-    const f = Nest.fish, n = c.nest;
+    const n = c.nest;
     c.goTo(n.approach, () => c.jumpTo(n.x - 2, n.y, 0.5, n.h, () => {
       c.face = -1;
-      seq(c, [
-        { d: 0.3 },
-        { d: 0.12, kick: 1.8 },
-        { d: 0.25, img: 'crow_lean_open', dy: 1, kick: -1.8 },
-        { d: 0.28, img: 'crow_lean', kick: 1, on: setBlanket(92, 105, 53) },
-        { d: 0.28, img: 'crow_lean_open', dx: -2, kick: -1, on: setBlanket(90, 103, 53) },
-        { d: 0.28, img: 'crow_lean', kick: 1, on: setBlanket(88, 101, 52) },
-        { d: 0.12, kick: 1.8 },
-        { d: 0.9, img: 'crow_soft', dx: 0, dy: 0, kick: -2.4,
-          on: () => { Nest.blanket.covering = f; Nest.fx.heart(f.x - 2, f.y - 16); } },
-      ], inNest, (c) => c.jumpTo(n.approach, c.floor, 0.45, 10, () => c.idle(rnd(2, 4))));
+      seq(c, [{ d: 0.3 }, ...tuckSteps(Nest.fish)], inNest,
+        (c) => c.jumpTo(n.approach, c.floor, 0.45, 10, () => c.idle(rnd(2, 4))));
     }, true));
+  };
+  // 半夜被她闹得睡不着：就在窝里起身给她盖上，哄她睡（wake.js）
+  acts.tuckHere = (c, done) => {
+    c.face = -1;
+    seq(c, [{ d: 0.5, img: c.drowsyName }, ...tuckSteps(Nest.fish)], inNest, done);
   };
 
   // ---------- 一起挤（两只都在窝里坐着） ----------

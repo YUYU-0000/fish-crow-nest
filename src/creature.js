@@ -294,13 +294,14 @@
         this.sq = 0;
         this.sleepImg = null;
         Nest.acts.dropBlanket(this);                   // 盖着的被子掀开
+        if (this.floorBed) { this.floorBed = false; return Nest.acts.stretch(this); }   // 在地毯上睡的，原地起来
         const nap = this.napUntil;
         this.napUntil = 0;
         this.outOfNest(nap ? undefined : () => Nest.acts.stretch(this));   // 睡了一夜起来，伸个懒腰
       }
     }
     inNest() {
-      if (['settle', 'sleep', 'sit'].includes(this.state)) return true;
+      if (['settle', 'sleep', 'sit'].includes(this.state)) return !this.floorBed;     // 赌气睡在地毯上的不算
       if (this.state === 'act') return !!this.pose.nest;
       return this.state === 'jump' && this.jump.toNest && (this.jump.fromNest || this.t > this.jump.dur * 0.55);
     }
@@ -353,6 +354,7 @@
     // ---------- 画 ----------
     onFloor() {
       if (this.state === 'act') return !!this.pose.floor;
+      if (this.state === 'sleep') return !!this.floorBed;
       return ['idle', 'walk', 'hop', 'fall', 'shake'].includes(this.state) ||
         (this.state === 'jump' && this.jump.ty >= this.floor - 1);
     }

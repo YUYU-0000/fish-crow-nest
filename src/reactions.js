@@ -90,6 +90,7 @@
   }
   const POKE_OK = ['idle', 'walk', 'hop', 'act'];
   acts.poke = (c) => {
+    if (c.state === 'sleep') return Nest.wake.disturb(c, 1.5, 'user');   // 点睡着的：吵它一下，攒烦（wake.js）
     if (!POKE_OK.includes(c.state)) return;
     if (c.state === 'act' && !c.act.poke) return;           // 正在演别的戏，不打断
     if (c.inNest()) return;                                  // 窝里的不管
