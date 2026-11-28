@@ -49,6 +49,7 @@ function createWindow() {
     fullscreenable: false,
     backgroundColor: '#2a1a10',
     title: '小窝',
+    show: false,              // 图读完、画好第一帧再露面，开的时候不卡那一下
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -57,7 +58,9 @@ function createWindow() {
   setPinned(prefs.pinned ?? true);
   win.setMenu(null);
   win.loadFile('index.html');
+  setTimeout(() => win && !win.isVisible() && win.show(), 4000);   // 万一没收到"好了"也别一直藏着
 }
+ipcMain.on('app:ready', () => win && !win.isVisible() && win.show());
 
 // ---------- 拖窗口 ----------
 // 每次连宽高一起设：只设位置的话，Windows 显示缩放不是 100% 时窗口会越拖越大

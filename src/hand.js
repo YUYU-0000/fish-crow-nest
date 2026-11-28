@@ -1,20 +1,27 @@
-// 屋里的鼠标：按住鱼或乌鸦就拎起来，松手按甩的速度丢出去
+// 屋里的鼠标：按住鱼或乌鸦就拎起来，松手按甩的速度丢出去；点一下窗帘、台灯就开关
 // 窗口四边留给拖窗口（ui.js），这里不管
 (() => {
   const EDGE_ZONE = 12;
   Nest.onEdge = (ev) => ev.clientX < EDGE_ZONE || ev.clientY < EDGE_ZONE ||
     ev.clientX > innerWidth - EDGE_ZONE || ev.clientY > innerHeight - EDGE_ZONE;
 
-  const hand = { x: 0, y: 0, holding: null, trail: [] };
+  const hand = { x: 0, y: 0, holding: null, trail: [], press: null };
   const MAX_V = 260;
+  // 拎着时最多贴到屋子边上，不跟着鼠标出窗口
+  const HOLD = { x0: 10, x1: 110, y0: 3, y1: 66 };
+  const clampHold = () => {
+    hand.x = Math.max(HOLD.x0, Math.min(HOLD.x1, hand.x));
+    hand.y = Math.max(HOLD.y0, Math.min(HOLD.y1, hand.y));
+  };
 
   // 坐标都用画布里的像素（120x90）
   hand.down = (x, y) => {
     hand.x = x; hand.y = y;
     // 后画的在上面，先试它
     const who = [...Nest.creatures].reverse().find((c) => c.hit(x, y));
-    if (!who) return false;
+    if (!who) { hand.press = { x, y }; return false; }
     hand.holding = who;
+    clampHold();
     hand.trail = [{ x, y, t: Nest.clock }];
     who.pickUp();
     return true;
@@ -22,10 +29,15 @@
   hand.move = (x, y) => {
     hand.x = x; hand.y = y;
     if (!hand.holding) return;
+    clampHold();
     hand.trail.push({ x, y, t: Nest.clock });
     while (hand.trail.length > 2 && Nest.clock - hand.trail[0].t > 0.1) hand.trail.shift();
   };
   hand.up = () => {
+    // 没拎东西：几乎没挪就算点了一下
+    const p = hand.press;
+    hand.press = null;
+    if (p && Math.hypot(hand.x - p.x, hand.y - p.y) < 3) Nest.room.click(p.x, p.y);
     const who = hand.holding;
     if (!who) return;
     hand.holding = null;
@@ -43,7 +55,8 @@
   };
   cvs.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || Nest.onEdge(ev)) return;
-    if (hand.down(...toCanvas(ev))) cvs.setPointerCapture(ev.pointerId);
+    hand.down(...toCanvas(ev));
+    cvs.setPointerCapture(ev.pointerId);
   });
   cvs.addEventListener('pointermove', (ev) => hand.move(...toCanvas(ev)));
   cvs.addEventListener('pointerup', () => hand.up());

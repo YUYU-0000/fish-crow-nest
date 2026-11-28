@@ -35,6 +35,8 @@
       window.__ready = true;
       return;
     }
+    render();
+    if (window.desk) window.desk.ready();
     let last = performance.now();
     requestAnimationFrame(function frame(now) {
       update(Math.min(0.1, (now - last) / 1000));
