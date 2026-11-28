@@ -44,8 +44,8 @@
       if (!Nest.life.decide(this)) this.wander();
     }
     wander() {
-      let tx;
-      do { tx = rnd(this.xMin, this.xMax); } while (Math.abs(tx - this.x) < 15);
+      let tx = rnd(this.xMin, this.xMax);
+      for (let i = 0; i < 10 && Math.abs(tx - this.x) < 15; i++) tx = rnd(this.xMin, this.xMax);   // 别挑脚边，试几次就够
       this.goTo(tx);
     }
     // 走到窝边跳进去，进去以后做 then
@@ -123,7 +123,7 @@
       this.then = null;
       this.napUntil = 0;
       // 正叼着亮片就掉地上；垫子拽到一半就放回去；盖着的被子掀开
-      if (this === Nest.crow && Nest.shine && Nest.shine.state === 'carried') Object.assign(Nest.shine, { state: 'floor', y: 76 });
+      Nest.shineActs.dropFrom(this);                    // 嘴里叼着亮片就掉地上
       if (Nest.blanket && (!Nest.blanket.covering || Nest.blanket.covering === this)) Nest.blanket = null;
       this.heldKind = Math.floor(Math.random() * this.held.counts.length);
     }
@@ -228,7 +228,11 @@
     leaveBowl(n) {
       const b = Nest.BOWL;
       Nest.fx.splash(this.x, b.y - b.r + 3, n);
-      this.jumpTo(this.bowl.outX, this.floor, 0.55, 16, () => (this.bowl.flail ? this.shake() : this.idle()));
+      Nest.shineActs.outOfBowl(this);                   // 缸底有亮片的话，她偶尔叼出来
+      this.jumpTo(this.bowl.outX, this.floor, 0.55, 16, () => {
+        Nest.shineActs.landed(this);
+        if (this.bowl.flail) this.shake(); else this.idle();
+      });
     }
     shake() {
       this.setState('shake');

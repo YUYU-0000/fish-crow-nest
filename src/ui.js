@@ -43,12 +43,12 @@
   mUpdate.onclick = async () => {
     if (mUpdate.disabled) return;
     mUpdate.disabled = true;
-    mUpdate.textContent = '更新中…';
+    mUpdate.textContent = '收拾';
     const r = await desk.update();
-    if (r.ok) { mUpdate.textContent = '好了，重开'; return; }
+    if (r.ok) { mUpdate.textContent = '好啦'; return; }
     note.textContent = `更新失败：${r.msg}（截图给眠眠，点这里关掉）`;
     note.hidden = false;
-    mUpdate.textContent = '更新失败';
+    mUpdate.textContent = '哎呀';
     setTimeout(() => { mUpdate.textContent = '更新'; mUpdate.disabled = false; }, 3000);
   };
 })();

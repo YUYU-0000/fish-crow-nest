@@ -210,3 +210,27 @@ spr([''.join(r) for r in wings_shut], cc).save(os.path.join(OUT, 'crow_wings_shu
 c0 = spr(CBASE, cc)
 up = c0.resize((c0.width * 8, c0.height * 8), Image.NEAREST).rotate(-10, resample=Image.NEAREST, center=(c0.width * 4, c0.height * 8 - 8))
 up.resize(c0.size, Image.NEAREST).save(os.path.join(OUT, 'crow_tilt.png'))
+
+
+# ---------- 亮片和小鱼的三段（拱着玩、偷偷翻出来、送给她）用的新表情（2026-11-28） ----------
+def fish_eye_clear(g):
+    put(g, [(4, 3), (5, 3), (4, 4), (5, 4)], 'O')
+
+g = grid(FBASE); fish_eye_clear(g)                       # 使劲拱：眼睛挤成 >，腮帮子鼓
+put(g, [(4, 3), (5, 4), (4, 5)], 'K'); put(g, [(6, 6), (7, 6)], 'E'); save(g, FC2, 'fish_push')
+g = grid(FBASE); fish_eye_clear(g)                       # 愣住：眼睛缩成竖着的小黑点，张小嘴
+put(g, [(5, 3), (5, 4)], 'K'); put(g, [(1, 5)], 'K'); save(g, FC2, 'fish_stunned')
+g = grid(FBASE); fish_eye_clear(g)                       # 偷偷的：两格宽的一条线，眯着眼抿嘴偷笑，脸红
+put(g, [(4, 4), (5, 4)], 'K'); put(g, [(1, 6)], 'K'); put(g, [(6, 6), (7, 6)], 'E'); save(g, FC2, 'fish_sly')
+g = grid(FBASE)                                          # 收到礼物：眼睛亮晶晶，脸红，张嘴
+put(g, [(4, 3), (5, 4)], 'W'); put(g, [(5, 3), (4, 4)], 'K'); put(g, [(2, 6), (6, 6), (7, 6)], 'E'); put(g, [(1, 5)], 'K')
+save(g, FC2, 'fish_delight')
+
+# 纳闷：歪着头（同点一下时那个 -10 度），眼睛照常，头上冒问号
+c0 = spr(CBASE, CC2)
+up = c0.resize((c0.width * 8, c0.height * 8), Image.NEAREST).rotate(-10, resample=Image.NEAREST, center=(c0.width * 4, c0.height * 8 - 8))
+up.resize(c0.size, Image.NEAREST).save(os.path.join(OUT, 'crow_puzzled.png'))
+g = grid(CBASE)                                          # 干看着：眼皮耷拉，眼珠往下
+put(g, [(10, 3), (11, 3), (10, 4)], 'B'); put(g, [(11, 4)], 'K'); put(g, [(9, 3), (10, 3), (11, 3), (12, 3)], 'o'); save(g, CC2, 'crow_sulk')
+g = crow_lean(open_beak=True)                            # 送东西：探身张嘴，背后翅膀翘一点
+put(g, [(1, 6), (2, 6), (0, 7)], 'o'); put(g, [(1, 7), (2, 7), (3, 7)], 'D'); save(g, CC2, 'crow_bow')

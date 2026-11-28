@@ -1,4 +1,5 @@
-// 编排好的小段动作：窝里五样（整理窝、打滚、藏亮晶晶、盖被子、一起挤）和鱼缸里两只的戏（护着、逗他）
+// 编排好的小段动作：窝里的（整理窝、打滚、盖被子、一起挤）和鱼缸里两只的戏（护着、逗他）
+// 亮片相关的几段在 shine.js
 // 写法照 cyber-nest：不转身子、不慢慢滑；姿势卡着拍子一下换到位，
 // 每次换姿势先轻轻压一下蓄力、到位再弹一下（kick 给压扁弹簧一脚：正数压扁，负数拉长；2 左右就够明显）
 (() => {
@@ -28,9 +29,8 @@
   }
   const sit = (sec) => (c) => { c.setState('sit'); c.sitFor = sec; };
 
-  // ---------- 窝里的垫子和亮片：画在窝里那两只前面、窝沿后面 ----------
+  // ---------- 窝里的垫子：画在窝里那两只前面、窝沿后面 ----------
   Nest.blanket = null;      // 被拽动的垫子 { x0, x1, top, covering }；平时的画在房间图里
-  Nest.shine = null;        // 亮片 { x, y, state: 'floor' | 'carried' | 'hidden' | 'shown' }
   const setBlanket = (x0, x1, top) => () => { Nest.blanket = { x0, x1, top }; };
   Nest.drawNestProps = (ctx) => {
     const b = Nest.blanket;
@@ -39,24 +39,6 @@
     ctx.fillStyle = '#C98C88'; ctx.fillRect(b.x0, 57, b.x1 - b.x0, 1);
     ctx.fillStyle = '#F3CFCB'; ctx.fillRect(b.x0, b.top, b.x1 - b.x0, 1);
   };
-  Nest.drawShine = (ctx) => {
-    const s = Nest.shine;
-    if (!s) return;
-    if (s.state === 'hidden') {                         // 藏好了：窝边偶尔闪一下
-      if (Math.floor(Nest.clock * 2) % 7 === 0) { ctx.fillStyle = '#FFE27A'; ctx.fillRect(98, 54, 1, 1); }
-      return;
-    }
-    const x = Math.round(s.x), y = Math.round(s.y);
-    ctx.fillStyle = '#FFE27A'; ctx.fillRect(x, y, 2, 2);
-    if (Math.floor(Nest.clock * 4) % 2) {
-      ctx.fillStyle = '#FFF6C8';
-      for (const [dx, dy] of [[-1, -1], [2, -1], [-1, 2], [2, 2]]) ctx.fillRect(x + dx, y + dy, 1, 1);
-    }
-  };
-  // 亮片跟着嘴尖
-  const toBeak = (c) => { Object.assign(Nest.shine, { x: c.x + c.pose.dx + c.face * 9 - (c.face < 0 ? 1 : 0), y: c.y + c.pose.dy - 11 }); };
-  const carry = (t, dt, c) => toBeak(c);
-
   const inNest = { nest: true };
   const acts = {};
 
@@ -98,57 +80,6 @@
       { d: 0.1, q: 0, dy: -1 },
       { d: 0.6, img: 'fish_happy', dy: 0, kick: 3.5 },
     ], { ...inNest }, sit(1.2));
-  };
-
-  // ---------- 藏亮晶晶（乌鸦） ----------
-  // 第一次：地上捡个亮片，叼回窝里塞进去；之后再来：翻出来举着看看，再塞回去
-  acts.hideShine = (c) => {
-    const n = c.nest, sx = Math.round(rnd(30, 80));
-    Nest.shine = { x: sx, y: 76, state: 'floor' };
-    const side = sx > c.x ? -1 : 1;
-    c.goTo(sx + 9 * side, () => {
-      const f = c.face = -side;
-      seq(c, [
-        { d: 0.12, kick: 1.8 },
-        { d: 0.2, img: 'crow_lean_open', dy: 1, kick: -1.4 },
-        { d: 0.15, img: 'crow_lean', kick: 1.4, on: () => { Nest.shine.state = 'carried'; }, tick: carry },
-        { d: 0.3, img: 'crow_peck', dy: 0, kick: -2.8, tick: carry },   // 叼起来一挺身
-        { d: 0.3, tick: carry },
-      ], { floor: true }, (c) => {
-        c.goTo(n.approach, () => c.jumpTo(n.x, n.y, 0.5, n.h, () => tuck(c), true));
-      });
-    });
-  };
-  // 叼着飞跑的时候亮片也得跟着
-  acts.followShine = (c) => {
-    if (c === Nest.crow && Nest.shine && Nest.shine.state === 'carried' && c.state !== 'act') {
-      Object.assign(Nest.shine, { x: c.x + c.face * 9 - (c.face < 0 ? 1 : 0), y: c.y - 11 });
-    }
-  };
-  function tuck(c) {
-    const f = c.face = c.nest.face;
-    seq(c, [
-      { d: 0.12, img: 'crow_peck', kick: 1.8, tick: carry },
-      { d: 0.25, img: 'crow_lean', dy: 1, kick: -1.4, tick: carry },
-      { d: 0.15, img: 'crow_lean_open', kick: 1.8, on: () => { Nest.shine.state = 'hidden'; } },   // 塞进去
-      { d: 0.35, img: 'crow', dy: 0, kick: -2.4 },
-      { d: 0.6, img: 'crow_happy' },
-    ], inNest, sit(2));
-  }
-  acts.peekShine = (c) => {
-    const f = c.face = c.nest.face;
-    const look = (t, dt, c) => { c.face = Math.floor(t / 0.35) % 2 ? -f : f; toBeak(c); };
-    seq(c, [
-      { d: 0.12, kick: 1.8 },
-      { d: 0.25, img: 'crow_lean_open', dy: 1, kick: -1.4 },
-      { d: 0.15, img: 'crow_lean', kick: 1.4, on: () => { Nest.shine.state = 'shown'; }, tick: carry },
-      { d: 0.5, img: 'crow_peck_sparkle', dy: -1, kick: -3.5, tick: carry },   // 举起来，眼睛亮了
-      { d: 1.4, tick: look },                                       // 左看看右看看
-      { d: 0.12, face: f, kick: 1.8, tick: carry },
-      { d: 0.25, img: 'crow_lean', dy: 1, kick: -1.4, tick: carry },
-      { d: 0.15, img: 'crow_lean_open', kick: 1.8, on: () => { Nest.shine.state = 'hidden'; } },
-      { d: 0.35, img: 'crow_happy', dy: 0, kick: -2.4 },
-    ], inNest, sit(1.5));
   };
 
   // ---------- 盖被子（晚上小鱼先睡了，乌鸦去给她盖） ----------
@@ -278,17 +209,19 @@
     const pick = [];
     if (o.state === 'sit') pick.push(['squeeze', 3]);                    // 另一只在窝里坐着
     if (c === Nest.crow) {
-      pick.push(['tidy', 2]);
-      pick.push([Nest.shine && Nest.shine.state === 'hidden' ? 'peek' : 'hide', 2]);
-    } else pick.push(['roll', 3]);
+      pick.push(['tidy', 2], ['shine', 2]);
+    } else {
+      pick.push(['roll', 3]);
+      if (Nest.shine && Nest.shine.state === 'hidden') pick.push(['sneak', 2]);      // 翻他藏的亮片
+    }
     pick.push(['sit', 1.2], ['bounce', 1.2]);                           // 平淡的少一点
     let r = Math.random() * pick.reduce((s, p) => s + p[1], 0);
     const [what] = pick.find((p) => (r -= p[1]) < 0);
     if (what === 'squeeze') return c.intoNest(() => acts.squeeze(c));
     if (what === 'tidy') return c.intoNest(() => acts.tidy(c));
     if (what === 'roll') return c.intoNest(() => acts.roll(c));
-    if (what === 'peek') return c.intoNest(() => acts.peekShine(c));
-    if (what === 'hide') return acts.hideShine(c);
+    if (what === 'shine') return Nest.shineActs.crowPlay(c);
+    if (what === 'sneak') return c.intoNest(() => Nest.shineActs.sneak(c));
     if (what === 'sit') return c.goSit(rnd(3, 6));
     return c.goBounce(2 + Math.floor(Math.random() * 2));
   };

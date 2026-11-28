@@ -1,4 +1,4 @@
-// 小粒子：落地的灰、水花、泡泡、甩下来的水珠、睡觉冒的 z 和小爱心
+// 小粒子：落地的灰、水花、泡泡、甩下来的水珠、睡觉冒的 z、小爱心，还有头上冒的 ! ? …
 (() => {
   const list = [];
 
@@ -8,6 +8,9 @@
     heart: [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]],
     heartBubble: [[1, 0], [2, 0], [4, 0], [5, 0], [0, 1], [3, 1], [6, 1], [0, 2], [6, 2], [1, 3], [5, 3], [2, 4], [4, 4], [3, 5]],
     angry: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]],
+    exclaim: [[0, 0], [0, 1], [0, 2], [0, 4]],
+    question: [[0, 0], [1, 0], [2, 0], [2, 1], [1, 2], [1, 4]],
+    dots: [[0, 0], [2, 0], [4, 0]],
   };
 
   // p: { x, y, vx, vy, g（重力）, life（秒）, color, glyph, sway（左右飘） }
@@ -62,5 +65,8 @@
     heart(x, y) { add({ x, y, vy: -5, life: 2.2, sway: 0.15, glyph: 'heart', color: '#F07A8E' }); },
     heartBubble(x, y) { add({ x, y, vy: -4, life: 1.8, sway: 0.1, glyph: 'heartBubble', color: '#E6F3F6' }); },
     angry(x, y) { add({ x, y, vy: -2, life: 1.4, glyph: 'angry', color: '#E0524A' }); },
+    exclaim(x, y) { add({ x, y, vy: -2, life: 1.2, glyph: 'exclaim', color: '#FFFFFF' }); },
+    question(x, y) { add({ x, y, vy: -1.5, life: 1.6, glyph: 'question', color: '#FFFFFF' }); },
+    dots(x, y) { add({ x, y, vy: -1, life: 2.2, glyph: 'dots', color: '#E6E6FF' }); },
   };
 })();
