@@ -3,7 +3,8 @@ window.Nest = {};
 
 (() => {
   const TIMES = ['deep', 'dawn', 'morning', 'day', 'dusk', 'night'];
-  const names = ['crow_walk', 'crow', 'crow_shut', 'fish', 'fish_shut', 'held_crow', 'held_fish'];
+  const names = ['crow_walk', 'crow', 'crow_shut', 'crow_peck', 'crow_peck_sparkle', 'crow_lean', 'crow_lean_open',
+    'crow_happy', 'crow_soft', 'crow_angry', 'fish', 'fish_shut', 'fish_happy', 'fish_grin', 'fish_belly', 'held_crow', 'held_fish'];
   for (const t of TIMES) for (const c of ['open', 'closed']) for (const l of ['on', 'off']) names.push(`room_${t}_${c}_${l}`);
 
   const img = {};

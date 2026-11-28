@@ -121,6 +121,9 @@
       this.setState('held');
       this.then = null;
       this.napUntil = 0;
+      // 正叼着亮片就掉地上；垫子拽到一半就放回去；盖着的被子掀开
+      if (this === Nest.crow && Nest.shine && Nest.shine.state === 'carried') Object.assign(Nest.shine, { state: 'floor', y: 76 });
+      if (Nest.blanket && (!Nest.blanket.covering || Nest.blanket.covering === this)) Nest.blanket = null;
       this.heldKind = Math.floor(Math.random() * this.held.counts.length);
     }
     throwAt(x, yTop, vx, vy) {
@@ -160,6 +163,23 @@
       }
     }
 
+    // ---------- 编排好的小段动作（acts.js 里写） ----------
+    // a: { dur, step(t, dt, c), done(c), pose: { nest, floor, water } }
+    // step 里改 this.pose：img 换图，dx/dy 整格偏移，q 转几个直角（打滚用，直角转像素不走样）
+    play(a) {
+      this.setState('act');
+      this.act = a;
+      this.pose = { img: null, dx: 0, dy: 0, q: 0, ...a.pose };
+    }
+    updateAct(dt) {
+      this.t += dt;
+      this.act.step(this.t, dt, this);
+      if (this.t < this.act.dur) return;
+      const a = this.act;
+      this.act = null;
+      a.done(this);
+    }
+
     // ---------- 鱼缸 ----------
     // 掉进水里：鱼游一会儿，乌鸦扑腾着出来；swim 是鱼在水里待几秒
     dunk(swim) {
@@ -169,6 +189,7 @@
       this.y = b.y + 6;
       this.setState(this.bowl.flail ? 'flail' : 'swim');
       this.swimFor = swim;
+      Nest.acts.maybeBowlDuo();      // 另一只也在水里，就有两只的戏
     }
     updateWater(dt) {
       const b = Nest.BOWL;
@@ -187,12 +208,21 @@
         if (this.t > 1.4) this.leaveBowl(10);
       }
     }
+    // 两只的戏演完，乌鸦跳出缸；angry：背对着缸生气地甩水
+    dunkOut(angry = false) { this.angryShake = angry; this.leaveBowl(10); }
     leaveBowl(n) {
       const b = Nest.BOWL;
       Nest.fx.splash(this.x, b.y - b.r + 3, n);
       this.jumpTo(this.bowl.outX, this.floor, 0.55, 16, () => (this.bowl.flail ? this.shake() : this.idle()));
     }
-    shake() { this.setState('shake'); }
+    shake() {
+      this.setState('shake');
+      if (this.angryShake) {
+        this.face = this.x > Nest.BOWL.x ? 1 : -1;
+        Nest.fx.angry(this.x + 3, this.y - 19);
+        this.angryShake = false;
+      }
+    }
     updateShake(dt) {
       this.t += dt;
       if (this.t < 1) {
@@ -224,12 +254,14 @@
       }
       if (!Nest.life.sleepy(this)) {                 // 醒了，跳下来
         this.sq = 0;
+        if (Nest.blanket && Nest.blanket.covering === this) Nest.blanket = null;
         this.napUntil = 0;
         this.outOfNest();
       }
     }
     inNest() {
       if (['settle', 'sleep', 'sit'].includes(this.state)) return true;
+      if (this.state === 'act') return !!this.pose.nest;
       return this.state === 'jump' && this.jump.toNest && (this.jump.fromNest || this.t > this.jump.dur * 0.55);
     }
 
@@ -249,6 +281,7 @@
         case 'shake': this.updateShake(dt); break;
         case 'settle': case 'sleep': this.updateSleep(dt); break;
         case 'sit': this.updateSit(dt); break;
+        case 'act': this.updateAct(dt); break;
         default: this.updateGait(dt);
       }
     }
@@ -260,7 +293,10 @@
     }
 
     // ---------- 鼠标点中 ----------
-    get img() { return Nest.img[this.state === 'sleep' ? this.shutName : this.spriteName]; }
+    get img() {
+      if (this.state === 'act' && this.pose.img) return Nest.img[this.pose.img];
+      return Nest.img[this.state === 'sleep' ? this.shutName : this.spriteName];
+    }
     box() {
       const s = this.img;
       const lift = this.state === 'hop' ? HOP[this.hopFrame()][2] : 0;
@@ -275,6 +311,7 @@
 
     // ---------- 画 ----------
     onFloor() {
+      if (this.state === 'act') return !!this.pose.floor;
       return ['idle', 'walk', 'hop', 'fall', 'shake'].includes(this.state) ||
         (this.state === 'jump' && this.jump.ty >= this.floor - 1);
     }
@@ -287,27 +324,40 @@
       ctx.drawImage(im, sx0, sy0, w, h, left, top, dw, dh);
       ctx.restore();
     }
+    inWater() { return this.state === 'swim' || this.state === 'flail' || (this.state === 'act' && this.pose.water); }
     drawBody(ctx, lift, scaleX, scaleY) {
       const s = this.img;
       const flip = this.face !== this.nativeFace;
-      const ax = this.x + this.wig, ay = this.y - lift;
-      if (this.state !== 'swim' && this.state !== 'flail') {
-        return this.blit(ctx, s, 0, 0, s.width, s.height, ax, ay, s.width / 2, s.height, scaleX, scaleY, flip);
+      const pose = this.state === 'act' ? this.pose : null;
+      const ax = this.x + this.wig + (pose ? pose.dx : 0), ay = this.y - lift + (pose ? pose.dy : 0);
+      const ox = 8;          // 身子中间都在第 8 列（探身、叼东西的图嘴长出去，宽 18，也按身子对齐）
+      // 打滚：绕身子中间转直角
+      if (pose && pose.q && !this.inWater()) {
+        ctx.save();
+        ctx.translate(Math.round(ax), Math.round(ay - s.height / 2));
+        ctx.rotate(pose.q * Math.PI / 2 * this.face);
+        if (flip) ctx.scale(-1, 1);
+        const dw = Math.max(1, Math.round(s.width * scaleX)), dh = Math.max(1, Math.round(s.height * scaleY));
+        ctx.drawImage(s, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
+        return ctx.restore();
+      }
+      if (!this.inWater()) {
+        return this.blit(ctx, s, 0, 0, s.width, s.height, ax, ay, ox, s.height, scaleX, scaleY, flip);
       }
       // 泡在水里：先画到小画布，盖一层水色，只留在缸里的那部分
       tctx.clearRect(0, 0, 48, 48);
-      const ox = Math.round(ax) - 24, oy = Math.round(ay) - 40;
-      this.blit(tctx, s, 0, 0, s.width, s.height, ax - ox, ay - oy, s.width / 2, s.height, scaleX, scaleY, flip);
+      const bx0 = Math.round(ax) - 24, oy = Math.round(ay) - 40;
+      this.blit(tctx, s, 0, 0, s.width, s.height, ax - bx0, ay - oy, s.width / 2, s.height, scaleX, scaleY, flip);
       const b = Nest.BOWL;
       tctx.save();
       tctx.globalCompositeOperation = 'source-atop';
       tctx.beginPath();
-      tctx.arc(b.x - ox + 0.5, b.y - oy + 0.5, b.r - 1, 0, Math.PI * 2);
+      tctx.arc(b.x - bx0 + 0.5, b.y - oy + 0.5, b.r - 1, 0, Math.PI * 2);
       tctx.clip();
       tctx.fillStyle = WATER;
       tctx.fillRect(0, b.y - 6 - oy, 48, 48);      // 水面以下
       tctx.restore();
-      ctx.drawImage(tmp, ox, oy);
+      ctx.drawImage(tmp, bx0, oy);
     }
     drawHeld(ctx) {
       const sec = this.t;

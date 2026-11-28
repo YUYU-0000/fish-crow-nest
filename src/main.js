@@ -20,6 +20,7 @@
     Nest.clock += dt;
     Nest.room.update(dt);
     for (const c of Nest.creatures) c.update(dt);
+    Nest.acts.followShine(Nest.crow);                 // 叼着亮片走路时亮片跟着嘴
     Nest.fx.update(dt);
   }
 
@@ -31,8 +32,10 @@
     const rest = Nest.creatures.filter((c) => !c.inNest()).sort((a, b) =>
       (a.state === 'held') - (b.state === 'held') || a.floor - b.floor);
     for (const c of nest) c.draw(ctx);
-    if (nest.length) Nest.room.drawBasketFront(ctx, bg);
+    Nest.drawNestProps(ctx);                          // 被拽动的垫子
+    if (nest.length || Nest.blanket) Nest.room.drawBasketFront(ctx, bg);
     for (const c of rest) c.draw(ctx);
+    Nest.drawShine(ctx);
     Nest.fx.draw(ctx);
   }
 

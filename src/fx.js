@@ -6,6 +6,8 @@
   const GLYPH = {
     z: [[0, 0], [1, 0], [2, 0], [1, 1], [0, 2], [1, 2], [2, 2]],
     heart: [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]],
+    heartBubble: [[1, 0], [2, 0], [4, 0], [5, 0], [0, 1], [3, 1], [6, 1], [0, 2], [6, 2], [1, 3], [5, 3], [2, 4], [4, 4], [3, 5]],
+    angry: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]],
   };
 
   // p: { x, y, vx, vy, g（重力）, life（秒）, color, glyph, sway（左右飘） }
@@ -58,5 +60,7 @@
     },
     z(x, y) { add({ x, y, vy: -5, life: 2.2, sway: 0.15, glyph: 'z', color: '#E6E6FF' }); },
     heart(x, y) { add({ x, y, vy: -5, life: 2.2, sway: 0.15, glyph: 'heart', color: '#F07A8E' }); },
+    heartBubble(x, y) { add({ x, y, vy: -4, life: 1.8, sway: 0.1, glyph: 'heartBubble', color: '#E6F3F6' }); },
+    angry(x, y) { add({ x, y, vy: -2, life: 1.4, glyph: 'angry', color: '#E0524A' }); },
   };
 })();

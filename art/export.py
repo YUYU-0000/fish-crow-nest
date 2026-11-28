@@ -108,3 +108,92 @@ def edit(rows, pts):
 
 spr(edit(crow + [F_BOTH], [(10, 3, 'B'), (11, 3, 'B'), (10, 4, 'K'), (11, 4, 'K')]), cc).save(os.path.join(OUT, 'crow_shut.png'))
 spr(edit(G['fish'], [(4, 3, 'O'), (5, 3, 'O'), (4, 4, 'K'), (5, 4, 'K')]), G['fc']).save(os.path.join(OUT, 'fish_shut.png'))
+
+
+# ---------- 叼东西：嘴尖往前多一格（nest_play.py 草图里定的） ----------
+peck = Image.new('RGBA', (18, 14), (0, 0, 0, 0))
+c0 = spr(crow + [F_BOTH], cc)
+peck.paste(c0, (0, 0), c0)
+pp = peck.load()
+pp[16, 4] = hx('#7A7F92') + (255,); pp[17, 4] = hx('#7A7F92') + (255,)
+peck.save(os.path.join(OUT, 'crow_peck.png'))
+
+
+# ---------- 窝里和鱼缸里的新动作用的表情和姿势（2026-11-28 定） ----------
+# 都在原图上改格子：乌鸦朝右，鱼朝左；坐标是 (列, 行)
+CBASE = crow + [F_BOTH]
+FBASE = G['fish']
+CC2 = dict(cc, R='#E0524A', E='#F07A8E', S='#FFF6C8')
+FC2 = dict(G['fc'], E='#F07A8E')
+
+
+def grid(rows, w=None):
+    w = w or len(rows[0])
+    return [list(r.ljust(w, '.')) for r in rows]
+
+
+def put(g, pts, ch):
+    for x, y in pts:
+        if 0 <= y < len(g) and 0 <= x < len(g[0]):
+            g[y][x] = ch
+
+
+def save(g, cols, name):
+    spr([''.join(r) for r in g], cols).save(os.path.join(OUT, name + '.png'))
+
+
+def crow_eye(g, kind, ox=0, oy=0):
+    E_ = [(10, 3), (11, 3), (10, 4), (11, 4)]
+    e = [(x + ox, y + oy) for x, y in E_]
+    if kind == 'happy':          # 眯成 ^，脸红
+        put(g, e, 'B'); put(g, [(10 + ox, 4 + oy), (11 + ox, 3 + oy), (12 + ox, 4 + oy)], 'K')
+        put(g, [(10 + ox, 5 + oy), (11 + ox, 5 + oy)], 'P')
+    elif kind == 'soft':         # 半垂着眼，脸红：嘴上不说
+        put(g, e[:2], 'B'); put(g, e[2:], 'K'); put(g, [(10 + ox, 5 + oy), (11 + ox, 5 + oy)], 'P')
+    elif kind == 'angry':        # 眯眼瞪人，眉毛往下压
+        put(g, e[:2], 'B'); put(g, e[2:], 'K'); put(g, [(9 + ox, 2 + oy), (10 + ox, 2 + oy), (11 + ox, 3 + oy)], 'K')
+    elif kind == 'sparkle':      # 眼睛亮起来：两个亮点
+        put(g, [e[0], e[3]], 'W'); put(g, [e[1], e[2]], 'K')
+
+
+# 乌鸦：站着的几种表情
+for kind in ['happy', 'soft', 'angry']:
+    g = grid(CBASE); crow_eye(g, kind); save(g, CC2, f'crow_{kind}')
+
+# 乌鸦探身：头往前下压一格，宽 18（身子中间仍是第 8 列）
+def crow_lean(open_beak=False, eye=None, shine=False):
+    orig = grid(CBASE, 18)
+    g = [r[:] for r in orig]
+    for y in range(7): g[y] = ['.'] * 18              # 先把头和脖子整个擦掉
+    for y in range(7):                               # 再往右下挪一格画回去
+        for x in range(17):
+            ch = orig[y][x]
+            if ch == '.': continue
+            ty, tx = y + 1, x + 1
+            if ch == 'o' and ty >= 7 and orig[ty][tx] in 'BD': continue   # 脖子接身子那道线不留，免得描边叠两层
+            g[ty][tx] = ch
+    put(g, [(4, 6), (5, 6)], 'o')                   # 背上接一下，不留缺口
+    if eye: crow_eye(g, eye, 1, 1)
+    put(g, [(16, 5)], 'N')                          # 嘴尖伸出去一点
+    if open_beak:                                    # 张嘴：上嘴翘，下嘴往下
+        put(g, [(15, 5), (16, 5)], 'N'); put(g, [(14, 6)], 'N'); put(g, [(15, 6), (16, 6)], '.'); put(g, [(15, 7)], 'N')
+    return g
+
+save(crow_lean(), CC2, 'crow_lean')
+save(crow_lean(True), CC2, 'crow_lean_open')
+
+# 叼东西：嘴尖伸长，另有一张眼睛发亮的
+g = grid(CBASE, 18); put(g, [(16, 4), (17, 4)], 'N'); save(g, CC2, 'crow_peck')
+g = grid(CBASE, 18); put(g, [(16, 4), (17, 4)], 'N'); crow_eye(g, 'sparkle'); save(g, CC2, 'crow_peck_sparkle')
+
+# 鱼：眯眼脸红、咧嘴坏笑、肚皮朝上
+def fish_happy(g, oy=0):
+    put(g, [(4, 3 + oy), (5, 3 + oy), (4, 4 + oy), (5, 4 + oy)], 'O')
+    put(g, [(4, 4 + oy), (5, 3 + oy), (6, 4 + oy)], 'K')
+
+g = grid(FBASE); fish_happy(g); put(g, [(2, 6), (3, 6), (7, 6)], 'E'); save(g, FC2, 'fish_happy')
+g = grid(FBASE); fish_happy(g); put(g, [(1, 5)], 'K'); put(g, [(0, 6)], 'o'); save(g, FC2, 'fish_grin')
+g = grid(FBASE[::-1])                                 # 上下翻过来，肚皮朝上
+put(g, [(4, 6), (5, 6), (4, 7), (5, 7)], 'O'); put(g, [(4, 7), (5, 7)], 'K'); put(g, [(3, 6)], 'K')
+put(g, [(2, 4), (3, 4), (7, 4)], 'E')
+save(g, FC2, 'fish_belly')

@@ -8,3 +8,4 @@
 - 互动 meet.py（蹭蹭/跟屁虫/贴贴/逗弄/追着玩/打招呼/缸沿看鱼 meet_rim.py/下雨看窗）：平时各走各的，碰到时小概率触发，有冷却
 - 小动作 idle01.py：理毛=转头三帧 MID/PREEN/PREEN2（转到背后看不到嘴，脖子平滑）；看窗外=走到窗边、小跳、眨眼
 - 点击反应 idle.py 2-5：伸懒腰、点乌鸦歪头爱心、点小鱼转圈吐泡、连点生气走开
+- 新动作（acts.js）写法照 cyber-nest：不转身子、不慢慢滑，姿势卡拍子一下换到位；换姿势时压扁弹簧给一脚，力度 1~3.5（太大像抽）。表情和探身图在 export.py 末尾：乌鸦 lean/lean_open/happy/soft/angry/peck_sparkle，小鱼 happy/grin/belly

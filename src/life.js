@@ -24,7 +24,7 @@
   }
   function today() {
     const d = new Date(Date.now() - 12 * 3600 * 1000).toDateString() + (Nest.fakeDay || '');
-    if (d !== day) { day = d; roll(); }
+    if (d !== day) { day = d; life.tucked = null; roll(); }
   }
 
   const other = (c) => (c === Nest.crow ? Nest.fish : Nest.crow);
@@ -41,6 +41,7 @@
 
   // 睡着的那一刻：另一只要不要跟着
   life.fellAsleep = (c) => {
+    today();
     const o = other(c), m = noonMin();
     if (c.napUntil || asleep(o) || m < BED[0] - 60) return;
     const po = plan.get(o);
@@ -70,17 +71,22 @@
     // 乌鸦醒着、小鱼在窝里睡：晚上隔一阵去窝边看看她；早上就在窝边等她醒
     if (c === Nest.crow && asleep(o)) {
       const morning = m >= CROW_WAKE[0] - 30;
+      // 晚上头一回去看她：一半时候顺手给她盖被子（一晚一次）
+      if (!morning && !life.tucked && o.state === 'sleep' && chance(0.5)) {
+        life.tucked = day;
+        Nest.acts.tuckIn(c);
+        return true;
+      }
       if (morning || chance(0.35)) {
         c.goTo(n.approach - 4, () => { c.face = 1; c.idle(morning ? rnd(3, 6) : rnd(2.5, 4)); });
         return true;
       }
     }
-    // 白天偶尔去窝里玩：坐坐、蹦蹦，下午偶尔打个小盹
-    if (m < BED[0] - 60 && chance(0.12)) {
+    // 白天偶尔去窝里玩（acts.js 挑玩什么），下午偶尔打个小盹
+    if (m < BED[0] - 60 && chance(0.15)) {
       const h = Nest.minutes() / 60;
-      if (h >= 13 && h < 17 && chance(0.25)) c.goNap(rnd(12, 25));
-      else if (chance(0.5)) c.goSit(rnd(3, 6));
-      else c.goBounce(2 + Math.floor(Math.random() * 2));
+      if (h >= 13 && h < 17 && chance(0.2)) c.goNap(rnd(12, 25));
+      else Nest.acts.nestPlay(c);
       return true;
     }
     return false;
