@@ -98,20 +98,36 @@ const quote = (s) => `'${s.replace(/'/g, "''")}'`;
 function powershell(cmd) {
   return new Promise((ok, bad) => execFile('powershell.exe',
     ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd],
-    { windowsHide: true }, (err) => (err ? bad(err) : ok())));
+    { windowsHide: true }, (err, _out, stderr) => (err ? bad(new Error((stderr || err.message).trim())) : ok())));
+}
+// 先用 Electron 自己下；下不动再让 PowerShell 下一次
+async function download(file) {
+  try {
+    const res = await net.fetch(ZIP_URL);
+    if (!res.ok) throw new Error(`状态 ${res.status}`);
+    fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  } catch (e) {
+    try {
+      await powershell(`[Net.ServicePointManager]::SecurityProtocol='Tls12'; ` +
+        `Invoke-WebRequest -UseBasicParsing -Uri ${quote(ZIP_URL)} -OutFile ${quote(file)}`);
+    } catch (e2) {
+      throw new Error(`下载不下来：${e.message}；${e2.message}`);
+    }
+  }
 }
 ipcMain.handle('app:update', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nest-'));
+  const zip = path.join(tmp, 'new.zip');
+  const out = path.join(tmp, 'x');
   try {
-    const res = await net.fetch(ZIP_URL);
-    if (!res.ok) throw new Error(`下载失败 ${res.status}`);
-    const zip = path.join(tmp, 'new.zip');
-    const out = path.join(tmp, 'x');
-    fs.writeFileSync(zip, Buffer.from(await res.arrayBuffer()));
-    await powershell(
-      `Expand-Archive -Force -LiteralPath ${quote(zip)} -DestinationPath ${quote(out)}; ` +
-      `Copy-Item -Recurse -Force -Path (Join-Path ${quote(path.join(out, 'fish-crow-nest-main'))} '*') ` +
-      `-Destination ${quote(__dirname)}`);
+    await download(zip);
+    try {
+      await powershell(`Expand-Archive -Force -LiteralPath ${quote(zip)} -DestinationPath ${quote(out)}`);
+    } catch (e) { throw new Error(`解压失败：${e.message}`); }
+    try {
+      await powershell(`Copy-Item -Recurse -Force -Path (Join-Path ${quote(path.join(out, 'fish-crow-nest-main'))} '*') ` +
+        `-Destination ${quote(__dirname)}`);
+    } catch (e) { throw new Error(`换文件失败：${e.message}`); }
     setTimeout(() => { app.relaunch(); app.quit(); }, 600);
     return { ok: true };
   } catch (e) {

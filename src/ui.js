@@ -18,6 +18,8 @@
   const menu = document.getElementById('menu');
   const mPin = document.getElementById('mPin');
   const mUpdate = document.getElementById('mUpdate');
+  const note = document.getElementById('note');
+  note.onclick = () => { note.hidden = true; };
 
   window.addEventListener('contextmenu', async (ev) => {
     ev.preventDefault();
@@ -39,7 +41,8 @@
     mUpdate.textContent = '更新中…';
     const r = await desk.update();
     if (r.ok) { mUpdate.textContent = '好了，重开'; return; }
-    console.warn(r.msg);
+    note.textContent = `更新失败：${r.msg}（截图给眠眠，点这里关掉）`;
+    note.hidden = false;
     mUpdate.textContent = '更新失败';
     setTimeout(() => { mUpdate.textContent = '更新'; mUpdate.disabled = false; }, 3000);
   };

@@ -58,3 +58,19 @@ body { border: 3px solid var(--line); }
 #menu button:hover { background: var(--hi); }
 #menu button.on { color: var(--gold); }
 #mQuit:hover { background: var(--red); }
+
+/* 出错时的小纸条：点一下关掉 */
+#note {
+  position: fixed;
+  left: 8px; right: 8px; bottom: 8px;
+  max-height: 60%;
+  overflow: auto;
+  padding: 4px 6px;
+  font-size: 11px;
+  word-break: break-all;
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+  cursor: pointer;
+}
+#note[hidden] { display: none; }
