@@ -93,13 +93,18 @@
       if (next) next(); else this.idle();
     }
 
-    hopFrame() { return this.hop.seq[Math.floor(this.t / this.hop.step) % this.hop.seq.length]; }
+    // 困着的时候走得慢、蹦得矮（半夜醒着，life.js 的 drowsy；或者刚被拽下来还迷糊）
+    dozy() { return this.pulled || Nest.life.drowsy(this); }
+    pace() { return this.dozy() ? 0.55 : 1; }
+    hopStep() { return this.hop.step / this.pace(); }
+    hopFrame() { return this.hop.seq[Math.floor(this.t / this.hopStep()) % this.hop.seq.length]; }
+    hopLift() { return HOP[this.hopFrame()][2] * (this.dozy() ? 0.6 : 1); }
     updateHop(dt) {
       this.t += dt;
-      if (HOP[this.hopFrame()][2] > 0) this.x += this.face * this.hop.speed * dt;   // 离地时才往前
+      if (this.hopLift() > 0) this.x += this.face * this.hop.speed * this.pace() * dt;   // 离地时才往前
       if (!this.reached()) return;
       this.x = this.tx;
-      if (Math.floor(this.t / this.hop.step) % this.hop.seq.length === 0) this.arrive();  // 蹦完这一下再停
+      if (Math.floor(this.t / this.hopStep()) % this.hop.seq.length === 0) this.arrive();  // 蹦完这一下再停
     }
 
     // ---------- 跳到某处（进出鱼缸、上下窝） ----------
@@ -126,6 +131,7 @@
       this.setState('held');
       this.then = null;
       this.napUntil = 0;
+      Nest.life.pickedUp(this);                         // 睡觉时间被拽下来，落地以后迷糊一下（wake.js）
       Nest.shineActs.dropFrom(this);                    // 嘴里叼着亮片就掉地上
       Nest.acts.dropBlanket(this, true);                // 垫子拽到一半就放回去，盖着的被子掀开
       this.heldKind = Math.floor(Math.random() * this.held.counts.length);
@@ -163,7 +169,7 @@
           this.vx *= 0.8;
         } else {
           this.vx = this.vy = 0;
-          this.idle();
+          this.idle(this.pulled ? 0.3 : undefined);     // 半夜被拽下来的，落地马上迷糊（life.js）
         }
       }
     }
@@ -192,6 +198,7 @@
       this.vy = 0;
       this.y = this.nest.y;
       this.x = Math.max(92, Math.min(111, this.x));
+      Nest.wake.landedInNest(this);                     // 另一只在窝里睡着，可能被扑腾醒
       Nest.acts.seq(this, [{ d: 0.45 }], { nest: true }, () => {
         const n = this.nest;
         this.jumpTo(n.x, n.y, 0.3, 3, () => Nest.acts.inNestChoice(this), true);
@@ -280,9 +287,12 @@
       if (this.state === 'sleep') {
         this.sq = Math.sin(this.t * 2.2) * 0.06;     // 呼吸
         this.sleepExtras?.(dt);
+        Nest.life.tick(this);                        // 到了失眠的点就自己醒（wake.js 接着演）
+        if (this.state !== 'sleep') return;
       }
       if (!Nest.life.sleepy(this)) {                 // 醒了，跳下来
         this.sq = 0;
+        this.sleepImg = null;
         Nest.acts.dropBlanket(this);                   // 盖着的被子掀开
         const nap = this.napUntil;
         this.napUntil = 0;
@@ -325,11 +335,12 @@
     // ---------- 鼠标点中 ----------
     get img() {
       if (this.state === 'act' && this.pose.img) return Nest.img[this.pose.img];
-      return Nest.img[this.state === 'sleep' ? this.shutName : this.spriteName];
+      if (this.state === 'sleep') return Nest.img[this.sleepImg || this.shutName];   // 被灯晃到的乌鸦埋着头睡
+      return Nest.img[this.dozy() ? this.drowsyName : this.spriteName];
     }
     box() {
       const s = this.img;
-      const lift = this.state === 'hop' ? HOP[this.hopFrame()][2] : 0;
+      const lift = this.state === 'hop' ? this.hopLift() : 0;
       const bottom = this.y - lift;
       return { x0: this.x - s.width / 2, x1: this.x + s.width / 2, y0: bottom - s.height, y1: bottom };
     }
@@ -410,8 +421,8 @@
       }
       if (this.state === 'held') return this.drawHeld(ctx);
       if (this.state === 'hop') {
-        const [hx, hy, lift] = HOP[this.hopFrame()];
-        return this.drawBody(ctx, lift, hx, hy);
+        const [hx, hy] = HOP[this.hopFrame()];
+        return this.drawBody(ctx, this.hopLift(), hx, hy);
       }
       if (this.state === 'walk') return this.drawGait(ctx);
       // 飞着的时候顺着速度拉长一点

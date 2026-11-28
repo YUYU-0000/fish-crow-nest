@@ -39,8 +39,8 @@ LEAN_DEG = 3.5
 F_BOTH = '......N..N......'; F_L = '......N.........'; F_R = '.........N......'
 
 
-def crow_lean(lean, feet):
-    rows = ['..' + r + '..' for r in crow] + ['....' + '.' * 16]
+def walk_lean(lean, feet, body=None):
+    rows = ['..' + r + '..' for r in (body or crow)] + ['....' + '.' * 16]
     im = spr(rows, cc)
     up = im.resize((im.width * 8, im.height * 8), Image.NEAREST)
     up = up.rotate(lean * LEAN_DEG, resample=Image.NEAREST, center=(up.width // 2, up.height - 8))
@@ -52,16 +52,20 @@ def crow_lean(lean, feet):
 
 
 # 图集：一行 5 个倾斜（-2..2），三行脚（双脚/左/右）；朝右是原始方向
-leans = [-2, -1, 0, 1, 2]
-feets = [F_BOTH, F_L, F_R]
-c0 = crow_lean(0, F_BOTH)
-cw, ch = c0.width, c0.height
-sheet = Image.new('RGBA', (cw * len(leans), ch * len(feets)), (0, 0, 0, 0))
-for j, f in enumerate(feets):
-    for i, l in enumerate(leans):
-        sheet.paste(crow_lean(l, f), (i * cw, j * ch))
-sheet.save(os.path.join(OUT, 'crow_walk.png'))
-print('crow cell', cw, ch)
+def walk_sheet(name, body=None):
+    leans = [-2, -1, 0, 1, 2]
+    feets = [F_BOTH, F_L, F_R]
+    c0 = walk_lean(0, F_BOTH, body)
+    cw, ch = c0.width, c0.height
+    sheet = Image.new('RGBA', (cw * len(leans), ch * len(feets)), (0, 0, 0, 0))
+    for j, f in enumerate(feets):
+        for i, l in enumerate(leans):
+            sheet.paste(walk_lean(l, f, body), (i * cw, j * ch))
+    sheet.save(os.path.join(OUT, name + '.png'))
+    return cw, ch
+
+
+print('crow cell', *walk_sheet('crow_walk'))
 
 
 # ---------- 走路、丢出去用的整张图（原始朝向：乌鸦朝右，鱼朝左） ----------
@@ -234,3 +238,12 @@ g = grid(CBASE)                                          # 干看着：眼皮耷
 put(g, [(10, 3), (11, 3), (10, 4)], 'B'); put(g, [(11, 4)], 'K'); put(g, [(9, 3), (10, 3), (11, 3), (12, 3)], 'o'); save(g, CC2, 'crow_sulk')
 g = crow_lean(open_beak=True)                            # 送东西：探身张嘴，背后翅膀翘一点
 put(g, [(1, 6), (2, 6), (0, 7)], 'o'); put(g, [(1, 7), (2, 7), (3, 7)], 'D'); save(g, CC2, 'crow_bow')
+
+
+# ---------- 半夜被吵醒（wake.py 定稿，2026-11-28） ----------
+# 两只的困眼、乌鸦把头埋进背上的毛里；困着慢走的图集（同 crow_walk，只换了眼睛）
+W_ = {'__name__': 'wake'}
+exec(open('wake.py').read(), W_)
+for name, im in W_['make']().items():
+    im.save(os.path.join(OUT, name + '.png'))
+walk_sheet('crow_walk_drowsy', W_['crow_drowsy_rows']())

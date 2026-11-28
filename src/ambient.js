@@ -236,6 +236,8 @@
       bird = { x: 8, y: 18, dir: 1 }; shoot = { x: 16, y: 11, age: 0 };
       breeze = 0.8; glint = 0.35; bubbleWait = 0;
     },
+    // 半夜睡不着的那只走到窗边：流星过一会儿就来
+    starSoon() { shootWait = Math.min(shootWait, rnd(2, 6)); },
     update(dt) {
       updateMotes(dt); updateBowl(dt); updateSteam(dt); updateLamp(dt);
       updateWindow(dt); updateCurtain(dt); updateFrame(dt);

@@ -191,10 +191,12 @@
     ], water, (c) => { c.wig = 0; c.dunkOut(true); });
   }
 
-  // 被丢到窝里以后自己挑：到点了就睡；不然坐坐看看、整理窝或打滚、下午打个盹、
+  // 被丢到窝里以后自己挑：到点了就睡，半夜醒着就困着坐着；不然坐坐看看、整理窝或打滚、下午打个盹、
   // 另一只也在窝里就挤一块儿，也可能不领情直接跳下去
   acts.inNestChoice = (c) => {
+    if (c.pulled) { c.pulled = false; return Nest.wake.afterPull(c); }      // 半夜被拽下来又丢回窝里
     if (Nest.life.sleepy(c)) return c.settle();
+    if (Nest.life.drowsy(c)) return Nest.wake.nestLoop(c);                // 困着醒着，就在窝里坐着
     const o = other(c), h = Nest.minutes() / 60;
     const pick = [['sit', 3], ['own', 2], ['leave', 2]];
     if (o.state === 'sit') pick.push(['squeeze', 3]);

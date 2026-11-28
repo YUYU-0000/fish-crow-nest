@@ -1,4 +1,4 @@
-// 小粒子：落地的灰、水花、泡泡、甩下来的水珠、睡觉冒的 z、小爱心，还有头上冒的 ! ? …
+// 小粒子：落地的灰、水花、泡泡、甩下来的水珠、睡觉冒的 z、小爱心，头上冒的 ! ? … ~，打哈欠的泪珠
 (() => {
   const list = [];
 
@@ -11,6 +11,7 @@
     exclaim: [[0, 0], [0, 1], [0, 2], [0, 4]],
     question: [[0, 0], [1, 0], [2, 0], [2, 1], [1, 2], [1, 4]],
     dots: [[0, 0], [2, 0], [4, 0]],
+    tilde: [[0, 1], [1, 0], [2, 1], [3, 0]],
   };
 
   // p: { x, y, vx, vy, g（重力）, life（秒）, color, glyph, sway（左右飘） }
@@ -68,5 +69,7 @@
     exclaim(x, y) { add({ x, y, vy: -2, life: 1.2, glyph: 'exclaim', color: '#FFFFFF' }); },
     question(x, y) { add({ x, y, vy: -1.5, life: 1.6, glyph: 'question', color: '#FFFFFF' }); },
     dots(x, y) { add({ x, y, vy: -1, life: 2.2, glyph: 'dots', color: '#E6E6FF' }); },
+    tilde(x, y) { add({ x, y, vy: -3, life: 1.4, sway: 0.1, glyph: 'tilde', color: '#E6E6FF' }); },
+    tear(x, y) { add({ x, y, vy: 2, g: 14, life: 0.9, color: '#A8DDF0' }); },
   };
 })();

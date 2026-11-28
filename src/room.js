@@ -61,7 +61,7 @@
     if (!isNight()) room.lampAuto = false;
     else if (!room.lampAuto && Nest.creatures.every((c) => c.state === 'sleep')) {
       room.lampAuto = true;
-      change(() => { room.lamp = 'off'; }, 1);
+      room.setLamp('off', 1);
     }
   };
 
@@ -72,11 +72,18 @@
       return true;
     }
     if (inside(LAMP, x, y)) {
-      change(() => { room.lamp = room.lamp === 'on' ? 'off' : 'on'; }, CLICK_FADE);
-      if (room.lamp === 'off') Nest.life.lampOff();      // 晚上关灯，它们会早点睡
+      room.setLamp(room.lamp === 'on' ? 'off' : 'on', CLICK_FADE);
       return true;
     }
     return false;
+  };
+
+  // 开关灯：晚上关灯它们会早点睡；睡觉时间开灯会把睡着的晃到（life.js）
+  room.setLamp = (lamp, fade) => {
+    if (lamp === room.lamp) return;
+    change(() => { room.lamp = lamp; }, fade);
+    if (lamp === 'off') Nest.life.lampOff();
+    else Nest.life.lampOn();
   };
 
   room.draw = (ctx) => {

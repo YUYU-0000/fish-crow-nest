@@ -17,6 +17,9 @@
 
 第一阶段完成（2026-11-28）。
 
+之后加的：
+- [x] 半夜被吵醒：被拽下来、开灯、自己失眠、被另一只拱醒或扑腾醒；醒了困着，点头、眨眼、打哈欠，留在窝里或者慢吞吞下床去窗边、鱼缸边，困了点着头睡回去（art/preview/wake.mp4）
+
 ## 怎么打开
 
 1. 电脑上要先装好 Node（18 以上）
@@ -33,7 +36,7 @@
 - main.js：窗口（大小、位置、置顶、拖动、更新）
 - preload.js：窗口和画面之间传话
 - index.html、style.css：画面和右键菜单的样子
-- src/assets.js 读图，util.js 几个小工具，room.js 房间和天色，ambient.js 屋里自己会动的小东西（灰、泡泡、热气、灯晕、窗外、窗帘、相框），fx.js 小粒子（灰、水花、z），creature.js 鱼和乌鸦共用的身体（蹦、拎、丢、进缸、睡窝、窝里玩），life.js 作息和两只怎么互相跟着，acts.js 编排好的小段动作（整理窝、打滚、盖被子、一起挤、鱼缸里护着他和逗他），shine.js 亮片（藏、翻出来看、小鱼拱着玩、偷偷翻出来、送给她沉到缸底），reactions.js 小动作和点击反应，meet.js 两只碰面的互动，crow.js 乌鸦，fish.js 小鱼，hand.js 屋里的鼠标，ui.js 拖窗口和菜单，main.js 主循环
+- src/assets.js 读图，util.js 几个小工具，room.js 房间和天色，ambient.js 屋里自己会动的小东西（灰、泡泡、热气、灯晕、窗外、窗帘、相框），fx.js 小粒子（灰、水花、z），creature.js 鱼和乌鸦共用的身体（蹦、拎、丢、进缸、睡窝、窝里玩），life.js 作息和两只怎么互相跟着，acts.js 编排好的小段动作（整理窝、打滚、盖被子、一起挤、鱼缸里护着他和逗他），shine.js 亮片（藏、翻出来看、小鱼拱着玩、偷偷翻出来、送给她沉到缸底），reactions.js 小动作和点击反应，wake.js 半夜被吵醒和困着醒着，meet.js 两只碰面的互动，crow.js 乌鸦，fish.js 小鱼，hand.js 屋里的鼠标，ui.js 拖窗口和菜单，main.js 主循环
 - assets/：程序用的图，由 art/export.py 导出
 
 ## 说明
