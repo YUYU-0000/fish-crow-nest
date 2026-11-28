@@ -69,9 +69,10 @@
   };
   prev.onclick = () => { page--; showLog(); };
   next.onclick = () => { page++; showLog(); };
-  copy.onclick = () => {
-    desk.copy(Nest.log.text() || '没有记录');
-    copy.textContent = '好啦';
+  copy.onclick = async () => {                              // 复制成功按钮变"好啦"，没成功变"哎呀"
+    let ok = false;
+    try { ok = await desk.copy(Nest.log.text() || '没有记录'); } catch (e) { Nest.log.error(e); }
+    copy.textContent = ok ? '好啦' : '哎呀';
     setTimeout(() => { copy.textContent = '复制'; }, 1200);
   };
   clear.onclick = () => {                                   // 点两下才清：第一下变"确定"，两秒内再点就清空

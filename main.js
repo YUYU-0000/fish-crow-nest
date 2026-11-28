@@ -1,6 +1,6 @@
 // 小鱼和乌鸦的桌面小窝：Electron 主进程
 // 窗口写法参考 cyber-nest（MIT，tweetyluckless）
-const { app, BrowserWindow, ipcMain, screen, powerMonitor, net } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, powerMonitor, clipboard, net } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -131,6 +131,8 @@ ipcMain.handle('win:togglePin', () => {
   return pinned;
 });
 ipcMain.on('app:quit', () => app.quit());
+// 记录纸条的"复制"：把文字放进剪贴板
+ipcMain.handle('app:copy', (_e, text) => { clipboard.writeText(String(text)); return true; });
 
 // 开机自启：登录 Windows 时用同一个 electron.exe 打开这个文件夹（跟双击 start.bat 一样）
 const login = () => ({ path: process.execPath, args: [__dirname] });

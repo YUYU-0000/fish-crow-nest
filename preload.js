@@ -1,5 +1,5 @@
 // 给网页那边开的几个口子，都挂在 window.desk 上
-const { contextBridge, ipcRenderer, clipboard } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('desk', {
   ready: () => ipcRenderer.send('app:ready'),
@@ -12,5 +12,5 @@ contextBridge.exposeInMainWorld('desk', {
   toggleAutoStart: () => ipcRenderer.invoke('app:toggleAutoStart'),
   update: () => ipcRenderer.invoke('app:update'),
   quit: () => ipcRenderer.send('app:quit'),
-  copy: (text) => clipboard.writeText(text),
+  copy: (text) => ipcRenderer.invoke('app:copy', text),      // 剪贴板只能在主进程里用（这边是沙盒，拿不到）
 });
