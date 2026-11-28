@@ -325,6 +325,8 @@
       ctx.drawImage(im, sx0, sy0, w, h, left, top, dw, dh);
       ctx.restore();
     }
+    // 脚下地面在哪一行：平时是自己的地板线，绕着地毯跑的时候跟着 y 走（有远近）
+    groundY() { return this.state === 'act' && this.pose.roam ? Math.round(this.y) : this.floor; }
     inWater() { return this.state === 'swim' || this.state === 'flail' || (this.state === 'act' && this.pose.water); }
     drawBody(ctx, lift, scaleX, scaleY) {
       const s = this.img;
@@ -375,7 +377,7 @@
     draw(ctx) {
       if (this.onFloor()) {
         ctx.fillStyle = 'rgba(0,0,0,0.28)';
-        ctx.fillRect(Math.round(this.x) - 5, this.floor, 10, 1);
+        ctx.fillRect(Math.round(this.x) - 5, this.groundY(), 10, 1);
       }
       if (this.state === 'held') return this.drawHeld(ctx);
       if (this.state === 'hop') {

@@ -23,6 +23,7 @@
     for (const c of Nest.creatures) c.update(dt);
     Nest.acts.followShine(Nest.crow);                 // 叼着亮片走路时亮片跟着嘴
     Nest.acts.tick();                                 // 等着到点再做的小事（吐泡泡之类）
+    Nest.meet.update(dt);                             // 两只走着碰上了
     Nest.fx.update(dt);
   }
 
@@ -32,7 +33,7 @@
     // 窝里的先画，盖上窝的前沿；其余的按站得靠前的后画，拎在手里的最后画
     const nest = Nest.creatures.filter((c) => c.inNest());
     const rest = Nest.creatures.filter((c) => !c.inNest()).sort((a, b) =>
-      (a.state === 'held') - (b.state === 'held') || a.floor - b.floor);
+      (a.state === 'held') - (b.state === 'held') || a.groundY() - b.groundY());
     for (const c of nest) c.draw(ctx);
     Nest.drawNestProps(ctx);                          // 被拽动的垫子
     if (nest.length || Nest.blanket) Nest.room.drawBasketFront(ctx, bg);
