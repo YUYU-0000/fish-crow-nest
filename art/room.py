@@ -215,16 +215,18 @@ dark = TIME=='night' or (CURT=='closed' and TIME!='day')
 amb={'deep':(0.42,0.45,0.7),'dawn':(0.62,0.62,0.8),'morning':(1.02,0.98,0.96),'day':(1.08,1.06,1.02),'dusk':(1,1,1),'night':(0.5,0.54,0.78)}[TIME]
 if TIME in ('night','deep') and LAMP=='off': amb=(0.3,0.33,0.52)
 if TIME=='dusk' and LAMP=='off': amb=(0.78,0.76,0.86)
-if CURT=='closed' and TIME=='day': amb=(0.85,0.84,0.86)
-if CURT=='closed' and TIME!='day': amb=tuple(a*0.9 for a in amb)
+# 拉上窗帘挡住外面的光：任何时间段都明显暗一截，白天外面最亮，挡掉的也最多（2026-11-28 改）
+# 台灯补的光按没拉窗帘时算，不因为拉了窗帘就补得更多，不然拉上反而跟没拉一样亮
+amb_open=amb
+if CURT=='closed': amb=tuple(a*(0.72 if TIME in ('morning','day','dusk') else 0.75) for a in amb)
 lampon=LAMP=='on'
 P=img.load()
 for y in range(H):
     for x in range(W):
         r_,g_,b_=P[x,y]
         d=((x-59)**2+(y-32)**2)**.5
-        lift=max(0,1-d/70)**0.9 if (lampon and amb[0]<1) else 0
-        m=[a+(1-a)*lift*0.85 for a in amb]
+        lift=max(0,1-d/70)**0.9 if (lampon and amb_open[0]<1) else 0
+        m=[a+max(0,1-o)*lift*0.85 for a,o in zip(amb,amb_open)]
         P[x,y]=(min(255,int(r_*m[0])),min(255,int(g_*m[1])),min(255,int(b_*m[2])))
 # sunbeam on floor in daytime with curtains open
 if TIME=='day' and CURT=='open':

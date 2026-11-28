@@ -120,9 +120,29 @@
   }
 
   // ---------- 5 窗外 ----------
-  // 白天：一朵云慢慢飘过，偶尔一只小鸟扇着翅膀飞过；晚上：星星一闪一闪，很少有流星
-  const CLOUD = [[1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1]];
-  const cloud = { x: rnd(4, 40), y: rnd(12, 17) };
+  // 每个时间段都有两朵蓬蓬的云一高一低、一快一慢飘过去，颜色跟着天配，分三层（顶上受光、本色、底下暗）；
+  // 白天偶尔一只小鸟扇着翅膀飞过；晚上星星一闪一闪，很少有流星；云在星星、月亮、流星前面，小鸟在云前面
+  // 房间图里白天、早上本来画着静止的云（room.py），先用同一行的天空颜色抹掉，再画会飘的
+  const BAKED = {
+    day: [[15, 15], [31, 19]].flatMap(([x, y]) => [
+      ...[0, 1, 2, 3, 4, 5].flatMap((dx) => [[x + dx, y], [x + dx, y + 1]]), [x + 1, y - 1], [x + 2, y - 1], [x + 3, y - 1]]),
+    morning: [[13, 16], [14, 16], [15, 16], [16, 16], [17, 16], [18, 16], [14, 15], [15, 15], [16, 15]],
+  };
+  const BIG = ['...###.....', '.######.##.', '###########', '.#########.'];
+  const SMALL = ['..###...', '.######.', '########'];
+  const clouds = [
+    { shape: BIG, x: 12, y: 13, speed: 0.8 },
+    { shape: SMALL, x: 30, y: 18, speed: 1.3 },
+  ];
+  // 每段的云：[顶上受光那行, 本色, 最底下一行]
+  const CLOUD_TONES = {
+    deep: ['#4A5488', '#262E58', '#1C2246'],
+    dawn: ['#E8B8C8', '#8A7AA8', '#6E6290'],
+    morning: ['#FFF4EC', '#FBE0D0', '#EEC6B8'],
+    day: ['#FFFFFF', '#FFFFFF', '#E3EEF8'],
+    dusk: ['#FFE0B0', '#F6C0A8', '#E0A090'],
+    night: ['#5A649A', '#2E3868', '#232C58'],
+  };
   let bird = null, birdWait = rnd(15, 40);
   let shoot = null, shootWait = rnd(60, 180);
   const STARS = {                                                              // room.py 里画好的星星
@@ -130,10 +150,11 @@
     deep: [[14, 13], [33, 15], [19, 18], [29, 12], [12, 20], [36, 21], [22, 12], [31, 19], [11, 15], [27, 17], [37, 12], [17, 22], [34, 25]],
     dawn: [[14, 12], [29, 11]],
   };
-  const cloudColor = () => ({ morning: '#FBE0D0', day: '#FFFFFF', dusk: '#F6C0A8' }[room().time]);
   function updateWindow(dt) {
-    cloud.x += 1.2 * dt;
-    if (cloud.x > 42) { cloud.x = 2; cloud.y = rnd(12, 17); }
+    for (const c of clouds) {
+      c.x += c.speed * dt;
+      if (c.x > 42) c.x = 10 - c.shape[0].length;                 // 从左边窗框外面慢慢飘进来
+    }
     if (isDay()) {
       birdWait -= dt;
       if (!bird && birdWait <= 0) { bird = { x: 8, y: rnd(14, 22), dir: 1 }; birdWait = rnd(20, 60); }
@@ -147,13 +168,9 @@
   }
   function drawWindow(ctx, bg) {
     if (room().curt !== 'open') return;
-    const cc = cloudColor();
-    if (cc) for (const [dx, dy] of CLOUD) glassDot(ctx, cloud.x + dx, cloud.y + dy, cc);
-    if (bird) {
-      const up = Math.floor(Nest.clock * 6) % 2;                               // 扇翅膀：v 和 -
-      const shape = up ? [[0, 0], [1, 1], [2, 0]] : [[0, 1], [1, 1], [2, 1]];
-      for (const [dx, dy] of shape) glassDot(ctx, bird.x + dx, bird.y + dy, '#3A3040');
-    }
+    const baked = BAKED[room().time];
+    if (baked) for (const [x, y] of baked) if (glass(x, y)) copy(ctx, bg, 23, y, x, y);   // 抹掉静止的云：第 23 列这几行是干净的天
+    // 星星闪、流星先画，云再挡在它们前面
     const stars = STARS[room().time];
     if (stars) {
       stars.forEach(([x, y], i) => {
@@ -166,6 +183,21 @@
         glassDot(ctx, shoot.x - k * 2, shoot.y - k, '#FFF6D8');
       }
       ctx.globalAlpha = 1;
+    }
+    const tones = CLOUD_TONES[room().time];
+    for (const c of clouds) {
+      c.shape.forEach((row, dy) => {
+        for (let dx = 0; dx < row.length; dx++) {
+          if (row[dx] !== '#') continue;
+          const lit = dy === 0 || c.shape[dy - 1][dx] !== '#';          // 上面没有云：受光的一格
+          glassDot(ctx, c.x + dx, c.y + dy, lit ? tones[0] : dy === c.shape.length - 1 ? tones[2] : tones[1]);
+        }
+      });
+    }
+    if (bird) {                                                                // 小鸟在云前面
+      const up = Math.floor(Nest.clock * 6) % 2;                               // 扇翅膀：v 和 -
+      const shape = up ? [[0, 0], [1, 1], [2, 0]] : [[0, 1], [1, 1], [2, 1]];
+      for (const [dx, dy] of shape) glassDot(ctx, bird.x + dx, bird.y + dy, '#3A3040');
     }
   }
 

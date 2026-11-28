@@ -2,6 +2,7 @@
 // 乌鸦：捡起来叼回窝里藏，隔一阵翻出来举着看；叼到一半被拎走掉了，会回去捡
 // 小鱼：地上有亮片就拱着玩（他会来叼走，她愣一下）；趁他不在把藏的翻出来，他回来找不到，她再拱还给他
 // 送给她：他偶尔叼着送到她面前，她叼进鱼缸沉在缸底；之后他只能站在缸沿干看着，她出缸时偶尔带出来扔地上
+// 鱼鱼也能碰：点一下弹一下闪一闪；按住拖着走，松手掉下去——落地弹两下，进鱼缸沉底，落到窝上算藏好
 // 写法同 acts.js：姿势卡拍子一下换到位，压扁弹簧轻轻给一脚
 (() => {
   const { rnd, chance, other } = Nest;
@@ -10,7 +11,8 @@
   const FLOOR_Y = 76;
   const BOWL_SPOT = { x: 22, y: 47 };          // 沉在缸底的位置
 
-  // state：floor 地上，carried 乌鸦叼着，fishcarry 小鱼叼着，hidden 藏在窝里，bowl 沉在缸底
+  // state：floor 地上，carried 乌鸦叼着，fishcarry 小鱼叼着，hidden 藏在窝里，bowl 沉在缸底，
+  //        held 被鼠标拎着，falling 松手往下掉，sinking 在水里往缸底沉
   Nest.shine = null;
   const S = () => Nest.shine;
   const spawn = () => { Nest.shine = { x: Math.round(rnd(30, 80)), y: FLOOR_Y, state: 'floor' }; };
@@ -24,17 +26,73 @@
     return { x: c.x + p.dx + c.face * 8 - (c.face < 0 ? 1 : 0), y: c.y + p.dy - lift - 6 };
   };
   const toMouth = (c) => Object.assign(S(), beakAt(c));
+  const busy = () => S() && ['held', 'falling', 'sinking'].includes(S().state);   // 在鼠标手上或正往下掉
   const carry = (t, dt, c) => toMouth(c);
   const sit = (sec) => (c) => c.sitDown(sec);
 
   const api = {};
 
-  // 每帧：谁叼着就跟着谁的嘴
-  api.follow = () => {
+  // 每帧：谁叼着就跟着谁的嘴；鼠标拎着就跟着鼠标；掉下来、沉下去按时间算
+  api.update = (dt) => {
     const s = S();
     if (!s) return;
     if (s.state === 'carried') toMouth(Nest.crow);
     if (s.state === 'fishcarry') toMouth(Nest.fish);
+    if (s.state === 'held') { s.x = Nest.hand.x - 1; s.y = Nest.hand.y - 1; }
+    if (s.hop) { s.hop -= dt; if (s.hop <= 0) { s.hop = 0; s.y = FLOOR_Y; } }   // 点一下弹起来又落回去
+    if (s.state === 'falling') fall(s, dt);
+    if (s.state === 'sinking') {
+      s.t += dt;
+      const k = Math.min(1, s.t / 1.2);
+      s.x = s.fx + (BOWL_SPOT.x - s.fx) * k; s.y = s.fy + (BOWL_SPOT.y - s.fy) * k;
+      if (k >= 1) s.state = 'bowl';
+    }
+  };
+  function fall(s, dt) {
+    const y0 = s.y;
+    s.vy += 260 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+    if (s.x < 8 || s.x > 110) { s.x = Math.max(8, Math.min(110, s.x)); s.vx = -s.vx * 0.5; }
+    if (s.y < 2) { s.y = 2; s.vy = Math.abs(s.vy) * 0.4; }
+    if (s.vy > 0 && Nest.inBowl(s.x, s.y)) {                                  // 掉进鱼缸：扑通，慢慢沉底
+      Nest.fx.splash(s.x, B().y - B().r + 3, 5);
+      Object.assign(s, { state: 'sinking', t: 0, fx: s.x, fy: B().y - 4 });
+      return;
+    }
+    if (s.vy > 0 && Nest.inNestCatch(s.x, y0, s.y)) {                         // 落到窝上：算藏好了
+      s.state = 'hidden';
+      sparkle(98, 52);
+      return;
+    }
+    if (s.y >= FLOOR_Y) {                                                     // 落地弹两下
+      s.y = FLOOR_Y;
+      if (s.vy > 40) { s.vy = -s.vy * 0.4; s.vx *= 0.6; }
+      else Object.assign(s, { state: 'floor', vx: 0, vy: 0 });
+    }
+  }
+  const sparkle = (x, y) => {
+    for (const [dx, dy] of [[-2, -2], [3, -2], [-2, 3], [3, 3], [0, -3]]) Nest.fx.add({ x: x + dx, y: y + dy, vy: -3, life: 0.35, color: '#FFF6C8' });
+  };
+
+  // ---------- 鼠标：跟拎鱼和乌鸦同一套（hand.js 用 hit、pickUp、throwAt、poke） ----------
+  const spot = (s) => (s.state === 'hidden' ? { x: 98, y: 54 } : { x: s.x + 1, y: s.y + 1 });
+  api.handle = {
+    hit(x, y) {
+      const s = S();
+      if (!s || !['floor', 'hidden', 'bowl'].includes(s.state)) return false;   // 嘴里叼着的不能抢
+      const p = spot(s);
+      return Math.abs(x - p.x) <= 3 && Math.abs(y - p.y) <= 3;
+    },
+    pickUp() {
+      const s = S();
+      if (s.state === 'hidden') Object.assign(s, { x: 97, y: 53 });             // 从窝里掏出来
+      Object.assign(s, { state: 'held', hop: 0 });
+    },
+    throwAt(x, yTop, vx, vy) { Object.assign(S(), { state: 'falling', x: x - 1, y: yTop, vx, vy }); },
+    poke() {
+      const s = S(), p = spot(s);
+      sparkle(p.x, p.y);
+      if (s.state === 'floor') { s.y = FLOOR_Y - 3; s.hop = 0.18; }            // 地上那个弹一下
+    },
   };
   // 被拎起来：嘴里的掉地上
   api.dropFrom = (c) => {
@@ -47,10 +105,11 @@
     const s = S();
     if (!s) return;
     const blink = Math.floor(Nest.clock * 4) % 2;
-    if (s.state === 'bowl') {
+    if (s.state === 'bowl' || s.state === 'sinking') {                  // 在水里：隔着水颜色淡一点
       if (layer !== 'back') return;
-      ctx.fillStyle = '#D7D591'; ctx.fillRect(BOWL_SPOT.x, BOWL_SPOT.y, 2, 2);
-      if (Math.floor(Nest.clock * 1.5) % 3 === 0) { ctx.fillStyle = '#E6F3E8'; ctx.fillRect(BOWL_SPOT.x + 2, BOWL_SPOT.y - 1, 1, 1); }
+      const x = Math.round(s.x), y = Math.round(s.y);
+      ctx.fillStyle = '#D7D591'; ctx.fillRect(x, y, 2, 2);
+      if (Math.floor(Nest.clock * 1.5) % 3 === 0) { ctx.fillStyle = '#E6F3E8'; ctx.fillRect(x + 2, y - 1, 1, 1); }
       return;
     }
     if (layer !== 'front') return;
@@ -69,6 +128,7 @@
   // ---------- 乌鸦：捡、藏、翻出来看 ----------
   // 走到亮片旁边，低头叼起来一挺身；then 是叼起来以后做什么
   function pickUp(c, then) {
+    if (busy()) return c.idle();                                       // 在鼠标手上，不抢
     if (!S() || S().state !== 'floor') spawn();
     const sx = Math.round(S().x);
     let side = sx > c.x ? -1 : 1;                                       // 站在亮片哪一边
@@ -292,6 +352,7 @@
   // 乌鸦去窝里玩时挑亮片的哪一出（acts.js 的 nestPlay 叫这个）
   api.crowPlay = (c) => {
     const s = S();
+    if (busy()) return c.goSit(rnd(3, 5));
     if (s && s.state === 'bowl') return sulk(c);
     if (s && s.state === 'fishcarry') return c.goSit(rnd(3, 5));
     const f = Nest.fish;
