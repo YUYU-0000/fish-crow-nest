@@ -110,15 +110,6 @@ spr(edit(crow + [F_BOTH], [(10, 3, 'B'), (11, 3, 'B'), (10, 4, 'K'), (11, 4, 'K'
 spr(edit(G['fish'], [(4, 3, 'O'), (5, 3, 'O'), (4, 4, 'K'), (5, 4, 'K')]), G['fc']).save(os.path.join(OUT, 'fish_shut.png'))
 
 
-# ---------- 叼东西：嘴尖往前多一格（nest_play.py 草图里定的） ----------
-peck = Image.new('RGBA', (18, 14), (0, 0, 0, 0))
-c0 = spr(crow + [F_BOTH], cc)
-peck.paste(c0, (0, 0), c0)
-pp = peck.load()
-pp[16, 4] = hx('#7A7F92') + (255,); pp[17, 4] = hx('#7A7F92') + (255,)
-peck.save(os.path.join(OUT, 'crow_peck.png'))
-
-
 # ---------- 窝里和鱼缸里的新动作用的表情和姿势（2026-11-28 定） ----------
 # 都在原图上改格子：乌鸦朝右，鱼朝左；坐标是 (列, 行)
 CBASE = crow + [F_BOTH]
