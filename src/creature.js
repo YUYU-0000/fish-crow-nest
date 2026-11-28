@@ -33,6 +33,10 @@
     }
 
     setState(s) { this.state = s; this.t = 0; this.wig = 0; }
+    // 闲着（发呆、走路、蹦着走）才能被叫去干别的
+    isFree() { return ['idle', 'walk', 'hop'].includes(this.state); }
+    // 在窝里坐下歇几秒，歇够了自己跳下来（updateSit）
+    sitDown(sec) { this.setState('sit'); this.sitFor = sec; }
     idle(wait) {
       this.setState('idle');
       this.y = this.floor;
@@ -58,7 +62,7 @@
     }
     goToBed() { this.intoNest(() => this.settle()); }
     goNap(sec) { this.napUntil = Nest.clock + sec; this.goToBed(); }
-    goSit(sec) { this.intoNest(() => { this.setState('sit'); this.sitFor = sec; }); }
+    goSit(sec) { this.intoNest(() => this.sitDown(sec)); }
     goBounce(n) { this.intoNest(() => this.bounce(n)); }
     // 在窝上蹦：窝软，落下去压得更扁
     bounce(n) {
@@ -122,9 +126,8 @@
       this.setState('held');
       this.then = null;
       this.napUntil = 0;
-      // 正叼着亮片就掉地上；垫子拽到一半就放回去；盖着的被子掀开
       Nest.shineActs.dropFrom(this);                    // 嘴里叼着亮片就掉地上
-      if (Nest.blanket && (!Nest.blanket.covering || Nest.blanket.covering === this)) Nest.blanket = null;
+      Nest.acts.dropBlanket(this, true);                // 垫子拽到一半就放回去，盖着的被子掀开
       this.heldKind = Math.floor(Math.random() * this.held.counts.length);
     }
     throwAt(x, yTop, vx, vy) {
@@ -194,6 +197,13 @@
         this.jumpTo(n.x, n.y, 0.3, 3, () => Nest.acts.inNestChoice(this), true);
       });
     }
+
+    // ---------- 缸沿：走到缸边跳上去站着，then 在上面做事；做完 offRim 跳下来 ----------
+    onRim(then) {
+      const b = Nest.BOWL;
+      this.goTo(44, () => this.jumpTo(b.x + 5, b.y - b.r + 3, 0.5, 12, then));
+    }
+    offRim() { this.jumpTo(56, this.floor, 0.5, 10, () => this.idle()); }   // 跳远一点，别踩着刚出缸的她
 
     // ---------- 鱼缸 ----------
     // 掉进水里：鱼游一会儿，乌鸦扑腾着出来；swim 是鱼在水里待几秒
@@ -273,7 +283,7 @@
       }
       if (!Nest.life.sleepy(this)) {                 // 醒了，跳下来
         this.sq = 0;
-        if (Nest.blanket && Nest.blanket.covering === this) Nest.blanket = null;
+        Nest.acts.dropBlanket(this);                   // 盖着的被子掀开
         const nap = this.napUntil;
         this.napUntil = 0;
         this.outOfNest(nap ? undefined : () => Nest.acts.stretch(this));   // 睡了一夜起来，伸个懒腰

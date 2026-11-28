@@ -25,8 +25,7 @@
   };
   const toMouth = (c) => Object.assign(S(), beakAt(c));
   const carry = (t, dt, c) => toMouth(c);
-  const sit = (sec) => (c) => { c.setState('sit'); c.sitFor = sec; };
-  const free = (c) => ['idle', 'walk', 'hop'].includes(c.state);
+  const sit = (sec) => (c) => c.sitDown(sec);
 
   const api = {};
 
@@ -140,7 +139,7 @@
       seq(f, [...shove, { d: 0.8, img: 'fish_happy', kick: 1.8 }], { floor: true }, (f) => {
         S().x = Math.max(14, Math.min(106, S().x));
         const c = Nest.crow;
-        if (!free(c) || !chance(0.6)) return f.idle();
+        if (!c.isFree() || !chance(0.6)) return f.idle();
         // 他过来叼走：她在原地看着，叼起来那一下愣住
         api.hide(c);
         let seen = false;
@@ -154,7 +153,7 @@
               Nest.fx.exclaim(f.x - 1, f.y - 18);
               f.act.dur = t + 1.4;
             }
-            if (!seen && !free(c) && c.state !== 'act') f.act.dur = 0;   // 他被拎走了，不等了
+            if (!seen && !c.isFree() && c.state !== 'act') f.act.dur = 0;   // 他被拎走了，不等了
           },
           done: (f) => f.idle(),
         });
@@ -174,8 +173,8 @@
       { d: 1.2, img: 'fish_delight', dy: 0, tick: carry },
     ], { nest: true }, (f) => {
       const c = Nest.crow;
-      if (!free(c)) return putBack(f);
-      f.setState('sit'); f.sitFor = 20;                                 // 叼着等他
+      if (!c.isFree()) return putBack(f);
+      f.sitDown(20);                                                    // 叼着等他
       c.intoNest(() => search(c, f));
     });
   };
@@ -218,7 +217,7 @@
   api.gift = (c) => {
     const f = Nest.fish;
     const bring = () => {
-      if (!free(f) && f.state !== 'idle') return tuck(c);
+      if (!f.isFree() && f.state !== 'idle') return tuck(c);
       f.idle(30);                                                       // 让她等一下
       const side = c.x < f.x ? 1 : -1;
       const stand = Math.max(c.xMin, Math.min(c.xMax, f.x - side * 16));
@@ -271,15 +270,13 @@
 
   // 亮片在缸底：他站在缸沿上干看着，冒省略号，过一会儿跳下来
   function sulk(c) {
-    const b = B();
-    const sx = b.x + 5, sy = b.y - b.r + 3;
-    c.goTo(44, () => c.jumpTo(sx, sy, 0.5, 12, () => {
+    c.onRim(() => {
       c.face = -1;
       seq(c, [
         { d: 0.3, img: 'crow_sulk', on: (c) => Nest.fx.dots(c.x - 4, c.y - 19) },
         { d: rnd(3, 5), tick: (t, dt, c) => { c.pose.dy = Math.floor(t / 1.2) % 3 === 1 && (t % 1.2) < 0.5 ? 1 : 0; } },
-      ], {}, (c) => c.jumpTo(56, c.floor, 0.5, 10, () => c.idle()));
-    }));
+      ], {}, (c) => c.offRim());
+    });
   }
 
   // 她出缸时，亮片在缸底的话，偶尔叼出来，落地以后扔在脚边
@@ -298,7 +295,7 @@
     if (s && s.state === 'bowl') return sulk(c);
     if (s && s.state === 'fishcarry') return c.goSit(rnd(3, 5));
     const f = Nest.fish;
-    if (free(f) && chance(0.3)) return api.gift(c);
+    if (f.isFree() && chance(0.3)) return api.gift(c);
     if (s && s.state === 'hidden') return c.intoNest(() => peek(c));
     return api.hide(c);
   };

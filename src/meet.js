@@ -11,7 +11,6 @@
   const RIM_CHANCE = 0.4;     // 小鱼在缸里游时，乌鸦去缸沿看她的概率（每次她下水看一回）
 
   const meet = { coolUntil: 10, wasNear: false, rimFor: null };
-  const free = (c) => ['idle', 'walk', 'hop'].includes(c.state);
   const heart = (x, y) => Nest.fx.heart(x, y);
   const roamPose = { floor: true };
 
@@ -139,17 +138,16 @@
 
   // ---------- 缸沿看鱼：她在缸里游，他跳上缸沿看，时不时探头 ----------
   function rim() {
-    const c = Nest.crow, f = Nest.fish, b = Nest.BOWL;
-    const sx = b.x + 5, sy = b.y - b.r + 3;
-    c.goTo(44, () => c.jumpTo(sx, sy, 0.5, 12, () => {
+    const c = Nest.crow, f = Nest.fish;
+    c.onRim(() => {
       seq(c, [{ d: 60, tick: (t, dt, c) => {
-        c.face = f.x > sx ? 1 : -1;
+        c.face = f.x > c.x ? 1 : -1;
         const peek = Math.floor(t / 1.2) % 3 === 1 && (t % 1.2) < 0.6;    // 隔一阵探头
         c.pose.dy = peek ? 1 : 0;
         c.sq = peek ? 0.1 : 0; c.sqv = 0;
         if (f.state !== 'swim') c.act.dur = 0;                             // 她出缸了就下来
-      } }], {}, (c) => c.jumpTo(56, c.floor, 0.5, 10, () => c.idle()));   // 跳远一点，别踩着刚出缸的她
-    }));
+      } }], {}, (c) => c.offRim());
+    });
   }
 
   meet.update = () => {
@@ -158,13 +156,13 @@
     // 她自己下水游了：乌鸦有时候过去看
     if (f.state === 'swim' && meet.rimFor !== f.swimFor) {
       meet.rimFor = f.swimFor;
-      if (free(c) && Nest.clock > meet.coolUntil && Math.random() < RIM_CHANCE) {
+      if (c.isFree() && Nest.clock > meet.coolUntil && Math.random() < RIM_CHANCE) {
         meet.coolUntil = Nest.clock + rnd(...COOL);
         return rim();
       }
     }
     // 走着碰上了：刚靠近的那一下才掷一次
-    const near = free(c) && free(f) && Math.abs(c.x - f.x) < NEAR;
+    const near = c.isFree() && f.isFree() && Math.abs(c.x - f.x) < NEAR;
     if (near && !meet.wasNear && Nest.clock > meet.coolUntil && Math.random() < CHANCE) {
       meet.coolUntil = Nest.clock + rnd(...COOL);
       const s = c.x < f.x ? 1 : -1;                                 // 乌鸦在左边就朝右

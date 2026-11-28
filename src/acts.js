@@ -27,11 +27,17 @@
       done,
     });
   }
-  const sit = (sec) => (c) => { c.setState('sit'); c.sitFor = sec; };
+  const sit = (sec) => (c) => c.sitDown(sec);
+  const acts = {};
 
   // ---------- 窝里的垫子：画在窝里那两只前面、窝沿后面 ----------
   Nest.blanket = null;      // 被拽动的垫子 { x0, x1, top, covering }；平时的画在房间图里
   const setBlanket = (x0, x1, top) => () => { Nest.blanket = { x0, x1, top }; };
+  // 收垫子：盖在 c 身上的掀开；any 为真时，没盖在谁身上、拽到一半的也放回去
+  acts.dropBlanket = (c, any = false) => {
+    const b = Nest.blanket;
+    if (b && (b.covering === c || (any && !b.covering))) Nest.blanket = null;
+  };
   Nest.drawNestProps = (ctx) => {
     const b = Nest.blanket;
     if (!b) return;
@@ -40,7 +46,6 @@
     ctx.fillStyle = '#F3CFCB'; ctx.fillRect(b.x0, b.top, b.x1 - b.x0, 1);
   };
   const inNest = { nest: true };
-  const acts = {};
 
   // ---------- 整理窝（乌鸦在窝里） ----------
   // 蓄力，探身啄两下，叼住垫子三下拽平，弹回来抖一下
@@ -59,7 +64,7 @@
       { d: 0.22, dx: -f, kick: -1, on: setBlanket(93, 105, 54) },
       { d: 0.22, dx: 0, kick: 1 },
       { d: 0.22, dx: -f, kick: -1, on: setBlanket(94, 106, 54) },
-      { d: 0.12, img: 'crow', dx: 0, dy: 0, kick: 1.8, on: () => { Nest.blanket = null; } },
+      { d: 0.12, img: 'crow', dx: 0, dy: 0, kick: 1.8, on: () => acts.dropBlanket(null, true) },
       { d: 0.6, img: 'crow_happy', kick: -2.4,
         on: () => { for (const x of [94, 100, 105]) Nest.fx.add({ x, y: 51, vy: -5, life: 0.5, color: '#FFF6C8' }); } },
     ], inNest, sit(1.5));
@@ -200,7 +205,7 @@
     if (what === 'own') return c === Nest.crow ? acts.tidy(c) : acts.roll(c);
     if (what === 'nap') { c.napUntil = Nest.clock + rnd(12, 25); return c.settle(); }
     if (what === 'leave') return c.outOfNest();
-    c.setState('sit'); c.sitFor = rnd(3, 6);
+    c.sitDown(rnd(3, 6));
   };
 
   // 白天去窝里玩什么：给 life.js 用
