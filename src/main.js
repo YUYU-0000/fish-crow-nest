@@ -35,6 +35,7 @@
       window.__ready = true;
       return;
     }
+    update(0);           // 先定好现在几点、该用哪张房间图，再画第一帧
     render();
     if (window.desk) window.desk.ready();
     let last = performance.now();
