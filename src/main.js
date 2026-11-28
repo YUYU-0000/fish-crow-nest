@@ -22,7 +22,7 @@
     Nest.room.update(dt);
     for (const c of Nest.creatures) c.update(dt);
     Nest.acts.followShine(Nest.crow);                 // 叼着亮片走路时亮片跟着嘴
-    Nest.acts.tick();                                 // 等着到点再做的小事（吐泡泡之类）
+    Nest.runTimers();                                 // 到点该做的小事（吐泡泡、冒爱心之类）
     Nest.meet.update(dt);                             // 两只走着碰上了
     Nest.fx.update(dt);
   }

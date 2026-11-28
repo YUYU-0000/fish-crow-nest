@@ -1,6 +1,6 @@
 // 小鱼：没有腿，一路蹦着走；时不时自己跳进鱼缸游一会儿
 (() => {
-  const rnd = (a, b) => a + Math.random() * (b - a);
+  const { rnd } = Nest;
   const SWIM_CHANCE = 0.2;
 
   class Fish extends Nest.Creature {

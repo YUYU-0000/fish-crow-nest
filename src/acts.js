@@ -2,8 +2,7 @@
 // 写法照 cyber-nest：不转身子、不慢慢滑；姿势卡着拍子一下换到位，
 // 每次换姿势先轻轻压一下蓄力、到位再弹一下（kick 给压扁弹簧一脚：正数压扁，负数拉长；2 左右就够明显）
 (() => {
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  const other = (c) => (c === Nest.crow ? Nest.fish : Nest.crow);
+  const { rnd, other } = Nest;
 
   // 一串姿势：每步 { d 秒数, img, dx, dy, q, face, kick, on(c), tick(t, dt, c) }
   // 没写的字段沿用上一步；on 在这步开始时做一次，tick 在这步里每帧做

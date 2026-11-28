@@ -3,16 +3,9 @@
 // 点击：点乌鸦歪头冒爱心，点小鱼转圈吐泡泡，连着点太多下会生气走开
 (() => {
   const acts = Nest.acts, seq = acts.seq;
-  const rnd = (a, b) => a + Math.random() * (b - a);
+  const { rnd } = Nest;
   const back = (c) => c.idle();
   const ground = { floor: true };
-
-  // 按程序里的时间等一会儿再做（预览快进时也对得上）
-  const later = [];
-  function after(fn, sec) { later.push({ at: Nest.clock + sec, fn }); }
-  acts.tick = () => {
-    for (let i = later.length - 1; i >= 0; i--) if (Nest.clock >= later[i].at) { later[i].fn(); later.splice(i, 1); }
-  };
 
   // ---------- 理毛：转头到背后啄两下，转回来，抖一抖掉两根毛 ----------
   acts.preen = (c) => {
@@ -79,11 +72,11 @@
       } },
       { d: 1.4, dy: 0, face: f0, on: (c) => {
         c.sq = 0.2; c.sqv = 0;
-        [0.1, 0.35, 0.6].forEach((delay, k) => after(() => {
+        [0.1, 0.35, 0.6].forEach((delay, k) => Nest.after(delay, () => {
           const x = c.x + c.face * 9, y = c.y - 6;
           const dots = k === 1 ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]];   // 中间那个大一点
           for (const [dx, dy] of dots) Nest.fx.add({ x: x + dx, y: y + dy, vx: c.face * 2, vy: -12, life: 1.1, color: '#CFEFFF' });
-        }, delay));
+        }));
       } },
     ], ground, back);
   }
@@ -93,7 +86,7 @@
     Nest.fx.angry(c.x + 5, c.y - 20);
     const away = c.x > 60 ? c.xMin : c.xMax;
     c.goTo(c.x + Math.sign(away - c.x) * Math.min(40, Math.abs(away - c.x)), () => c.idle(rnd(2, 4)));
-    after(() => { if (c.state === 'walk' || c.state === 'hop') Nest.fx.angry(c.x + 5, c.y - 20); }, 0.8);
+    Nest.after(0.8, () => { if (c.state === 'walk' || c.state === 'hop') Nest.fx.angry(c.x + 5, c.y - 20); });
   }
   const POKE_OK = ['idle', 'walk', 'hop', 'act'];
   acts.poke = (c) => {

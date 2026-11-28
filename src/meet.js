@@ -4,7 +4,7 @@
 // （下雨一起看窗等有了天气再加）
 (() => {
   const acts = Nest.acts, seq = acts.seq;
-  const rnd = (a, b) => a + Math.random() * (b - a);
+  const { rnd } = Nest;
   const NEAR = 18;            // 隔这么近算碰上
   const CHANCE = 0.3;         // 碰上时来一段的概率
   const COOL = [35, 70];      // 来过一段以后，隔多少秒才会再来
@@ -39,7 +39,7 @@
         c.face = s; f.face = -s;
         const nz = (t) => Math.round(Math.sin(t * 8) * 1.5);
         seq(c, [{ d: 2.2, tick: (t, dt, c) => { c.pose.dx = nz(t); },
-          on: () => setTimeout0(0.3, () => heart(m - 1, c.y - 22)) }], roamPose, done);
+          on: () => Nest.after(0.3, () => heart(m - 1, c.y - 22)) }], roamPose, done);
         seq(f, [{ d: 2.2, tick: (t, dt, f) => { f.pose.dx = -nz(t); f.sq = 0.06 * Math.sin(t * 8); } }], roamPose, done);
       });
     },
@@ -68,7 +68,7 @@
           x.sq = 0.1 * k + 0.03 * Math.sin(t * 2.2) * k; x.sqv = 0;
           if (t > 0.5) x.pose.img = who.shutName;
         };
-        seq(c, [{ d: 3.5, tick: sitDown(c, s), on: () => setTimeout0(0.7, () => heart(m - 1, c.y - 20)) }], roamPose, done);
+        seq(c, [{ d: 3.5, tick: sitDown(c, s), on: () => Nest.after(0.7, () => heart(m - 1, c.y - 20)) }], roamPose, done);
         seq(f, [{ d: 3.5, tick: sitDown(f, -s) }], roamPose, done);
       });
     },
@@ -152,12 +152,7 @@
     }));
   }
 
-  // 按程序里的时间晚一点做（跟 reactions.js 一样）
-  const later = [];
-  function setTimeout0(sec, fn) { later.push({ at: Nest.clock + sec, fn }); }
-
   meet.update = () => {
-    for (let i = later.length - 1; i >= 0; i--) if (Nest.clock >= later[i].at) { later[i].fn(); later.splice(i, 1); }
     const c = Nest.crow, f = Nest.fish;
     if (Nest.life.sleepy(c) || Nest.life.sleepy(f)) return;
     // 她自己下水游了：乌鸦有时候过去看

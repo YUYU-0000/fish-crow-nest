@@ -1,8 +1,7 @@
 // 作息和两只一起过日子的规矩
 // 时间都用"从中午算起的分钟"：晚上 9 点 = 540，凌晨 1 点 = 780，早上 6 点 = 1080
 (() => {
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  const chance = (p) => Math.random() < p;
+  const { rnd, chance, other } = Nest;
 
   const BED = [540, 780];          // 每晚各自抽一个睡觉的点：9 点到凌晨 1 点
   const CROW_WAKE = [1080, 1150];  // 乌鸦 6 点到 7 点多醒
@@ -27,7 +26,6 @@
     if (d !== day) { day = d; life.tucked = null; roll(); }
   }
 
-  const other = (c) => (c === Nest.crow ? Nest.fish : Nest.crow);
   const asleep = (c) => c.state === 'sleep' || c.state === 'settle';
   const life = {};
 
