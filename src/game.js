@@ -134,6 +134,28 @@
   mPin.onclick = async () => { if (desk) mPin.classList.toggle('on', await desk.togglePin()); };
   document.getElementById('mQuit').onclick = () => desk && desk.quit();
 
+  // ---------- 拖窗口、拖角缩放 ----------
+  // 现在按住屋里哪里都是拖窗口；以后能拎鱼和乌鸦了，按在它们身上就改成拎它们
+  function hold(el, onMove) {
+    el.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0 || !desk) return;
+      el.setPointerCapture(ev.pointerId);
+      desk.grab(ev.screenX, ev.screenY);
+      const move = (e) => onMove(e.screenX, e.screenY);
+      const up = () => {
+        el.removeEventListener('pointermove', move);
+        el.removeEventListener('pointerup', up);
+        el.removeEventListener('pointercancel', up);
+        desk.release();
+      };
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+    });
+  }
+  hold(cvs, (x, y) => desk.drag(x, y));
+  for (const c of document.querySelectorAll('.corner')) hold(c, (x, y) => desk.resize(c.dataset.c, x, y));
+
   // ---------- 启动 ----------
   Promise.all(names.map(load)).then(() => {
     if (PREVIEW) {

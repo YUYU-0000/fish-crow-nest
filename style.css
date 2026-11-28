@@ -15,26 +15,26 @@ html, body {
   font: 12px/1.3 "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
   color: var(--text);
 }
-/* 上沿细条：按住这里拖窗口；平时半透明，鼠标移上去才看清 */
-#bar {
-  position: fixed;
-  left: 6px; right: 6px; top: 4px;
-  height: 8px;
-  background: var(--wood);
-  border: 2px solid var(--line);
-  box-shadow: inset 0 1px 0 var(--hi);
-  opacity: 0.25;
-  transition: opacity 0.3s;
-  -webkit-app-region: drag;
-  z-index: 2;
+/* 边框：照 cyber-nest，3px 深色实线，里面贴一道 1px 亮线 */
+body {
+  height: 100vh;
+  border: 3px solid var(--line);
 }
-#bar:hover { opacity: 0.9; }
 #room {
   display: block;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--hi);
   image-rendering: pixelated;
+  cursor: grab;
 }
+#room:active { cursor: grabbing; }
+/* 四个角：看不见，鼠标移上去变缩放箭头 */
+.corner { position: fixed; width: 14px; height: 14px; z-index: 2; }
+.corner[data-c=tl] { left: 0; top: 0; cursor: nwse-resize; }
+.corner[data-c=br] { right: 0; bottom: 0; cursor: nwse-resize; }
+.corner[data-c=tr] { right: 0; top: 0; cursor: nesw-resize; }
+.corner[data-c=bl] { left: 0; bottom: 0; cursor: nesw-resize; }
 /* 右键菜单：照 cyber-nest 的方块按钮，换成木头色 */
 #menu {
   position: fixed;

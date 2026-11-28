@@ -4,10 +4,13 @@ const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
-// 窗口就是 4:3 的画面，拖边角能缩放；默认 288x216（原来 480x360 的五分之三）
-const DEF_W = 288;
+// 窗口 = 4:3 的画面 + 一圈边框（每边 3px 深色 + 1px 亮线）
+// 默认画面 288 宽（原来 480 的五分之三）；只能拖四个角缩放，自己算比例
+const EDGE = 4;
+const DEF_W = 288 + EDGE * 2;
 const MIN_W = 180, MAX_W = 960;
-const hOf = (w) => Math.round(w * 3 / 4);
+const hOf = (w) => Math.round((w - EDGE * 2) * 3 / 4) + EDGE * 2;
+const clampW = (w) => Math.min(MAX_W, Math.max(MIN_W, Math.round(w)));
 
 let win;
 const prefsFile = () => path.join(app.getPath('userData'), 'window.json');
@@ -33,18 +36,14 @@ function startPos(prefs, W, H) {
 
 function createWindow() {
   const prefs = loadPrefs();
-  const W = Math.min(MAX_W, Math.max(MIN_W, prefs.w || DEF_W)), H = hOf(W);
+  const W = clampW(prefs.w || DEF_W), H = hOf(W);
   win = new BrowserWindow({
     ...startPos(prefs, W, H),
     width: W,
     height: H,
     useContentSize: true,
-    minWidth: MIN_W,
-    minHeight: hOf(MIN_W),
-    maxWidth: MAX_W,
-    maxHeight: hOf(MAX_W),
     frame: false,
-    resizable: true,
+    resizable: false,
     maximizable: false,
     fullscreenable: false,
     backgroundColor: '#2a1a10',
@@ -54,7 +53,6 @@ function createWindow() {
       contextIsolation: true,
     },
   });
-  win.setAspectRatio(4 / 3);
   setPinned(prefs.pinned ?? true);
   win.setMenu(null);
   win.loadFile('index.html');
@@ -62,13 +60,40 @@ function createWindow() {
     const [x, y] = win.getPosition();
     savePrefs({ x, y });
   });
-  win.on('resized', () => {
-    const [w] = win.getContentSize();
-    savePrefs({ w });
-  });
+
 }
 
 ipcMain.on('win:quit', () => app.quit());
+
+// 按住屋里拖窗口：记下起点，之后按鼠标挪了多少就挪多少
+let start = null;
+ipcMain.on('win:grab', (_e, sx, sy) => {
+  const b = win.getBounds();
+  start = { sx, sy, ...b };
+});
+ipcMain.on('win:drag', (_e, sx, sy) => {
+  if (!start) return;
+  win.setPosition(Math.round(start.x + sx - start.sx), Math.round(start.y + sy - start.sy));
+});
+// 拖角缩放：对角那个点不动，宽度跟着鼠标，高度按 4:3 算
+ipcMain.on('win:resize', (_e, corner, sx, sy) => {
+  if (!start) return;
+  const dx = sx - start.sx, dy = sy - start.sy;
+  const left = corner.includes('l'), top = corner.includes('t');
+  const byX = start.width + (left ? -dx : dx);
+  const byY = start.width + (top ? -dy : dy) * 4 / 3;
+  const w = clampW(Math.max(byX, byY));
+  const h = hOf(w);
+  const x = left ? start.x + start.width - w : start.x;
+  const y = top ? start.y + start.height - h : start.y;
+  win.setBounds({ x, y, width: w, height: h });
+});
+ipcMain.on('win:release', () => {
+  if (!start || !win) return;
+  start = null;
+  const b = win.getBounds();
+  savePrefs({ x: b.x, y: b.y, w: b.width });
+});
 ipcMain.handle('win:isPinned', () => win?.isAlwaysOnTop());
 ipcMain.handle('win:togglePin', () => {
   const pinned = !win.isAlwaysOnTop();
