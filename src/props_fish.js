@@ -57,6 +57,8 @@
         Object.assign(jar, { on: 'fall', vx: ((hit ? f.x : f.x - 10) - cx(jar)) / 0.6, vy: -30 });
         if (hit) jar.bonk = f; else jar.onLand = () => startled(f);
       };
+      // 罐子正在掉：站着等它落地，落地那一下 bonked、startled 接着演；没接上（比如罐子被你接住了）就算了
+      const waitJar = (f) => (jar.on === 'fall' ? seq(f, [{ d: 0.1 }], { floor: true }, waitJar) : f.idle());
       const bump = () => {
         for (const x of [s.x1 - 6, s.x1 - 1]) Nest.fx.add({ x, y: s.y - 1, vy: -rnd(3, 6), life: 0.35, color: '#C9A37A' });   // 柜顶震下的灰
         if (jar.on !== 'stand') return;
@@ -77,7 +79,8 @@
         ], { floor: true }, (f) => {
           if (jar.on === 'floor') return fishEat(f);
           if (jar.on === 'stand' && tries < 2) return fishEat(f, tries + 1);   // 没掉，再撞一回
-          if (jar.on !== 'fall') f.idle();                              // 正在掉：等它落下来（bonked、startled 接着演）
+          if (jar.on === 'fall') return waitJar(f);
+          f.idle();
         });
       });
     }

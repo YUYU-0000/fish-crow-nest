@@ -80,3 +80,51 @@ body { border: 3px solid var(--line); }
 #note::-webkit-scrollbar-track { background: var(--wood); }
 #note::-webkit-scrollbar-thumb { background: var(--hi); border: 2px solid var(--wood); }
 #note::-webkit-scrollbar-button { display: none; }
+
+/* 记录：跟右键菜单同一套木头方块，一页三条，不出滚动条（多了就翻页） */
+#log {
+  position: fixed;
+  left: 8px; right: 8px; top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px;
+  background: var(--wood-light);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+#log[hidden] { display: none; }
+#logList { display: flex; flex-direction: column; gap: 3px; }
+.logRow {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 6px;
+  font-size: 11px;
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+  word-break: break-all;
+}
+.logRow b { font-weight: normal; color: var(--gold); }
+.logRow span {                 /* 太长的只露两行，全文用"复制" */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.logRow.empty { padding: 6px; text-align: center; }
+#logBar { display: flex; gap: 3px; }
+#logBar button {
+  flex: 1;
+  height: 22px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+#logBar button:hover { background: var(--hi); }
+#logBar button:disabled { color: var(--hi); cursor: default; background: var(--wood); }
+#logClear:hover { background: var(--red); }

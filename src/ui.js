@@ -1,4 +1,5 @@
-// 鼠标：按住窗口四边拖窗口，右键菜单（置顶、自启、更新、退出）；开着的项字是金色
+// 鼠标：按住窗口四边拖窗口，右键菜单（置顶、自启、更新、记录、退出）；开着的项字是金色
+// 记录：一张纸条，一页三条，翻页看，不出滚动条；复制给眠眠、清空（点两下才清）、收起
 (() => {
   const desk = window.desk;      // 预览时没有
   if (!desk) return;
@@ -36,6 +37,59 @@
   window.addEventListener('pointerdown', (ev) => {
     if (!menu.contains(ev.target)) menu.hidden = true;
   });
+
+  // ---------- 记录 ----------
+  const log = document.getElementById('log');
+  const logList = document.getElementById('logList');
+  const [prev, next, copy, clear] = ['logPrev', 'logNext', 'logCopy', 'logClear'].map((id) => document.getElementById(id));
+  const PER_PAGE = 3;
+  let page = 0;
+  function showLog() {
+    const all = Nest.log.list(), pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
+    page = Math.min(page, pages - 1);
+    logList.replaceChildren(...(all.length ? all.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((r) => {
+      const row = document.createElement('div');
+      row.className = 'logRow';
+      const head = document.createElement('b');
+      head.textContent = `${r.time} ${r.kind}${r.times > 1 ? `，又出了 ${r.times - 1} 次` : ''}`;
+      const body = document.createElement('span');
+      body.textContent = r.text;
+      row.append(head, body);
+      return row;
+    }) : [Object.assign(document.createElement('div'), { className: 'logRow empty', textContent: '没有记录，两只都好好的' })]));
+    prev.disabled = page === 0;
+    next.disabled = page >= pages - 1;
+  }
+  const closeLog = () => { log.hidden = true; clear.textContent = '清空'; };
+  document.getElementById('mLog').onclick = () => {
+    menu.hidden = true;
+    page = 0;
+    showLog();
+    log.hidden = false;
+  };
+  prev.onclick = () => { page--; showLog(); };
+  next.onclick = () => { page++; showLog(); };
+  copy.onclick = () => {
+    desk.copy(Nest.log.text() || '没有记录');
+    copy.textContent = '好啦';
+    setTimeout(() => { copy.textContent = '复制'; }, 1200);
+  };
+  clear.onclick = () => {                                   // 点两下才清：第一下变"确定"，两秒内再点就清空
+    if (clear.textContent !== '确定') {
+      clear.textContent = '确定';
+      return setTimeout(() => { clear.textContent = '清空'; }, 2000);
+    }
+    Nest.log.clear();
+    clear.textContent = '清空';
+    showLog();
+  };
+  document.getElementById('logClose').onclick = closeLog;
+  // 点纸条外面收起来，这一下不算点到屋里的鱼和乌鸦
+  window.addEventListener('pointerdown', (ev) => {
+    if (log.hidden || log.contains(ev.target)) return;
+    ev.stopPropagation();
+    closeLog();
+  }, true);
 
   mPin.onclick = async () => mPin.classList.toggle('on', await desk.togglePin());
   mAuto.onclick = async () => mAuto.classList.toggle('on', await desk.toggleAutoStart());

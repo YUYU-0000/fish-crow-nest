@@ -28,6 +28,7 @@
     Nest.runTimers();                                 // 到点该做的小事（吐泡泡、冒爱心之类）
     Nest.meet.update(dt);                             // 两只走着碰上了
     Nest.fx.update(dt);
+    Nest.log.watch(dt);                               // 哪只一分钟没挪地方就记下来（右键"记录"里看）
   }
 
   function render() {
@@ -60,10 +61,15 @@
     render();
     if (window.desk) window.desk.ready();
     let last = performance.now();
+    // 哪一帧出错了：记下来（右键"记录"里看），下一帧照常跑，不让整个画面停住
     requestAnimationFrame(function frame(now) {
-      update(Math.min(0.1, (now - last) / 1000));
+      try {
+        update(Math.min(0.1, (now - last) / 1000));
+        render();
+      } catch (e) {
+        Nest.log.error(e);
+      }
       last = now;
-      render();
       requestAnimationFrame(frame);
     });
   });

@@ -138,6 +138,7 @@
       this.heldKind = Math.floor(Math.random() * this.held.counts.length);
     }
     throwAt(x, yTop, vx, vy) {
+      Nest.life.thrown(this, Math.hypot(vx, vy));       // 白天真丢出去才算（下午打盹用）
       this.setState('fall');
       this.x = x;
       this.y = yTop + this.img.height;

@@ -12,7 +12,7 @@
 //   被弄醒那一刻按醒法抽半醒还是醒透（各醒法的比例照旧），抽到的醒多久换算成清醒值；
 //   醒着时进水、被拎、撞墙、被点、看到流星、两只凑一块都会往上加，半醒加过 45 就成了醒透
 //   乌鸦觉浅：容易醒、多半醒透、加得多；小鱼觉沉：反过来
-//   白天没有困眼，只在早上刚睡醒迷糊一两分钟；白天被丢得多，下午更容易打盹
+//   白天没有困眼，只在早上刚睡醒迷糊一两分钟；白天被丢得多，下午稍微容易打盹一点
 // 出预览视频时可以在 Nest.force 里指定走哪条路：lampWake, dozeOff
 (() => {
   const { rnd, chance, other } = Nest;
@@ -41,7 +41,9 @@
   const WATER_FISH = 75;           // 小鱼被丢进水：凉水一激，清醒值至少到这儿（刚过 70，眼睛变回平时的）
   const CALM_SEC = 300;            // 小鱼游完水这么多秒里，掉得快一半
   const GROGGY = [40, 100];        // 早上刚睡醒迷糊几秒
-  const ROMP_DECAY = 20;           // 白天被丢一次记一分，每过这么多分钟消一分
+  const ROMP_DECAY = 10;           // 白天被丢出去一次记一分，每过这么多分钟消一分
+  const ROMP_THROW = 80;           // 丢得多快才算丢（拎起来轻轻放下不算）
+  const ROMP_MAX = 1;              // 被丢累了最多让下午打盹多这么一点（昨晚醒的次数最多算 3）
 
   const noonMin = () => (Nest.minutes() - 720 + 1440) % 1440;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -214,14 +216,18 @@
   // 今晚第几次被你拽下来（起床气用）
   life.pulled = (c) => { today(); const n = ++plan.get(c).pulls; save(); return n; };
 
-  // 被拎起来：睡觉时间被拽下来的记一笔，落地以后迷糊一下（wake.js）；
-  // 本来就半夜醒着的，被折腾一下更精神；白天被拎记一分，丢多了下午容易打盹
+  // 被拎起来：睡觉时间被拽下来的记一笔，落地以后迷糊一下（wake.js）；本来就半夜醒着的，被折腾一下更精神
   life.pickedUp = (c) => {
     c.sleepImg = null;
     c.floorBed = false;
     if (life.nightAwake(c)) return life.bump(c, 15);
     c.pulled = !c.napUntil && bedtime(c);
-    if (!bedtime(c)) { c.romp = (c.romp || 0) + 1; save(); }
+  };
+  // 被丢出去（creature.js 的 throwAt）：白天真丢出去才记一分，丢多了下午稍微容易打盹
+  life.thrown = (c, speed) => {
+    if (bedtime(c) || speed < ROMP_THROW) return;
+    c.romp = (c.romp || 0) + 1;
+    save();
   };
   // 丢出去撞到墙或天花板
   life.jolt = (c) => life.bump(c, 10);
@@ -325,18 +331,27 @@
     if (life.drowsy(c)) { Nest.wake.decide(c); return true; }                      // 半夜醒着困着，在屋里慢吞吞转转
     // 半夜醒着但精神（清醒值 70 以上）：跟白天一样干自己的事，困了再说
     const m = noonMin();
-    // 乌鸦醒着、小鱼在窝里睡：晚上隔一阵去窝边看看她；早上就在窝边等她醒
+    // 乌鸦醒着、小鱼在窝里睡：晚上隔一阵去窝边看看她，早上就在窝边等她醒；
+    // 白天她打个小盹，他一半时候过去看一眼（一个盹只看一回），就去忙自己的
     if (c === Nest.crow && asleep(o)) {
-      const morning = m >= CROW_WAKE[0] - 30;
-      // 晚上头一回去看她：一半时候顺手给她盖被子（一晚一次）
-      if (!morning && !life.tucked && o.state === 'sleep' && chance(0.5)) {
-        life.tucked = day;
-        Nest.acts.tuckIn(c);
-        return true;
-      }
-      if (morning || chance(0.35)) {
-        c.goTo(n.approach - 4, () => { c.face = 1; c.idle(morning ? rnd(3, 6) : rnd(2.5, 4)); });
-        return true;
+      if (o.napUntil) {
+        if (life.glancedNap !== o.napUntil && chance(0.5)) {
+          life.glancedNap = o.napUntil;
+          c.goTo(n.approach - 4, () => { c.face = 1; c.idle(rnd(2, 3)); });
+          return true;
+        }
+      } else {
+        const morning = m >= CROW_WAKE[0] - 30;
+        // 晚上头一回去看她：一半时候顺手给她盖被子（一晚一次）
+        if (!morning && !life.tucked && o.state === 'sleep' && chance(0.5)) {
+          life.tucked = day;
+          Nest.acts.tuckIn(c);
+          return true;
+        }
+        if (morning || chance(0.35)) {
+          c.goTo(n.approach - 4, () => { c.face = 1; c.idle(morning ? rnd(3, 6) : rnd(2.5, 4)); });
+          return true;
+        }
       }
     }
     // 白天窗帘拉着太久，乌鸦去拽开（chores.js）
@@ -347,8 +362,8 @@
     if (Nest.shineActs.decide(c)) return true;
     // 发呆时的小动作：理毛、看窗外（reactions.js）
     if (Nest.acts.idleAction(c)) return true;
-    // 白天偶尔去窝里玩（acts.js 挑玩什么），下午偶尔打个小盹；昨晚醒得多、白天被丢得多，下午更容易打盹
-    const tired = Math.min(3, plan.get(c).tired) + Math.min(2, (c.romp || 0) / 4);
+    // 白天偶尔去窝里玩（acts.js 挑玩什么），下午偶尔打个小盹；昨晚醒得多下午更容易打盹，白天被丢得多也稍微容易一点
+    const tired = Math.min(3, plan.get(c).tired) + Math.min(ROMP_MAX, (c.romp || 0) / 6);
     if (m < BED[0] - 60 && chance(0.15 + 0.05 * tired)) {
       const h = Nest.minutes() / 60;
       if (h >= 13 && h < 17 && chance(0.2 + 0.2 * tired)) c.goNap(rnd(12, 25) + 5 * tired);
