@@ -13,7 +13,7 @@
 - [x] 房间细化、窝、地毯
 - [x] 六个时间段、窗帘、开关灯
 - [x] 钻进窝里睡觉
-- [ ] Electron 窗口，双击 start.bat 打开（进行中：窗口、边框、房间跟时间换天色、乌鸦慢走、右键菜单和更新已有）
+- [ ] Electron 窗口，双击 start.bat 打开（进行中：窗口、边框、天色、乌鸦慢走和赶路、小鱼蹦跳、拎起丢出、右键菜单和更新已有）
 
 ## 怎么打开
 
@@ -30,7 +30,7 @@
 - main.js：窗口（大小、位置、置顶、拖动、更新）
 - preload.js：窗口和画面之间传话
 - index.html、style.css：画面和右键菜单的样子
-- src/assets.js 读图，room.js 房间和天色，crow.js 乌鸦，ui.js 鼠标和菜单，main.js 主循环
+- src/assets.js 读图，room.js 房间和天色，creature.js 鱼和乌鸦共用的身体（蹦、拎、丢），crow.js 乌鸦，fish.js 小鱼，hand.js 屋里的鼠标，ui.js 拖窗口和菜单，main.js 主循环
 - assets/：程序用的图，由 art/export.py 导出
 
 ## 说明

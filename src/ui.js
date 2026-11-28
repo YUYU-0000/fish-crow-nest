@@ -3,11 +3,9 @@
   const desk = window.desk;      // 预览时没有
   if (!desk) return;
 
-  // 只有贴着窗口四边（边框往里 12px 以内）才拖窗口；屋里留给以后摸鱼摸乌鸦
-  const EDGE_ZONE = 12;
+  // 只有贴着窗口四边（hand.js 里的 Nest.onEdge）才拖窗口；屋里归 hand.js
   const cvs = document.getElementById('room');
-  const onEdge = (ev) => ev.clientX < EDGE_ZONE || ev.clientY < EDGE_ZONE ||
-    ev.clientX > innerWidth - EDGE_ZONE || ev.clientY > innerHeight - EDGE_ZONE;
+  const onEdge = Nest.onEdge;
   cvs.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || !onEdge(ev)) return;
     cvs.setPointerCapture(ev.pointerId);
