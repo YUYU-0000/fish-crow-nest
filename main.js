@@ -95,6 +95,15 @@ ipcMain.handle('win:togglePin', () => {
 });
 ipcMain.on('app:quit', () => app.quit());
 
+// 开机自启：登录 Windows 时用同一个 electron.exe 打开这个文件夹（跟双击 start.bat 一样）
+const login = () => ({ path: process.execPath, args: [__dirname] });
+ipcMain.handle('app:isAutoStart', () => app.getLoginItemSettings(login()).openAtLogin);
+ipcMain.handle('app:toggleAutoStart', () => {
+  const on = !app.getLoginItemSettings(login()).openAtLogin;
+  app.setLoginItemSettings({ ...login(), openAtLogin: on });
+  return on;
+});
+
 // 更新：下库里最新的压缩包，解压后盖掉程序文件（node_modules 不在压缩包里，不受影响），再重开
 const ZIP_URL = 'https://codeload.github.com/YUYU-0000/fish-crow-nest/zip/refs/heads/main';
 const quote = (s) => `'${s.replace(/'/g, "''")}'`;

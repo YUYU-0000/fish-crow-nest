@@ -277,6 +277,7 @@
     return c.goBounce(2 + Math.floor(Math.random() * 2));
   };
 
+  acts.seq = seq;
   acts.protect = protect;
   acts.tease = tease;
   Nest.acts = acts;

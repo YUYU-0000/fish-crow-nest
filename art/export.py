@@ -188,3 +188,25 @@ g = grid(FBASE[::-1])                                 # 上下翻过来，肚皮
 put(g, [(4, 6), (5, 6), (4, 7), (5, 7)], 'O'); put(g, [(4, 7), (5, 7)], 'K'); put(g, [(3, 6)], 'K')
 put(g, [(2, 4), (3, 4), (7, 4)], 'E')
 save(g, FC2, 'fish_belly')
+
+
+# ---------- 小动作和点击反应（idle01.py / idle.py 定稿） ----------
+# 理毛转头三帧、伸懒腰张翅膀、点一下歪头（-10 度，8 倍放大转完缩回）
+PREEN = ['.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
+PREEN2 = ['................', '.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
+MID = ['.......oooo.....', '......oBBBBo....', '.....oBBHBBBo...', '.....oBKKBBBo...', '.....oBBBBBBo...', '.....oBNNBBBo...', '...oBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
+spr(PREEN, cc).save(os.path.join(OUT, 'crow_preen.png'))
+spr(PREEN2, cc).save(os.path.join(OUT, 'crow_preen2.png'))
+spr(MID, cc).save(os.path.join(OUT, 'crow_mid.png'))
+
+wings = [list('..' + r + '..') for r in CBASE]
+for (x, y, ch) in [(1, 8, 'o'), (2, 7, 'o'), (2, 8, 'D'), (3, 7, 'D'), (3, 8, 'D'), (1, 9, 'o'), (2, 9, 'o'), (17, 7, 'o'), (16, 6, 'o'), (17, 8, 'o'), (16, 7, 'D'), (16, 8, 'D')]:
+    wings[y][x] = ch
+wings_shut = [r[:] for r in wings]
+for (x, y, ch) in [(12, 3, 'B'), (13, 3, 'B'), (12, 4, 'K'), (13, 4, 'K')]:
+    wings_shut[y][x] = ch
+spr([''.join(r) for r in wings_shut], cc).save(os.path.join(OUT, 'crow_wings_shut.png'))   # 宽 20，身子中间第 10 列
+
+c0 = spr(CBASE, cc)
+up = c0.resize((c0.width * 8, c0.height * 8), Image.NEAREST).rotate(-10, resample=Image.NEAREST, center=(c0.width * 4, c0.height * 8 - 8))
+up.resize(c0.size, Image.NEAREST).save(os.path.join(OUT, 'crow_tilt.png'))

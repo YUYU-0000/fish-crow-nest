@@ -52,8 +52,8 @@
       const n = this.nest;
       this.goTo(n.approach, () => this.jumpTo(n.x, n.y, 0.5, n.h, then, true));
     }
-    outOfNest() {
-      this.jumpTo(this.nest.approach, this.floor, 0.45, 10, () => this.idle());
+    outOfNest(then = () => this.idle()) {
+      this.jumpTo(this.nest.approach, this.floor, 0.45, 10, then);
     }
     goToBed() { this.intoNest(() => this.settle()); }
     goNap(sec) { this.napUntil = Nest.clock + sec; this.goToBed(); }
@@ -255,8 +255,9 @@
       if (!Nest.life.sleepy(this)) {                 // 醒了，跳下来
         this.sq = 0;
         if (Nest.blanket && Nest.blanket.covering === this) Nest.blanket = null;
+        const nap = this.napUntil;
         this.napUntil = 0;
-        this.outOfNest();
+        this.outOfNest(nap ? undefined : () => Nest.acts.stretch(this));   // 睡了一夜起来，伸个懒腰
       }
     }
     inNest() {
@@ -330,7 +331,8 @@
       const flip = this.face !== this.nativeFace;
       const pose = this.state === 'act' ? this.pose : null;
       const ax = this.x + this.wig + (pose ? pose.dx : 0), ay = this.y - lift + (pose ? pose.dy : 0);
-      const ox = 8;          // 身子中间都在第 8 列（探身、叼东西的图嘴长出去，宽 18，也按身子对齐）
+      // 身子中间在第 8 列（探身、叼东西的图嘴长出去，宽 18，也按身子对齐）；张翅膀那张两边各宽两格，在第 10 列
+      const ox = pose && pose.img === 'crow_wings_shut' ? 10 : 8;
       // 打滚：绕身子中间转直角
       if (pose && pose.q && !this.inWater()) {
         ctx.save();

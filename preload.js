@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('desk', {
   release: () => ipcRenderer.send('win:release'),
   isPinned: () => ipcRenderer.invoke('win:isPinned'),
   togglePin: () => ipcRenderer.invoke('win:togglePin'),
+  isAutoStart: () => ipcRenderer.invoke('app:isAutoStart'),
+  toggleAutoStart: () => ipcRenderer.invoke('app:toggleAutoStart'),
   update: () => ipcRenderer.invoke('app:update'),
   quit: () => ipcRenderer.send('app:quit'),
 });

@@ -82,6 +82,8 @@
         return true;
       }
     }
+    // 发呆时的小动作：理毛、看窗外（reactions.js）
+    if (Nest.acts.idleAction(c)) return true;
     // 白天偶尔去窝里玩（acts.js 挑玩什么），下午偶尔打个小盹
     if (m < BED[0] - 60 && chance(0.15)) {
       const h = Nest.minutes() / 60;

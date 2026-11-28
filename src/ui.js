@@ -1,4 +1,4 @@
-// 鼠标：按住窗口四边拖窗口，右键菜单（置顶、更新、退出）
+// 鼠标：按住窗口四边拖窗口，右键菜单（置顶、自启、更新、退出）；开着的项字是金色
 (() => {
   const desk = window.desk;      // 预览时没有
   if (!desk) return;
@@ -19,6 +19,7 @@
 
   const menu = document.getElementById('menu');
   const mPin = document.getElementById('mPin');
+  const mAuto = document.getElementById('mAuto');
   const mUpdate = document.getElementById('mUpdate');
   const note = document.getElementById('note');
   note.onclick = () => { note.hidden = true; };
@@ -30,12 +31,14 @@
     menu.style.left = Math.min(ev.clientX, innerWidth - r.width - 2) + 'px';
     menu.style.top = Math.min(ev.clientY, innerHeight - r.height - 2) + 'px';
     mPin.classList.toggle('on', await desk.isPinned());
+    mAuto.classList.toggle('on', await desk.isAutoStart());
   });
   window.addEventListener('pointerdown', (ev) => {
     if (!menu.contains(ev.target)) menu.hidden = true;
   });
 
   mPin.onclick = async () => mPin.classList.toggle('on', await desk.togglePin());
+  mAuto.onclick = async () => mAuto.classList.toggle('on', await desk.toggleAutoStart());
   document.getElementById('mQuit').onclick = () => desk.quit();
   mUpdate.onclick = async () => {
     if (mUpdate.disabled) return;
