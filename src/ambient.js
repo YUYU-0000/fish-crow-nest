@@ -162,7 +162,7 @@
     if (bird) { bird.x += 14 * dt; bird.y += Math.sin(bird.x / 3) * 0.05; if (bird.x > 42) bird = null; }
     if (room().time === 'night' || room().time === 'deep') {
       shootWait -= dt;
-      if (!shoot && shootWait <= 0) { shoot = { x: rnd(14, 30), y: 11, age: 0 }; shootWait = rnd(90, 240); Nest.ambient.onShoot?.(); }
+      if (!shoot && shootWait <= 0) { shoot = { x: rnd(14, 30), y: 11, age: 0 }; shootWait = rnd(90, 240); Nest.ambient.onShoot?.(); Nest.life.sawStar(); }
     }
     if (shoot) { shoot.age += dt; shoot.x += 26 * dt; shoot.y += 13 * dt; if (shoot.age > 0.6) shoot = null; }
   }

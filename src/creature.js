@@ -93,8 +93,8 @@
       if (next) next(); else this.idle();
     }
 
-    // 困着的时候走得慢、蹦得矮（半夜醒着，life.js 的 drowsy；或者刚被拽下来还迷糊）
-    dozy() { return this.pulled || Nest.life.drowsy(this); }
+    // 困着的时候走得慢、蹦得矮、换困眼（半夜醒着又困，life.js 的 drowsy；刚被拽下来还迷糊；早上刚睡醒）
+    dozy() { return this.pulled || Nest.life.dozy(this); }
     pace() { return this.dozy() ? 0.55 : 1; }
     hopStep() { return this.hop.step / this.pace(); }
     hopFrame() { return this.hop.seq[Math.floor(this.t / this.hopStep()) % this.hop.seq.length]; }
@@ -149,16 +149,18 @@
       this.x += this.vx * dt;
       this.y += this.vy * dt;
       this.vx *= 0.998;
-      if (Nest.inBowl(this.x, this.y - 4) && this.vy > 0) return this.dunk(2.2);   // 掉进鱼缸
+      if (Nest.inBowl(this.x, this.y - 4) && this.vy > 0) return this.dunk(2.2, true);   // 掉进鱼缸
       if (this.vy > 0 && Nest.inNestCatch(this.x, this.y - this.vy * dt, this.y)) return this.caught();   // 落到窝上
       if (this.x < X_MIN || this.x > X_MAX) {                                     // 撞墙
         this.x = Math.max(X_MIN, Math.min(X_MAX, this.x));
         this.sqv += Math.min(4, Math.abs(this.vx) / 120);
+        if (Math.abs(this.vx) > 60) Nest.life.jolt(this);                          // 撞得狠，半夜醒着的更精神
         this.vx = -this.vx * 0.6;
       }
       if (this.y - this.img.height < 2 && this.vy < 0) {                          // 撞天花板
         this.y = 2 + this.img.height;
         this.sqv += Math.min(4, -this.vy / 120);
+        if (-this.vy > 60) Nest.life.jolt(this);
         this.vy = -this.vy * 0.5;
       }
       if (this.y >= this.floor) {                                                 // 落地，够快就弹
@@ -215,11 +217,13 @@
 
     // ---------- 鱼缸 ----------
     // 掉进水里：鱼游一会儿，乌鸦扑腾着出来；swim 是鱼在水里待几秒
-    dunk(swim) {
+    // thrown：被丢进来的（半夜被丢进水会醒，life.js 的 splash）；自己跳进来游的不算
+    dunk(swim, thrown = false) {
       const b = Nest.BOWL;
       Nest.fx.splash(this.x, b.y - b.r + 3, 14);
       this.sqv += 5;
       this.y = b.y + 6;
+      if (thrown) Nest.life.splash(this);   // 半夜被丢进水：乌鸦一下醒透带起床气，小鱼被凉水激醒（life.js）
       this.setState(this.bowl.flail ? 'flail' : 'swim');
       this.swimFor = swim;
       Nest.acts.maybeBowlDuo();      // 另一只也在水里，就有两只的戏
@@ -295,9 +299,10 @@
         this.sq = 0;
         this.sleepImg = null;
         Nest.acts.dropBlanket(this);                   // 盖着的被子掀开
-        if (this.floorBed) { this.floorBed = false; return Nest.acts.stretch(this); }   // 在地毯上睡的，原地起来
+        if (this.floorBed) { this.floorBed = false; Nest.life.wokeUp(this); return Nest.acts.stretch(this); }   // 在地毯上睡的，原地起来
         const nap = this.napUntil;
         this.napUntil = 0;
+        if (!nap) Nest.life.wokeUp(this);              // 睡了一夜：先迷糊一会儿
         this.outOfNest(nap ? undefined : () => Nest.acts.stretch(this));   // 睡了一夜起来，伸个懒腰
       }
     }

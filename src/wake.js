@@ -33,8 +33,7 @@
   // 在窝里动一下会吵到旁边睡着的那只
   const bother = (amt) => (c) => { const o = other(c); if (asleepInNest(o) && c.inNest()) wake.disturb(o, amt, c); };
 
-  // 醒了这一阵过去多少（0 到 1），越往后越困
-  const progress = (c) => Math.min(1, (Nest.clock - c.awakeFrom) / Math.max(1, c.awakeUntil - c.awakeFrom));
+  const half = (c) => life().half(c);                              // 半醒（清醒值 45 以下，life.js）
 
   // ---------- 困劲儿的小段（一串姿势，拼进 seq） ----------
   // 点头：困眼发呆，眼一闭身子一沉；不是最后一下就猛地抬回来，眼睛睁一下再变回困眼
@@ -159,8 +158,8 @@
   };
   function afterWake(c, how) {
     const o = other(c);
-    if (!c.awakeHalf && c === Nest.fish && how !== 'nudged' && asleepInNest(o) && c.inNest() && roll(0.6, 'nudge')) return nudge(c);
-    if (!c.awakeHalf && c === Nest.crow && asleepInNest(o) && chance(0.15)) {    // 他起身动作轻，小概率把她带醒
+    if (!half(c) && c === Nest.fish && how !== 'nudged' && asleepInNest(o) && c.inNest() && roll(0.6, 'nudge')) return nudge(c);
+    if (!half(c) && c === Nest.crow && asleepInNest(o) && chance(0.15)) {    // 他起身动作轻，小概率把她带醒
       const user = c.wokeByUser;
       Nest.after(rnd(2, 5), () => { if (asleep(o) && !o.napUntil) life().wake(o, 'stirred', { user }); });
     }
@@ -169,7 +168,7 @@
   // 醒着以后：半醒的就在原地；醒透了多数留在窝里坐着，少数慢吞吞跳下床
   function carryOn(c) {
     if (!c.inNest()) return c.idle(rnd(0.5, 1.2));
-    if (!c.awakeHalf && roll(0.3, 'leave')) return leaveBed(c);
+    if (!half(c) && roll(0.3, 'leave')) return leaveBed(c);
     wake.nestLoop(c);
   }
   const leaveBed = (c) => c.jumpTo(c.nest.approach, c.floor, 0.6, 6, () => c.idle(rnd(1, 2)));
@@ -191,7 +190,7 @@
       push, back, push, back, push,
       { d: 0.8, img: drowsy(f), dx: 0, on: () => {
         if (!asleepInNest(c)) return;
-        if (roll(0.5, 'nudgeWake') && life().wake(c, 'nudged', { user: f.wokeByUser })) return;
+        if (roll(life().wakeChance(c, 0.5), 'nudgeWake') && life().wake(c, 'nudged', { user: f.wokeByUser })) return;
         wake.disturb(c, 1.5, f);
       } },
     ], inNest, carryOn);
@@ -271,7 +270,7 @@
     s.annoy = 0;
     if (s === Nest.crow && by === Nest.fish && by.inNest() && roll(0.5, 'coax')) {
       return Nest.acts.tuckHere(s, (c) => {
-        by.awakeUntil = Math.min(by.awakeUntil, Nest.clock + rnd(5, 15));   // 盖上了她很快就困
+        life().drowse(by, rnd(5, 15));                                // 盖上了她很快就困
         by.quiet = true;
         c.face = c.nest.face;
         back2sleep(c);
@@ -283,22 +282,24 @@
       { d: 0.6, img: drowsy(s), on: dots },
       { d: 0.12, kick: 1.6 },
     ], inNest, (s) => {
-      s.awakeUntil = Nest.clock + 60;                                 // 迷糊着挪过去：困眼、走得慢
+      life().keepDrowsy(s, 60);                                       // 迷糊着挪过去：困眼、走得慢
       s.jumpTo(s.nest.approach, s.floor, 0.6, 6, () => sleepOnRug(s));
     });
   }
   // 走到地毯上，点着头睡下
-  function sleepOnRug(s) {
-    s.goTo(RUG[s.name], () => {
-      s.face = s === Nest.crow ? 1 : -1;
-      seq(s, nod(s, true), ground, (s) => {
-        s.awakeUntil = 0; s.awakeFrom = null;
-        s.floorBed = true;
-        back2sleep(s);
-        if (asleepInNest(other(s))) maybeComeBack(s);                  // 走过来的工夫那只已经睡了
-      });
+  const sleepOnRug = (s) => s.goTo(RUG[s.name], () => lieDown(s, s === Nest.crow ? 1 : -1));
+  // 就在脚下的地上点着头睡下
+  function lieDown(s, face) {
+    s.face = face;
+    seq(s, nod(s, true), ground, (s) => {
+      life().asleepNow(s);
+      s.floorBed = true;
+      back2sleep(s);
+      if (asleepInNest(other(s))) maybeComeBack(s);                    // 走过来的工夫那只已经睡了
     });
   }
+  // 半夜在离窝远的地方困到撑不住：懒得走回去，就地睡着（life.js 叫）
+  wake.dozeOff = (s) => lieDown(s, s.face);
   // 地毯上那只等吵它的睡着了，一半时候过一会儿迷迷糊糊爬回窝里，挨着躺下；不然睡到天亮
   function maybeComeBack(s) {
     if (!roll(0.5, 'back')) return;
@@ -306,9 +307,9 @@
   }
   function backToNest(s) {
     s.floorBed = false;
-    s.awakeUntil = Nest.clock + 60;
+    life().keepDrowsy(s, 60);
     seq(s, [{ d: 0.6, img: drowsy(s) }, ...yawn(s)], ground, (s) => s.intoNest(() => {
-      s.awakeUntil = 0;
+      life().drowse(s, 0);
       wake.fallAsleep(s);
     }));
   }
@@ -356,7 +357,7 @@
     const f = c.face;
     if (what === 'rug') {
       return seq(c, [{ d: 0.5, img: drowsy(c), on: dots }, { d: 0.6, face: -f, kick: 1.4 }], pose(c), (c) => {
-        c.awakeUntil = Nest.clock + 60;
+        life().keepDrowsy(c, 60);
         if (c.inNest()) c.jumpTo(c.nest.approach, c.floor, 0.6, 6, () => sleepOnRug(c));
         else sleepOnRug(c);
       });
@@ -380,35 +381,36 @@
   wake.landedInNest = (c) => {
     const o = other(c);
     if (!asleepInNest(o) || o.napUntil) return;
-    if (roll(0.3, 'startle')) life().wake(o, 'startle', { user: true });
+    if (roll(life().wakeChance(o, 0.3), 'startle')) life().wake(o, 'startle', { user: true });
     else wake.disturb(o, 1.5, 'user');
   };
 
   // ---------- 留在窝里 ----------
   // 半醒：眼睛大多闭着，偶尔睁一下、翻个身，一会儿就睡回去
-  // 醒透：点头、眨眼、打哈欠、换姿势、埋头或小蹦、看看另一只；越往后点头越多，困够了就睡
+  // 醒透：点头、眨眼、打哈欠、换姿势、埋头或小蹦、看看另一只；越困点头越多，困够了就睡
+  // 清醒值 70 以上（被你折腾精神了）就不在窝里待着，下去干自己的事
   // 对方背过去以后（mood）：下床、老实坐着、躺下陪着、再拱一下
   wake.nestLoop = (c) => {
     if (!life().drowsy(c)) return life().sleepy(c) ? wake.fallAsleep(c) : c.outOfNest();
     const mood = c.mood;
     c.mood = null;
-    if (mood === 'leave') { c.awakeHalf = false; return leaveBed(c); }
-    if (mood === 'lie') { c.awakeUntil = Nest.clock; return wake.fallAsleep(c); }
+    if (mood === 'leave') { life().fullyUp(c); return leaveBed(c); }
+    if (mood === 'lie') { life().drowse(c, 0); return wake.fallAsleep(c); }
     if (mood === 'pokeAgain' && asleepInNest(other(c))) return nudgeOnce(c);
     if (mood === 'quiet') c.quiet = true;
-    const k = progress(c);
-    if (!c.awakeHalf && k > 0.6 && chance(0.2)) { c.awakeUntil = Nest.clock; return wake.fallAsleep(c); }   // 提前困得撑不住
-    if (!c.awakeHalf) {
+    const k = life().sleepiness(c), dozing = half(c);
+    if (!dozing && k > 0.6 && chance(0.2)) { life().drowse(c, 0); return wake.fallAsleep(c); }   // 提前困得撑不住
+    if (!dozing) {
       // 灯亮着嫌晃：下去关了再回来坐着
       if (Nest.room.lamp === 'on' && !c.lit && roll(0.25, 'lampOffNest')) {
         return c.jumpTo(c.nest.approach, c.floor, 0.6, 6, () => Nest.chores.lamp(c, 'off', (c) => c.intoNest(() => wake.nestLoop(c))));
       }
       // 另一只也醒透了在地上：下去找它
       const o = other(c);
-      if (life().drowsy(o) && !o.awakeHalf && o.isFree() && chance(0.3)) return leaveBed(c);
+      if (life().drowsy(o) && !half(o) && o.isFree() && chance(0.3)) return leaveBed(c);
     }
     const loud = !c.quiet;
-    const opts = c.awakeHalf
+    const opts = dozing
       ? [['doze', 4], ['blink', 1.5], ['shiftShut', loud ? 0.6 : 0]]
       : [['nod', 1 + 3 * k], ['blink', 2], ['yawn', 1], ['shift', loud ? 1 : 0], ['own', c === Nest.crow || loud ? 1 : 0],
         ['glance', loud && asleepInNest(other(c)) ? 1 : 0]];
@@ -425,7 +427,7 @@
   // 地毯上还睡着被它吵走的那只的话，那只可能爬回来
   wake.fallAsleep = (c) => {
     c.face = c.nest.face;
-    c.mood = null; c.quiet = false; c.awakeHalf = false;
+    c.mood = null; c.quiet = false;
     seq(c, nod(c, true), inNest, (c) => {
       back2sleep(c);
       const o = other(c);
@@ -445,7 +447,7 @@
   };
   const rest = (c) => c.idle(rnd(0.6, 1.5));
   wake.decide = (c) => {
-    if (c.awakeHalf) return seq(c, dozeHere(c, 1), ground, rest);       // 半醒的在地上也就站着打盹，困了回窝
+    if (half(c)) return seq(c, dozeHere(c, 1), ground, rest);       // 半醒的在地上也就站着打盹，困了回窝
     if (!c.lightChecked) { c.lightChecked = true; return Nest.chores.lightUp(c, rest); }   // 刚下床嫌黑，先开灯
     const o = other(c), shine = Nest.shine && Nest.shine.state === 'hidden';
     if (bothUp(c) && Nest.clock > togetherAt && roll(0.6, 'together')) return together(c);
@@ -481,10 +483,11 @@
   // 窗边一起看星星（流星划过两只一起冒 !）、去鱼缸（她游他站缸沿看）、他把亮片翻出来给她看、
   // 窝里挤着坐、他给她理毛、地毯上慢慢追着玩；最后多半一只先困了，另一只跟着（life.js 的 fellAsleep）
   let togetherAt = 0;
-  const bothUp = (c) => { const o = other(c); return life().drowsy(o) && !o.awakeHalf && o.isFree(); };
+  const bothUp = (c) => { const o = other(c); return life().drowsy(o) && !half(o) && o.isFree(); };
   function together() {
     togetherAt = Nest.clock + rnd(25, 50);
     const c = Nest.crow, f = Nest.fish, m = Nest.meet;
+    life().bump(c, 5); life().bump(f, 5);                                  // 凑一块儿，都精神一点
     const what = pick([['stars', Nest.room.curt === 'open' ? 3 : 0], ['bowl', 2], ['shine', Nest.shine ? 1 : 0],
       ['squeeze', 2], ['preen', 2], ['chase', 2]], 'togetherKind');
     if (what === 'stars') {

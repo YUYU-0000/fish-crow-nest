@@ -68,7 +68,7 @@
     const lampOff = room().lamp === 'on' && (c.lit || (last && roll(0.8, 'lampAtBed')));
     c.lit = false;
     const lamp = (c) => (lampOff ? chores.lamp(c, 'off', then) : then(c));
-    if (c === Nest.crow && room().curt === 'open' && !c.awakeFrom && roll(0.3, 'curtainAtBed')) return chores.curtain(c, 'closed', lamp);
+    if (c === Nest.crow && room().curt === 'open' && !c.nightWake && roll(0.3, 'curtainAtBed')) return chores.curtain(c, 'closed', lamp);
     lamp(c);
   };
 
