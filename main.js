@@ -97,7 +97,9 @@ const ZIP_URL = 'https://codeload.github.com/YUYU-0000/fish-crow-nest/zip/refs/h
 const quote = (s) => `'${s.replace(/'/g, "''")}'`;
 function powershell(cmd) {
   return new Promise((ok, bad) => execFile('powershell.exe',
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd],
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
+      // 让报错用 UTF-8 输出，不然中文系统上是乱码
+      `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='Stop'; ${cmd}`],
     { windowsHide: true }, (err, _out, stderr) => (err ? bad(new Error((stderr || err.message).trim())) : ok())));
 }
 // 先用 Electron 自己下；下不动再让 PowerShell 下一次

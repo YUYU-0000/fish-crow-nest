@@ -27,9 +27,8 @@ body { border: 3px solid var(--line); }
   height: 100%;
   border: 1px solid var(--hi);
   image-rendering: pixelated;
-  cursor: grab;
 }
-#room:active { cursor: grabbing; }
+#room.edge { cursor: move; }
 
 /* 右键菜单：cyber-nest 的方块按钮，换木头色 */
 #menu {
@@ -74,3 +73,8 @@ body { border: 3px solid var(--line); }
   cursor: pointer;
 }
 #note[hidden] { display: none; }
+/* 滚动条照 cyber-nest：细条，木头色滑块 */
+#note::-webkit-scrollbar { width: 8px; }
+#note::-webkit-scrollbar-track { background: var(--wood); }
+#note::-webkit-scrollbar-thumb { background: var(--hi); border: 2px solid var(--wood); }
+#note::-webkit-scrollbar-button { display: none; }

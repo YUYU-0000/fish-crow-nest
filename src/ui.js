@@ -1,17 +1,21 @@
-// 鼠标：按住屋里拖窗口，右键菜单（置顶、更新、退出）
-// 以后能拎鱼和乌鸦了，按在它们身上改成拎它们，按空地才拖窗口
+// 鼠标：按住窗口四边拖窗口，右键菜单（置顶、更新、退出）
 (() => {
   const desk = window.desk;      // 预览时没有
   if (!desk) return;
 
+  // 只有贴着窗口四边（边框往里 12px 以内）才拖窗口；屋里留给以后摸鱼摸乌鸦
+  const EDGE_ZONE = 12;
   const cvs = document.getElementById('room');
+  const onEdge = (ev) => ev.clientX < EDGE_ZONE || ev.clientY < EDGE_ZONE ||
+    ev.clientX > innerWidth - EDGE_ZONE || ev.clientY > innerHeight - EDGE_ZONE;
   cvs.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || !onEdge(ev)) return;
     cvs.setPointerCapture(ev.pointerId);
     desk.grab(ev.screenX, ev.screenY);
   });
   cvs.addEventListener('pointermove', (ev) => {
     if (cvs.hasPointerCapture(ev.pointerId)) desk.drag(ev.screenX, ev.screenY);
+    else cvs.classList.toggle('edge', onEdge(ev));
   });
   cvs.addEventListener('lostpointercapture', () => desk.release());
 
