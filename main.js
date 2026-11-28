@@ -4,10 +4,10 @@ const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
-const SCALE = 4;              // 120x90 的像素图放大 4 倍
-const BAR = 10;               // 上沿拖动条高度
-const W = 120 * SCALE;
-const H = 90 * SCALE + BAR;
+// 窗口就是 4:3 的画面，拖边角能缩放；默认 288x216（原来 480x360 的五分之三）
+const DEF_W = 288;
+const MIN_W = 180, MAX_W = 960;
+const hOf = (w) => Math.round(w * 3 / 4);
 
 let win;
 const prefsFile = () => path.join(app.getPath('userData'), 'window.json');
@@ -21,7 +21,7 @@ function savePrefs(patch) {
 // 默认的 floating 级别在 Windows 上设了不生效，换成 screen-saver 级别（cyber-nest 踩过的坑）
 function setPinned(on) { win.setAlwaysOnTop(on, 'screen-saver'); }
 
-function startPos(prefs) {
+function startPos(prefs, W, H) {
   const { workArea: a } = screen.getPrimaryDisplay();
   const fallback = { x: a.x + a.width - W - 24, y: a.y + a.height - H - 24 };
   if (prefs.x == null) return fallback;
@@ -33,13 +33,18 @@ function startPos(prefs) {
 
 function createWindow() {
   const prefs = loadPrefs();
+  const W = Math.min(MAX_W, Math.max(MIN_W, prefs.w || DEF_W)), H = hOf(W);
   win = new BrowserWindow({
-    ...startPos(prefs),
+    ...startPos(prefs, W, H),
     width: W,
     height: H,
     useContentSize: true,
+    minWidth: MIN_W,
+    minHeight: hOf(MIN_W),
+    maxWidth: MAX_W,
+    maxHeight: hOf(MAX_W),
     frame: false,
-    resizable: false,
+    resizable: true,
     maximizable: false,
     fullscreenable: false,
     backgroundColor: '#2a1a10',
@@ -49,12 +54,17 @@ function createWindow() {
       contextIsolation: true,
     },
   });
+  win.setAspectRatio(4 / 3);
   setPinned(prefs.pinned ?? true);
   win.setMenu(null);
   win.loadFile('index.html');
   win.on('moved', () => {
     const [x, y] = win.getPosition();
     savePrefs({ x, y });
+  });
+  win.on('resized', () => {
+    const [w] = win.getContentSize();
+    savePrefs({ w });
   });
 }
 

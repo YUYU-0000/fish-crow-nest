@@ -15,18 +15,24 @@ html, body {
   font: 12px/1.3 "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
   color: var(--text);
 }
-/* 上沿细条：按住这里拖窗口 */
+/* 上沿细条：按住这里拖窗口；平时半透明，鼠标移上去才看清 */
 #bar {
-  height: 10px;
+  position: fixed;
+  left: 6px; right: 6px; top: 4px;
+  height: 8px;
   background: var(--wood);
-  border-bottom: 2px solid var(--line);
+  border: 2px solid var(--line);
   box-shadow: inset 0 1px 0 var(--hi);
+  opacity: 0.25;
+  transition: opacity 0.3s;
   -webkit-app-region: drag;
+  z-index: 2;
 }
+#bar:hover { opacity: 0.9; }
 #room {
   display: block;
-  width: 480px;
-  height: 360px;
+  width: 100vw;
+  height: 100vh;
   image-rendering: pixelated;
 }
 /* 右键菜单：照 cyber-nest 的方块按钮，换成木头色 */
