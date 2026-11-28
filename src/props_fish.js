@@ -55,10 +55,11 @@
         if (jar.on !== 'stand') return;
         const hit = Nest.forced('bonk', () => chance(0.3));
         Object.assign(jar, { on: 'fall', vx: ((hit ? f.x : f.x - 10) - cx(jar)) / 0.6, vy: -30 });
-        if (hit) jar.bonk = f; else jar.onLand = () => startled(f);
+        if (hit) jar.bonk = { who: f, hit: f.guard(() => bonked(f)) };   // 中间被你拎走了就砸不到她（props.js）
+        else jar.onLand = f.guard(() => startled(f));
       };
-      // 罐子正在掉：站着等它落地，落地那一下 bonked、startled 接着演；没接上（比如罐子被你接住了）就算了
-      const waitJar = (f) => (jar.on === 'fall' ? seq(f, [{ d: 0.1 }], { floor: true }, waitJar) : f.idle());
+      // 罐子正在掉：站着等它落地，落地那一下 bonked、startled 接着演；没接上（比如罐子被你接住了）就去发呆
+      const waitJar = (f) => { if (jar.on === 'fall') seq(f, [{ d: 0.1 }], { floor: true }, waitJar); };
       const bump = () => {
         for (const x of [s.x1 - 6, s.x1 - 1]) Nest.fx.add({ x, y: s.y - 1, vy: -rnd(3, 6), life: 0.35, color: '#C9A37A' });   // 柜顶震下的灰
         if (jar.on !== 'stand') return;
@@ -79,8 +80,7 @@
         ], { floor: true }, (f) => {
           if (jar.on === 'floor') return fishEat(f);
           if (jar.on === 'stand' && tries < 2) return fishEat(f, tries + 1);   // 没掉，再撞一回
-          if (jar.on === 'fall') return waitJar(f);
-          f.idle();
+          waitJar(f);
         });
       });
     }
@@ -114,7 +114,6 @@
 
   // 罐子掉在身边：吓一跳往后蹦一下冒 !，然后没事人一样去开罐子
   function startled(f) {
-    if (f.state === 'held') return;
     seq(f, [
       { d: 0.12, img: 'fish_stunned', dy: -2, dx: 2, kick: -2.4, on: () => Nest.fx.exclaim(f.x - 2, f.y - 16) },
       { d: 0.3, dy: 0, kick: 2 },
@@ -124,7 +123,6 @@
   // 被砸到：整个身子砸扁，头上转小星星，愣一拍；然后哭：< 或 > 眼淌着泪（fish_cry、fish_cry_back 随机），眼角还一颗颗冒眼泪，一抽一抽的；
   // 乌鸦醒着多半跑过来蹭蹭她，冒爱心，她就不哭了；没人哄就自己哭够了，吸吸鼻子去吃
   function bonked(f) {
-    if (f.state === 'held') return;
     f.crying = true;
     const stars = () => {
       for (let k = 0; k < 3; k++) {
@@ -147,7 +145,7 @@
       { d: 0.3, img: null, tick: (t, dt, f) => { f.sq = 0; }, kick: -1.6 },   // 吸吸鼻子
     ], { floor: true }, (f) => { f.crying = false; fishEat(f); });
     const c = Nest.crow;
-    if (c.isFree() && !Nest.life.sleepy(c) && Nest.forced('comfort', () => chance(0.7))) Nest.after(0.8, () => Nest.propsKit.comfort(c, f));
+    if (c.isFree() && !Nest.life.sleepy(c) && Nest.forced('comfort', () => chance(0.7))) Nest.after(0.8, () => Nest.propsKit.comfort(c, f), c, f);
   }
   // ---------- 发呆时管不管这些东西（props.js 的 decide 叫这个）；安排了就返回 true ----------
   Nest.props.fishDecide = (f) => {
@@ -162,6 +160,5 @@
     fishEat: () => fishEat(Nest.fish),
     play: (id) => fishPlay(Nest.fish, byId(id)),
   });
-  Nest.propsKit.bonked = bonked;                                        // 罐子砸到她时 props.js 叫这个
   Nest.propsKit.fishEat = fishEat;                                      // 乌鸦哄好她以后叫她去吃（props_crow.js）
 })();

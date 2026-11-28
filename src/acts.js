@@ -2,6 +2,9 @@
 // 亮片相关的几段在 shine.js
 // 写法照 cyber-nest：不转身子、不慢慢滑；姿势卡着拍子一下换到位，
 // 每次换姿势先轻轻压一下蓄力、到位再弹一下（kick 给压扁弹簧一脚：正数压扁，负数拉长；2 左右就够明显）
+//
+// 给别的文件用的：seq（一串姿势，大家都用它编戏）、dropBlanket、tidy、roll、tuckIn、tuckHere、squeeze、maybeBowlDuo、
+//   inNestChoice、nestPlay、protect、tease（reactions.js 往同一个 Nest.acts 上再挂 preen、lookOut、stretch、poke、idleAction）
 (() => {
   const { rnd, other } = Nest;
 
@@ -88,17 +91,21 @@
   };
 
   // ---------- 盖被子（晚上小鱼先睡了，乌鸦去给她盖） ----------
-  // 探身叼住垫子，一截一截往她身上拽，盖好了挺身，冒个小爱心，跳下去
-  const tuckSteps = (f) => [
-    { d: 0.12, kick: 1.8 },
-    { d: 0.25, img: 'crow_lean_open', dy: 1, kick: -1.8 },
-    { d: 0.28, img: 'crow_lean', kick: 1, on: setBlanket(92, 105, 53) },
-    { d: 0.28, img: 'crow_lean_open', dx: -2, kick: -1, on: setBlanket(90, 103, 53) },
-    { d: 0.28, img: 'crow_lean', kick: 1, on: setBlanket(88, 101, 52) },
-    { d: 0.12, kick: 1.8 },
-    { d: 0.9, img: 'crow_soft', dx: 0, dy: 0, kick: -2.4,
-      on: () => { Nest.blanket.covering = f; Nest.fx.heart(f.x - 2, f.y - 16); } },
-  ];
+  // 探身叼住垫子，一截一截往她身上拽，盖好了挺身，冒个小爱心，跳下去；盖到一半她被你拎走了，就只是比划完，不盖
+  const tuckSteps = (f) => {
+    const there = f.guard(() => true);
+    const pull = (x0, x1, top) => () => { if (there()) setBlanket(x0, x1, top)(); };
+    return [
+      { d: 0.12, kick: 1.8 },
+      { d: 0.25, img: 'crow_lean_open', dy: 1, kick: -1.8 },
+      { d: 0.28, img: 'crow_lean', kick: 1, on: pull(92, 105, 53) },
+      { d: 0.28, img: 'crow_lean_open', dx: -2, kick: -1, on: pull(90, 103, 53) },
+      { d: 0.28, img: 'crow_lean', kick: 1, on: pull(88, 101, 52) },
+      { d: 0.12, kick: 1.8 },
+      { d: 0.9, img: 'crow_soft', dx: 0, dy: 0, kick: -2.4,
+        on: () => { if (!there()) return; Nest.blanket.covering = f; Nest.fx.heart(f.x - 2, f.y - 16); } },
+    ];
+  };
   acts.tuckIn = (c) => {
     const n = c.nest;
     c.goTo(n.approach, () => c.jumpTo(n.x - 2, n.y, 0.5, n.h, () => {
@@ -107,7 +114,7 @@
         (c) => c.jumpTo(n.approach, c.floor, 0.45, 10, () => c.idle(rnd(2, 4))));
     }, true));
   };
-  // 半夜被她闹得睡不着：就在窝里起身给她盖上，哄她睡（wake.js）
+  // 半夜被她闹得睡不着：就在窝里起身给她盖上，哄她睡（disturb.js）
   acts.tuckHere = (c, done) => {
     c.face = -1;
     seq(c, [{ d: 0.5, img: c.drowsyName }, ...tuckSteps(Nest.fish)], inNest, done);
@@ -200,9 +207,9 @@
   // 被丢到窝里以后自己挑：到点了就睡，半夜醒着就困着坐着；不然坐坐看看、整理窝或打滚、下午打个盹、
   // 另一只也在窝里就挤一块儿，也可能不领情直接跳下去
   acts.inNestChoice = (c) => {
-    if (c.pulled) { c.pulled = false; return Nest.wake.afterPull(c); }      // 半夜被拽下来又丢回窝里
+    if (c.night.pulled) { c.night.pulled = false; return Nest.wake.afterPull(c); }      // 半夜被拽下来又丢回窝里
     if (Nest.life.sleepy(c)) return c.settle();
-    if (Nest.life.drowsy(c)) return Nest.wake.nestLoop(c);                // 困着醒着，就在窝里坐着
+    if (Nest.alert.drowsy(c)) return Nest.wake.nestLoop(c);                // 困着醒着，就在窝里坐着
     const o = other(c), h = Nest.minutes() / 60;
     const pick = [['sit', 3], ['own', 2], ['leave', 2]];
     if (o.state === 'sit') pick.push(['squeeze', 3]);

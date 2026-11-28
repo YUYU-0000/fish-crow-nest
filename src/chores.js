@@ -2,6 +2,7 @@
 // 醒着的那只坐在窝里嫌灯亮，也会下去关；白天窗帘拉着太久，乌鸦去拽开；睡前偶尔把窗帘拉上
 // 乌鸦跳上桌子站在灯右边，探身啄一下灯杆上的开关；小鱼蹦上桌子，用脑门拱一下灯；
 // 窗帘只有乌鸦会拽：站在桌子左头，咬住右边那幅窗帘的下摆往后一扯
+// 给别的文件用的：lamp、curtain、beforeBed（life.js 睡前）、lightUp（wake.js 下床嫌黑）、daytime（life.js 白天）
 // 图都是现成的：探身 crow_lean、拱 fish_push、平时那张；她定的：嘴一律不张开
 (() => {
   // 出预览视频时可以在 Nest.force 里指定：lampAtBed、curtainAtBed、lightUp、darkDay
@@ -64,18 +65,18 @@
   // 半夜醒着自己开的灯，回窝前一定关上
   chores.beforeBed = (c, then) => {
     const o = Nest.other(c);
-    const last = o.state === 'sleep' || Nest.life.sleepy(o);
-    const lampOff = room().lamp === 'on' && (c.lit || (last && roll(0.8, 'lampAtBed')));
-    c.lit = false;
+    const last = o.asleep() || Nest.life.sleepy(o);
+    const lampOff = room().lamp === 'on' && (c.night.lit || (last && roll(0.8, 'lampAtBed')));
+    c.night.lit = false;
     const lamp = (c) => (lampOff ? chores.lamp(c, 'off', then) : then(c));
-    if (c === Nest.crow && room().curt === 'open' && !c.nightWake && roll(0.3, 'curtainAtBed')) return chores.curtain(c, 'closed', lamp);
+    if (c === Nest.crow && room().curt === 'open' && !c.night.awake && roll(0.3, 'curtainAtBed')) return chores.curtain(c, 'closed', lamp);
     lamp(c);
   };
 
   // 半夜醒透了刚下床：灯关着嫌黑，多半先去打开，记着回窝前关
   chores.lightUp = (c, then) => {
-    if (c.lit || room().lamp === 'on' || !roll(0.6, 'lightUp')) return then(c);
-    c.lit = true;
+    if (c.night.lit || room().lamp === 'on' || !roll(0.6, 'lightUp')) return then(c);
+    c.night.lit = true;
     chores.lamp(c, 'on', then);
   };
 

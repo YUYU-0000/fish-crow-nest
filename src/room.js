@@ -1,5 +1,7 @@
 // 房间：跟电脑时间换天色（慢慢过渡），点窗帘拉开合上，点台灯开关（很快地过渡）
 // 还有鱼缸和窝的位置：鱼缸用来判断掉没掉进水里，窝的前沿要盖在睡着的两只前面
+// 给别的文件用的：Nest.room 的 curt、lamp、time、darkFor、update、draw、drawBasketFront、click、setLamp、setCurtain；
+//   Nest.BOWL、Nest.inBowl、Nest.inNestCatch
 (() => {
   const TIME_FADE = 40;      // 换时间段
   const CLICK_FADE = 0.25;   // 点窗帘、台灯

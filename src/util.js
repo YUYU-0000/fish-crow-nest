@@ -16,8 +16,12 @@
   };
 
   // 按程序里的时间过一会儿再做（不用 setTimeout：预览快进、电脑睡眠时也对得上）
+  // owners：这件事是替哪只（或哪几只）排的；到点时它们被你拎起来过（creature.js 的 task 换了），这件事就作废
   const timers = [];
-  Nest.after = (sec, fn) => timers.push({ at: Nest.clock + sec, fn });
+  Nest.after = (sec, fn, ...owners) => {
+    const tasks = owners.map((c) => c.task);
+    timers.push({ at: Nest.clock + sec, fn: () => { if (owners.every((c, k) => c.task === tasks[k])) fn(); } });
+  };
   Nest.runTimers = () => {
     for (let i = timers.length - 1; i >= 0; i--) {
       if (Nest.clock >= timers[i].at) { const { fn } = timers[i]; timers.splice(i, 1); fn(); }

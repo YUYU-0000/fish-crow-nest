@@ -76,7 +76,7 @@
           const x = c.x + c.face * 9, y = c.y - 6;
           const dots = k === 1 ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]];   // 中间那个大一点
           for (const [dx, dy] of dots) Nest.fx.add({ x: x + dx, y: y + dy, vx: c.face * 2, vy: -12, life: 1.1, color: '#CFEFFF' });
-        }));
+        }, c));
       } },
     ], ground, back);
   }
@@ -86,13 +86,13 @@
     Nest.fx.angry(c.x + 5, c.y - 20);
     const away = c.x > 60 ? c.xMin : c.xMax;
     c.goTo(c.x + Math.sign(away - c.x) * Math.min(40, Math.abs(away - c.x)), () => c.idle(rnd(2, 4)));
-    Nest.after(0.8, () => { if (c.state === 'walk' || c.state === 'hop') Nest.fx.angry(c.x + 5, c.y - 20); });
+    Nest.after(0.8, () => { if (c.state === 'walk' || c.state === 'hop') Nest.fx.angry(c.x + 5, c.y - 20); }, c);
   }
   const POKE_OK = ['idle', 'walk', 'hop', 'act'];
   acts.poke = (c) => {
-    if (c.state === 'sleep') return Nest.wake.disturb(c, 1.5, 'user');   // 点睡着的：吵它一下，攒烦（wake.js）
-    if (Nest.life.nightAwake(c)) {                          // 半夜醒着的：点一下更精神一点，窝里半醒的点几下就醒透了
-      Nest.life.bump(c, 8);
+    if (c.asleep()) return Nest.wake.disturb(c, 1.5, 'user');          // 点睡着的：吵它一下，攒烦（disturb.js）
+    if (Nest.alert.awake(c)) {                          // 半夜醒着的：点一下更精神一点，窝里半醒的点几下就醒透了
+      Nest.alert.bump(c, 8);
       c.sqv += 3;
     }
     if (!POKE_OK.includes(c.state)) return;

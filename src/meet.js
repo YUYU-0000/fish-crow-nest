@@ -2,6 +2,7 @@
 // 平时各走各的；走着碰上了小概率来一段，之后冷却一阵：
 // 蹭蹭、跟屁虫、贴贴、逗弄、追着玩、打招呼；小鱼在缸里游时，乌鸦偶尔跳上缸沿看她
 // （下雨一起看窗等有了天气再加）
+// 给别的文件用的：update（main.js 每帧）、gather（两只走到各自位置再一起开演）、scenes、rim
 (() => {
   const acts = Nest.acts, seq = acts.seq;
   const { rnd } = Nest;
@@ -38,7 +39,7 @@
         c.face = s; f.face = -s;
         const nz = (t) => Math.round(Math.sin(t * 8) * 1.5);
         seq(c, [{ d: 2.2, tick: (t, dt, c) => { c.pose.dx = nz(t); },
-          on: () => Nest.after(0.3, () => heart(m - 1, c.y - 22)) }], roamPose, done);
+          on: () => Nest.after(0.3, () => heart(m - 1, c.y - 22), c) }], roamPose, done);
         seq(f, [{ d: 2.2, tick: (t, dt, f) => { f.pose.dx = -nz(t); f.sq = 0.06 * Math.sin(t * 8); } }], roamPose, done);
       });
     },
@@ -67,7 +68,7 @@
           x.sq = 0.1 * k + 0.03 * Math.sin(t * 2.2) * k; x.sqv = 0;
           if (t > 0.5) x.pose.img = who.shutName;
         };
-        seq(c, [{ d: 3.5, tick: sitDown(c, s), on: () => Nest.after(0.7, () => heart(m - 1, c.y - 20)) }], roamPose, done);
+        seq(c, [{ d: 3.5, tick: sitDown(c, s), on: () => Nest.after(0.7, () => heart(m - 1, c.y - 20), c) }], roamPose, done);
         seq(f, [{ d: 3.5, tick: sitDown(f, -s) }], roamPose, done);
       });
     },

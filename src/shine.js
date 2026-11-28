@@ -4,6 +4,8 @@
 // 送给她：他偶尔叼着送到她面前，她叼进鱼缸沉在缸底；之后他只能站在缸沿干看着，她出缸时偶尔带出来扔地上
 // 鱼鱼也能碰：点一下弹一下闪一闪；按住拖着走，松手掉下去——落地弹两下，进鱼缸沉底，落到窝上算藏好
 // 写法同 acts.js：姿势卡拍子一下换到位，压扁弹簧轻轻给一脚
+// 给别的文件用的：Nest.shine（亮片本身）；Nest.shineActs 的 update、draw、handle（鼠标）、dropFrom、hide、nudge、sneak、gift、
+//   outOfBowl、landed、crowPlay、decide
 (() => {
   const { rnd, chance, other } = Nest;
   const seq = Nest.acts.seq;
@@ -300,7 +302,7 @@
           } },
           { d: 0.7, face: f0, dy: 0, on: (f) => {
             f.sq = 0.2; f.sqv = 0;
-            for (let k = 0; k < 3; k++) Nest.after(k * 0.2, () => Nest.fx.add({ x: f.x + f.face * 9, y: f.y - 6, vx: f.face * 2, vy: -12, life: 1, color: '#CFEFFF' }));
+            for (let k = 0; k < 3; k++) Nest.after(k * 0.2, () => Nest.fx.add({ x: f.x + f.face * 9, y: f.y - 6, vx: f.face * 2, vy: -12, life: 1, color: '#CFEFFF' }), f);
           } },
           { d: 0.12, img: 'fish_push', kick: 1.8 },
           { d: 0.2, dx: f0, dy: 1, kick: -1.4, on: () => { S().state = 'fishcarry'; }, tick: carry },

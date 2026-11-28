@@ -8,7 +8,9 @@
   const DOING = { idle: '发呆', walk: '走路', hop: '蹦着走', act: '做动作', jump: '跳', fall: '往下掉', shake: '甩水' };
   const FINE = ['sleep', 'settle', 'sit', 'held', 'swim', 'flail'];   // 这些本来就待着不挪
   // 乌鸦守在窝边看睡着的小鱼：本来就站着不走，不算卡住
-  const guarding = (c) => c === Nest.crow && ['sleep', 'settle'].includes(Nest.fish.state) && Math.abs(c.x - (c.nest.approach - 4)) < 2;
+  const guarding = (c) => c === Nest.crow && Nest.fish.inBed() && Math.abs(c.x - (c.nest.approach - 4)) < 2;
+  // 半夜醒着在窝里坐着、半醒站着打盹：本来就待着不走，困够了才睡
+  const dozing = (c) => Nest.alert.awake(c) && (Nest.alert.half(c) || c.inNest());
 
   const store = (() => { try { return window.localStorage; } catch (e) { return null; } })();
   let list = [];
@@ -43,13 +45,16 @@
     const h = Math.floor(Nest.minutes() / 60), m = Math.floor(Nest.minutes() % 60);
     const bits = [`state=${c.state}`, `x=${Math.round(c.x)}`, `屋里${pad(h)}:${pad(m)}`];
     if (c.state === 'idle') bits.push(`wait=${(c.wait ?? NaN).toFixed(1)}`);
-    if (c.state === 'act') bits.push(`act=${c.act ? `${c.t.toFixed(1)}/${(+c.act.dur).toFixed(1)}秒 img=${c.pose && c.pose.img}` : '空'}`);
+    if (c.state === 'act') {                                          // 演完要做什么的开头几个字，够找到是哪段戏
+      const next = c.act ? String(c.act.done).replace(/\s+/g, ' ').slice(0, 80) : '';
+      bits.push(`act=${c.act ? `${c.t.toFixed(1)}/${(+c.act.dur).toFixed(1)}秒 img=${c.pose && c.pose.img} 接着=${next}` : '空'}`);
+    }
     if (['walk', 'hop'].includes(c.state)) bits.push(`tx=${c.tx}`);
     if (c.napUntil) bits.push(`nap=${(c.napUntil - Nest.clock).toFixed(0)}秒`);
     if (c.carrying) bits.push(`叼着=${c.carrying.id}`);
-    if (c.pulled) bits.push('pulled');
-    if (c.alert) bits.push(`清醒=${Math.round(c.alert)}`);
-    if (c.nightWake) bits.push('半夜醒着');
+    if (c.night.pulled) bits.push('pulled');
+    if (c.night.alert) bits.push(`清醒=${Math.round(c.night.alert)}`);
+    if (c.night.awake) bits.push('半夜醒着');
     return `${NAME[c.name]}在${DOING[c.state] || c.state}，${Math.round(sec)} 秒没挪地方［${bits.join(' ')}］`;
   }
 
@@ -58,7 +63,7 @@
   function watch(dt) {
     for (const c of Nest.creatures) {
       const w = seen.get(c);
-      if (FINE.includes(c.state) || guarding(c) || !w || Math.abs(c.x - w.x) > 0.5 || Math.abs(c.y - w.y) > 0.5) {
+      if (FINE.includes(c.state) || guarding(c) || dozing(c) || !w || Math.abs(c.x - w.x) > 0.5 || Math.abs(c.y - w.y) > 0.5) {
         seen.set(c, { x: c.x, y: c.y, t: 0, told: false });
         continue;
       }

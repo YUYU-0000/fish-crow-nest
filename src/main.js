@@ -22,7 +22,8 @@
     Nest.room.update(dt);
     Nest.ambient.update(dt);                          // 屋里自己会动的小东西
     for (const c of Nest.creatures) c.update(dt);
-    Nest.life.update(dt);                             // 半夜醒着的清醒值慢慢往下掉
+    Nest.alert.update(dt);                            // 半夜醒着的清醒值慢慢往下掉，白天换新今晚的小本子
+    Nest.life.update(dt);                             // 白天被丢的分慢慢消
     Nest.shineActs.update(dt);                        // 亮片跟着嘴或鼠标走，掉下来、沉下去
     Nest.props.update(dt);                            // 罐子和绿植：叼着、拿着、往下掉
     Nest.runTimers();                                 // 到点该做的小事（吐泡泡、冒爱心之类）

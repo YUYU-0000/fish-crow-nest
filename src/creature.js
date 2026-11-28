@@ -1,7 +1,7 @@
 // 小鱼和乌鸦共用的身体
 // 会的：走（各自走法）、蹦着走、跳到某处、被拎着、被丢出去落地弹、进鱼缸、睡窝和在窝里坐坐蹦蹦，
 // 还有照着编排演一小段（play，具体的戏在 acts.js、reactions.js、meet.js）
-// 什么时候睡、两只怎么互相跟着，归 life.js 管
+// 什么时候睡、两只怎么互相跟着归 life.js，醒到什么程度归 alert.js
 // 数值照 art/NOTES.md 和 art/ 里的定稿脚本（held_anim、throw、bowl、sleep）
 (() => {
   const W = 120;
@@ -29,10 +29,23 @@
       this.sq = this.sqv = 0;   // 压扁弹簧
       this.wig = 0;             // 抖动的横向偏移
       this.then = null;         // 走到地方以后要做的事
+      this.night = Nest.alert.night();   // 今晚的小本子：半夜醒着、清醒值、攒的烦……（alert.js），白天一到换新
+      this.task = 0;            // 现在这件事的编号：被你拎起来就换一个，之前排好的"过一会儿再做"都作废（guard、Nest.after）
       this.idle(rnd(0.5, 2));
     }
 
     setState(s) { this.state = s; this.t = 0; this.wig = 0; }
+    // 包一层：到时候还是同一件事才做，中间被拎起来过就不做了；alive() 问还算不算数
+    guard(fn) {
+      const task = this.task;
+      const g = (...a) => (this.task === task ? fn(...a) : undefined);
+      g.alive = () => this.task === task;
+      return g;
+    }
+    // 睡着了（窝里或地毯上）；inBed：睡着或者正在躺下去
+    asleep() { return this.state === 'sleep'; }
+    inBed() { return this.state === 'sleep' || this.state === 'settle'; }
+    asleepInNest() { return this.asleep() && !this.floorBed; }
     // 闲着（发呆、走路、蹦着走）才能被叫去干别的
     isFree() { return ['idle', 'walk', 'hop'].includes(this.state) && !this.carrying; }   // 嘴里叼着罐子的在忙（props.js）
     // 在窝里坐下歇几秒，歇够了自己跳下来（updateSit）
@@ -93,8 +106,8 @@
       if (next) next(); else this.idle();
     }
 
-    // 困着的时候走得慢、蹦得矮、换困眼（半夜醒着又困，life.js 的 drowsy；刚被拽下来还迷糊；早上刚睡醒）
-    dozy() { return this.pulled || Nest.life.dozy(this); }
+    // 困着的时候走得慢、蹦得矮、换困眼（半夜醒着又困、刚被拽下来还迷糊、早上刚睡醒，alert.js 的 dozy）
+    dozy() { return this.night.pulled || Nest.alert.dozy(this); }
     pace() { return this.dozy() ? 0.55 : 1; }
     hopStep() { return this.hop.step / this.pace(); }
     hopFrame() { return this.hop.seq[Math.floor(this.t / this.hopStep()) % this.hop.seq.length]; }
@@ -128,10 +141,11 @@
 
     // ---------- 拎起、丢出 ----------
     pickUp() {
+      this.task++;                                      // 被打断：之前排好的事都作废
       this.setState('held');
       this.then = null;
       this.napUntil = 0;
-      Nest.life.pickedUp(this);                         // 睡觉时间被拽下来，落地以后迷糊一下（wake.js）
+      Nest.life.pickedUp(this);                         // 睡觉时间被拽下来，落地以后迷糊一下（disturb.js 的 afterPull）
       Nest.shineActs.dropFrom(this);                    // 嘴里叼着亮片就掉地上
       Nest.props.dropFrom(this);                        // 叼着罐子就掉下去
       Nest.acts.dropBlanket(this, true);                // 垫子拽到一半就放回去，盖着的被子掀开
@@ -155,13 +169,13 @@
       if (this.x < X_MIN || this.x > X_MAX) {                                     // 撞墙
         this.x = Math.max(X_MIN, Math.min(X_MAX, this.x));
         this.sqv += Math.min(4, Math.abs(this.vx) / 120);
-        if (Math.abs(this.vx) > 60) Nest.life.jolt(this);                          // 撞得狠，半夜醒着的更精神
+        if (Math.abs(this.vx) > 60) Nest.alert.jolt(this);                          // 撞得狠，半夜醒着的更精神
         this.vx = -this.vx * 0.6;
       }
       if (this.y - this.img.height < 2 && this.vy < 0) {                          // 撞天花板
         this.y = 2 + this.img.height;
         this.sqv += Math.min(4, -this.vy / 120);
-        if (-this.vy > 60) Nest.life.jolt(this);
+        if (-this.vy > 60) Nest.alert.jolt(this);
         this.vy = -this.vy * 0.5;
       }
       if (this.y >= this.floor) {                                                 // 落地，够快就弹
@@ -173,13 +187,14 @@
           this.vx *= 0.8;
         } else {
           this.vx = this.vy = 0;
-          this.idle(this.pulled ? 0.3 : undefined);     // 半夜被拽下来的，落地马上迷糊（life.js）
+          this.idle(this.night.pulled ? 0.3 : undefined);     // 半夜被拽下来的，落地马上迷糊（life.js）
         }
       }
     }
 
     // ---------- 编排好的小段动作（acts.js 里写） ----------
     // a: { dur, step(t, dt, c), done(c), pose: { nest, floor, water } }
+    // 演完叫 done 交代下一步；done 没交代（还停在 act），就回去发呆，不会卡在半空
     // step 里改 this.pose：img 换图，dx/dy 整格偏移，q 转几个直角（打滚用，直角转像素不走样）
     play(a) {
       this.setState('act');
@@ -193,6 +208,7 @@
       const a = this.act;
       this.act = null;
       a.done(this);
+      if (this.state === 'act' && !this.act) this.idle();
     }
 
     // 丢到窝上被接住：垫子软，陷下去弹一下（不扬灰），挪到自己的位置，再看它想干嘛（acts.js）
@@ -218,13 +234,13 @@
 
     // ---------- 鱼缸 ----------
     // 掉进水里：鱼游一会儿，乌鸦扑腾着出来；swim 是鱼在水里待几秒
-    // thrown：被丢进来的（半夜被丢进水会醒，life.js 的 splash）；自己跳进来游的不算
+    // thrown：被丢进来的（半夜被丢进水会醒，alert.js 的 splash）；自己跳进来游的不算
     dunk(swim, thrown = false) {
       const b = Nest.BOWL;
       Nest.fx.splash(this.x, b.y - b.r + 3, 14);
       this.sqv += 5;
       this.y = b.y + 6;
-      if (thrown) Nest.life.splash(this);   // 半夜被丢进水：乌鸦一下醒透带起床气，小鱼被凉水激醒（life.js）
+      if (thrown) Nest.alert.splash(this);   // 半夜被丢进水：乌鸦一下醒透带起床气，小鱼被凉水激醒（alert.js）
       this.setState(this.bowl.flail ? 'flail' : 'swim');
       this.swimFor = swim;
       Nest.acts.maybeBowlDuo();      // 另一只也在水里，就有两只的戏
@@ -282,7 +298,7 @@
       this.face = this.nest.face;
       // 另一只已经睡着了：轻轻挨着躺下，冒个小爱心
       const o = this === Nest.crow ? Nest.fish : Nest.crow;
-      if (o.state === 'sleep') Nest.fx.heart(this.x - 2, this.y - 16);
+      if (o.asleep()) Nest.fx.heart(this.x - 2, this.y - 16);
     }
     updateSleep(dt) {
       this.t += dt;
@@ -300,10 +316,10 @@
         this.sq = 0;
         this.sleepImg = null;
         Nest.acts.dropBlanket(this);                   // 盖着的被子掀开
-        if (this.floorBed) { this.floorBed = false; Nest.life.wokeUp(this); return Nest.acts.stretch(this); }   // 在地毯上睡的，原地起来
+        if (this.floorBed) { this.floorBed = false; Nest.alert.wokeUp(this); return Nest.acts.stretch(this); }   // 在地毯上睡的，原地起来
         const nap = this.napUntil;
         this.napUntil = 0;
-        if (!nap) Nest.life.wokeUp(this);              // 睡了一夜：先迷糊一会儿
+        if (!nap) Nest.alert.wokeUp(this);              // 睡了一夜：先迷糊一会儿
         this.outOfNest(nap ? undefined : () => Nest.acts.stretch(this));   // 睡了一夜起来，伸个懒腰
       }
     }

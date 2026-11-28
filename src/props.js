@@ -2,6 +2,8 @@
 // 样子在 props_art.js（art/props.py 导出），明暗按所在那几格的光算（light.js）
 // 这里管：摆在哪、往下掉、被拱着滑、叼着拿着时慢半拍地晃、画、鼠标拖、存到电脑上、往鱼缸里撒鱼食
 // 乌鸦怎么收拾、吃、开盖找盖子在 props_crow.js；小鱼怎么玩、撞柜子吃鱼食、被砸哭在 props_fish.js
+// 给别的文件用的：Nest.props 上的 update、draw、handle（鼠标）、dropFrom、bump、decide、items、demo；
+//   Nest.propsKit 是给 props_crow.js、props_fish.js 互相拿东西的（文件末尾列着）
 // 鱼鱼：按住拖起来，拿在手上会跟着甩；松手往下掉，落在哪就停在哪（木架、桌上、鱼缸架、地上），不会自己排整齐；
 //       落到地上弹两下；永远摔不坏，绿植掉了撒一点土；盖子丢到开着的罐口上就盖上；
 //       拿着鱼食罐在鱼缸上方左右晃能撒鱼食，盖着的晃两下盖子先弹开
@@ -106,6 +108,7 @@
   }
   function settle(p, where, y) {
     p.vx = p.vy = 0;
+    p.bonk = null;                                                     // 落定了还没砸到她，就不砸了
     p.on = where; p.y = y;
     p.x = where === 'floor' ? Math.max(SURF.floor.x0, Math.min(SURF.floor.x1 - p.w, Math.round(p.x))) : fitX(p, where, p.x);
     p.hop = 0.15;
@@ -123,12 +126,13 @@
       return;
     }
     if (isLid(p) && capIfOnJar(p)) return;
-    if (p.bonk) {                                                      // 砸到她头上：咚一下弹开
-      const f = p.bonk;
+    if (p.bonk && p.bonk.hit.alive()) {                                // 砸到她头上：咚一下弹开（bonk 是 props_fish.js 放的）
+      const f = p.bonk.who;
       if (Math.abs(cx(p) - f.x) <= 6 && p.y >= f.y - 10) {
+        const hit = p.bonk.hit;
         p.bonk = null;
         p.y = f.y - 11; p.vy = -55; p.vx = 30;
-        return kit.bonked(f);                                          // props_fish.js
+        return hit();
       }
     }
     for (const where of ['shelf', 'desk', 'stand']) {                  // 穿过台面那一行就落在上面
@@ -195,8 +199,8 @@
     const f = Nest.fish;
     if (f.state === 'swim') {
       f.swimFor = Math.max(f.swimFor, f.t + 4);                       // 有吃的，多游一会儿
-      for (let k = 0; k < 4; k++) Nest.after(0.6 + k * 0.6, () => { if (f.state === 'swim') Nest.fx.bubble(f.x + f.face * 6, f.y - 6); });
-      Nest.after(2.8, () => { if (f.state === 'swim') Nest.fx.heart(f.x - 1, f.y - 14); });
+      for (let k = 0; k < 4; k++) Nest.after(0.6 + k * 0.6, () => { if (f.state === 'swim') Nest.fx.bubble(f.x + f.face * 6, f.y - 6); }, f);
+      Nest.after(2.8, () => { if (f.state === 'swim') Nest.fx.heart(f.x - 1, f.y - 14); }, f);
     } else if (f.isFree() && !Nest.life.sleepy(f)) {
       f.goTo(44, () => f.jumpTo(B().x, B().y + 6, 0.5, 14, () => f.dunk(rnd(5, 8))));
     }
@@ -235,7 +239,10 @@
         // 叼着的时候它只会走、蹦、跳、演小段；变成别的（被叫去睡、发呆了）说明这趟被打断了，嘴一松掉下去
         if (!['walk', 'hop', 'jump', 'act'].includes(p.by.state)) drop(p);
         else { const b = beak(p.by); follow(p, b.x, b.y, dt); }
-      } else if (p.slide) slide(p, dt);
+      } else if (p.slide) {
+        if (SURF[p.on]) slide(p, dt);
+        else p.slide = 0;                                              // 滑着滑着离开了台面（被拱进窝里、盖到罐上），就不滑了
+      }
     }
   };
 
@@ -303,7 +310,6 @@
   Object.assign(kit, {
     SURF, SHELF_IDS, LID, FLAKE, NEST_SPOT, DESK_Y, items, mind,
     byId, cx, free, isLid, lidOf, jarOf, setOpen, on, overlaps, fitX, push, release, drop, still, sprinkle, save,
-    bonked: () => {},                                                   // props_fish.js 填
   });
   Nest.propsKit = kit;
   // 发呆时管不管这些东西（life.js 叫这个），安排了就返回 true；两只各自的在 props_crow.js、props_fish.js
