@@ -25,6 +25,14 @@
 
 第二阶段：倒计时、饿和心情、户外。
 
+## 文件
+
+- main.js：窗口（大小、位置、置顶、拖动、更新）
+- preload.js：窗口和画面之间传话
+- index.html、style.css：画面和右键菜单的样子
+- src/assets.js 读图，room.js 房间和天色，crow.js 乌鸦，ui.js 鼠标和菜单，main.js 主循环
+- assets/：程序用的图，由 art/export.py 导出
+
 ## 说明
 
 art/ 里是生成像素图的 Python 脚本，NOTES.md 记着定下来的参数。
