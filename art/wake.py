@@ -1,4 +1,4 @@
-# 被吵醒用的新图（2026-11-28 定稿）：两只的困眼、乌鸦把头埋进背上的毛里；其他情绪交给动作和粒子
+# 被吵醒用的图：两只的困眼、乌鸦埋头
 # 在原图上改格子：乌鸦朝右，鱼朝左；坐标是 (列, 行)
 # 运行：python wake.py，出 preview/wake_keys.png（平时、睡着放在前面对照）
 import os
@@ -51,7 +51,7 @@ def fish_shut(g):
     put(g, FE[:2], 'O'); put(g, FE[2:], 'K')
 
 
-# 理毛时转头到背后那张（export.py 的 PREEN2）再往下埋一格，闭眼，嘴藏进背上的毛里
+# 理毛转头那张再往下埋一格，闭眼
 PREEN2 = ['................', '.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
 
 

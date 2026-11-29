@@ -1,11 +1,4 @@
-// 亮片：乌鸦的宝贝，小鱼也会来掺和
-// 乌鸦：捡起来叼回窝里藏，隔一阵翻出来举着看；叼到一半被拎走掉了，会回去捡
-// 小鱼：地上有亮片就拱着玩（他会来叼走，她愣一下）；趁他不在把藏的翻出来，他回来找不到，她再拱还给他
-// 送给她：他偶尔叼着送到她面前，她叼进鱼缸沉在缸底；之后他只能站在缸沿干看着，她出缸时偶尔带出来扔地上
-// 鱼鱼也能碰：点一下弹一下闪一闪；按住拖着走，松手掉下去——落地弹两下，进鱼缸沉底，落到窝上算藏好
-// 写法同 acts.js：姿势卡拍子一下换到位，压扁弹簧轻轻给一脚
-// 给别的文件用的：Nest.shine（亮片本身）；Nest.shineActs 的 update、draw、handle（鼠标）、dropFrom、hide、nudge、sneak、gift、
-//   outOfBowl、landed、crowPlay、decide
+// 亮片：乌鸦藏、翻出来看，小鱼拱着玩、偷偷翻出来，乌鸦送给她
 (() => {
   const { rnd, chance, other } = Nest;
   const seq = Nest.acts.seq;
@@ -13,8 +6,8 @@
   const FLOOR_Y = 76;
   const BOWL_SPOT = { x: 22, y: 47 };          // 沉在缸底的位置
 
-  // state：floor 地上，carried 乌鸦叼着，fishcarry 小鱼叼着，hidden 藏在窝里，bowl 沉在缸底，
-  //        held 被鼠标拎着，falling 松手往下掉，sinking 在水里往缸底沉
+  // state：floor 地上、carried 乌鸦叼着、fishcarry 小鱼叼着、hidden 藏窝里、bowl 缸底、
+  // held 拎着、falling 下落、sinking 下沉
   Nest.shine = null;
   const S = () => Nest.shine;
   const spawn = () => { Nest.shine = { x: Math.round(rnd(30, 80)), y: FLOOR_Y, state: 'floor' }; };
@@ -75,7 +68,7 @@
     for (const [dx, dy] of [[-2, -2], [3, -2], [-2, 3], [3, 3], [0, -3]]) Nest.fx.add({ x: x + dx, y: y + dy, vy: -3, life: 0.35, color: '#FFF6C8' });
   };
 
-  // ---------- 鼠标：跟拎鱼和乌鸦同一套（hand.js 用 hit、center、pickUp、throwAt、poke） ----------
+  // ---------- 鼠标 ----------
   const spot = (s) => (s.state === 'hidden' ? { x: 98, y: 54 } : { x: s.x + 1, y: s.y + 1 });
   api.handle = {
     hit(x, y) {
@@ -225,7 +218,7 @@
   };
 
   // ---------- 小鱼：偷偷翻出来 ----------
-  // 她在窝里，趁他不在把藏的亮片翻出来叼着看；他回来找不到，纳闷，左看右看；她拱还给他，他塞回去
+  // 她偷偷翻出藏的亮片，他找不到，她再拱还给他
   api.sneak = (f) => {
     f.face = f.nest.face;
     seq(f, [
@@ -276,7 +269,7 @@
   }
 
   // ---------- 送给她 ----------
-  // 他叼着亮片走到她面前，探身放下；她眼睛亮了，原地转一圈吐泡泡，叼起来蹦进鱼缸，亮片沉到缸底
+  // 他把亮片送给她，她叼进鱼缸
   api.gift = (c) => {
     const f = Nest.fish;
     const bring = () => {
@@ -364,7 +357,7 @@
     return api.hide(c);
   };
 
-  // 发呆时要不要管地上的亮片（life.js 叫这个）：他多半回去捡，她可能先去拱着玩
+  // 发呆时管不管地上的亮片
   api.decide = (c) => {
     const s = S();
     if (!s || s.state !== 'floor') return false;

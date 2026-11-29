@@ -1,9 +1,5 @@
-// 睡着的被吵：被灯晃到缩一缩（dazzled）、攒烦（disturb：背过去、挪开、跳下床去地毯上睡，乌鸦有时给她盖被子哄睡）、
-// 地毯上睡（之后可能爬回窝）、白天打盹被你点醒、半夜被拽下来落地以后（afterPull，被拽多了有起床气）、丢到窝上吵到另一只
-// 半夜醒着本身怎么演在 wake.js，小段从 wake.kit 拿
-// 出预览视频时可以在 Nest.force 里指定走哪条路：pullWake, startle, coax, back, backDelay, grumpy, grumpyKind, notice
-//
-// 挂到 Nest.wake 上给别的文件用的：dazzled、disturb、dozeOff、maybeComeBack、afterPull、landedInNest
+// 睡着被吵：被灯晃、攒烦、睡地毯、被点醒、被拽下来、起床气
+// Nest.force 键：pullWake、startle、coax、back、backDelay、grumpy、grumpyKind、notice
 (() => {
   const { rnd, other, roll, pick } = Nest;
   const wake = Nest.wake;
@@ -27,9 +23,8 @@
   };
 
   // ---------- 睡着的被吵：攒烦 ----------
-  // by 是吵它的那只，或者 'user'（你点它、往窝上丢东西）；烦慢慢消，四十秒消一格
-  // 一格：抖一下翻个面背过去；两格半：冒 … 往边上挪一点；四格：受不了了
-  //   你吵的就醒；被另一只吵的，起来跳下床去地毯上睡（乌鸦一半时候反过来给她盖被子哄她睡）
+  // by 是吵它的那只或 user；烦四十秒消一格
+  // 一格背过去，两格半挪开，四格受不了
   wake.disturb = (s, amt, by) => {
     if (!s.asleep()) return;
     if (s.napUntil) { if (by === 'user') napPoked(s); return; }       // 白天打盹：你一碰就醒，另一只吵不醒
@@ -103,7 +98,7 @@
   }
   // 半夜在离窝远的地方困到撑不住：懒得走回去，就地睡着（life.js 叫）
   wake.dozeOff = (s) => lieDown(s, s.face);
-  // 地毯上那只等吵它的睡着了，一半时候过一会儿迷迷糊糊爬回窝里，挨着躺下；不然睡到天亮
+  // 地毯上的那只过一会儿可能爬回窝
   const maybeComeBack = wake.maybeComeBack = (s) => {
     if (!roll(0.5, 'back')) return;
     Nest.after(Nest.forced('backDelay', () => rnd(20, 60)), () => { if (s.asleep() && s.floorBed && life().sleepy(s)) backToNest(s); }, s);
@@ -116,8 +111,7 @@
       wake.fallAsleep(s);
     }));
   }
-  // 吵人的那只发现对方背过去了：乌鸦一半时候自己下床去别处待着，不然老实坐着或者躺下陪着；
-  // 小鱼闹，可能再拱一下，也可能老实下来
+  // 吵人的那只发现对方背过去了
   function noticed(by) {
     if (by === 'user' || !by.inNest() || !Nest.alert.drowsy(by)) return;
     const opts = by === Nest.crow
@@ -126,7 +120,7 @@
     by.night.mood = pick(opts, 'notice');
   }
 
-  // ---------- 白天打盹被你点：一下就醒，醒了不困，跳下来玩 ----------
+  // ---------- 白天打盹被点醒 ----------
   function napPoked(s) {
     s.napUntil = 0;
     s.sq = 0;
@@ -153,8 +147,7 @@
     });
   };
   const toBed = (c) => (c.inNest() ? wake.fallAsleep(c) : c.intoNest(() => wake.fallAsleep(c)));
-  // 起床气，三种随机：闷着（背过身冒 … 杵一会儿）、冒火（跺两下脚）、赌气（去地毯上睡，不回窝）
-  // 被拽得越多越可能赌气；一晚上过去就消
+  // 起床气：闷着、冒火、赌气睡地毯
   function grumpy(c, n) {
     const what = pick([['sulk', 2], ['fume', 2], ['rug', n >= 3 ? 4 : 1]], 'grumpyKind');
     const f = c.face;

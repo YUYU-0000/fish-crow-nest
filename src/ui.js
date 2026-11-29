@@ -1,10 +1,9 @@
-// 鼠标：按住窗口四边拖窗口，右键菜单（置顶、自启、更新、记录、退出）；开着的项字是金色
-// 记录：一张纸条，一页三条，翻页看，不出滚动条；复制给眠眠、清空（点两下才清）、收起
+// 拖窗口、右键菜单、记录纸条
 (() => {
   const desk = window.desk;      // 预览时没有
   if (!desk) return;
 
-  // 只有贴着窗口四边（hand.js 里的 Nest.onEdge）才拖窗口；屋里归 hand.js
+  // 贴着四边才拖窗口
   const cvs = document.getElementById('room');
   const onEdge = Nest.onEdge;
   cvs.addEventListener('pointerdown', (ev) => {

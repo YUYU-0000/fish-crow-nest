@@ -1,6 +1,4 @@
-// 屋里的明暗：照 art/room.py 末尾的灯光一模一样算（台灯光晕、各时间段的整体色调、窗帘挡光、白天地上的阳光）
-// 能拿起来挪的小物件不在房间图里，挪到哪就按哪一格的光给它上色，跟画死在图里的看起来一样
-// room.py 的灯光改了，这里要跟着改
+// 屋里的明暗：跟 art/room.py 的灯光算法一样，给小物件上色（room.py 改了这里也要改）
 (() => {
   const AMB = {
     deep: [0.42, 0.45, 0.7], dawn: [0.62, 0.62, 0.8], morning: [1.02, 0.98, 0.96],
@@ -8,7 +6,7 @@
   };
   const LAMP = { x: 59, y: 32 };
 
-  // 一格颜色 [r, g, b] 在 (x, y)，这一刻的天色、窗帘、台灯下是什么颜色
+  // 一格颜色在这一刻的光下是什么颜色
   function lightPx(rgb, x, y, time, curt, lamp) {
     let [r, g, b] = rgb;
     const d = Math.hypot(x - LAMP.x, y - LAMP.y);
@@ -42,8 +40,8 @@
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const cache = new Map();
 
-  // 一组格子（rows + 调色 pal）画在左上角 (x0, y0)，按那几格的光上好色，返回一张小画布（同样的位置和光就用上次的）
-  // look 是 'time_curt_lamp'，房间图名字去掉前面的 room_
+  // 一组格子按所在位置的光上色，返回小画布（有缓存）
+  // look 是 time_curt_lamp
   function sprite(id, art, x0, y0, look) {
     const key = `${id}|${x0}|${y0}|${look}`;
     let cv = cache.get(key);

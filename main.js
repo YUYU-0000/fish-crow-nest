@@ -1,12 +1,11 @@
-// 小鱼和乌鸦的桌面小窝：Electron 主进程
-// 窗口写法参考 cyber-nest（MIT，tweetyluckless）
+// Electron 主进程：窗口、置顶、拖动、菜单、自启、更新（写法参考 cyber-nest，MIT）
 const { app, BrowserWindow, ipcMain, screen, powerMonitor, clipboard, net } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 
-// 窗口 = 288x216 的画面 + 每边 4px 边框，大小固定
+// 窗口大小：画面 288x216 + 边框
 const W = 288 + 8;
 const H = 216 + 8;
 
@@ -22,7 +21,7 @@ function savePrefs(patch) {
 }
 
 // ---------- 窗口在不在屏幕上 ----------
-// 主屏幕右下角：第一次打开、或者原来的位置看不见了，就放这儿
+// 默认放主屏幕右下角
 function corner() {
   const { workArea: a } = screen.getPrimaryDisplay();
   return { x: a.x + a.width - W - 24, y: a.y + a.height - H - 24 };
@@ -32,7 +31,7 @@ const onScreen = (x, y) => screen.getAllDisplays().some(({ workArea: b }) =>
   x + 40 > b.x && x < b.x + b.width - 40 && y >= b.y && y < b.y + b.height - 20);
 const startPos = (prefs) => (prefs.x != null && onScreen(prefs.x, prefs.y) ? { x: prefs.x, y: prefs.y } : corner());
 
-// 窗口跑到屏幕外面了（拔了显示器、改了缩放）就挪回右下角；连宽高一起设，理由见下面拖窗口
+// 跑出屏幕就挪回右下角
 function keepOnScreen() {
   const [x, y] = win.getPosition();
   if (onScreen(x, y)) return;
@@ -41,16 +40,15 @@ function keepOnScreen() {
   savePrefs(c);
 }
 
-// Windows 上默认的 floating 级别不生效，要用 screen-saver 级别（cyber-nest 踩过的坑）
+// Windows 上要用 screen-saver 级别才能置顶
 let pinned = true;
 function setPinned(on) {
   pinned = on;
   win.setAlwaysOnTop(on, 'screen-saver');
 }
 
-// 把窗口亮出来：挪回屏幕里、显示、重新置顶、提到最前
-// 更新完重开、休眠醒来以后，Windows 偶尔让窗口在后台开着却不画出来，所以这几步每次都重做一遍
-// focus：开程序时抢一下焦点；醒来、屏幕变化时不抢，免得打断鱼鱼正在用的窗口
+// 把窗口亮出来（防止 Windows 上开着却不显示）
+// focus：是否抢焦点
 function reveal(focus) {
   if (!win || win.isDestroyed()) return;
   keepOnScreen();
@@ -85,7 +83,7 @@ function createWindow() {
   setPinned(prefs.pinned ?? true);
   win.setMenu(null);
   win.loadFile('index.html');
-  // 画面说"好了"就亮出来；4 秒后不管收没收到再亮一次，就算看着已经显示了也重做，防着显示了却没画出来
+  // 4 秒后再亮一次保险
   setTimeout(() => reveal(false), 4000);
 }
 ipcMain.on('app:ready', () => reveal(true));
@@ -101,7 +99,7 @@ function watchScreen() {
 }
 
 // ---------- 拖窗口 ----------
-// 每次连宽高一起设：只设位置的话，Windows 显示缩放不是 100% 时窗口会越拖越大
+// 连宽高一起设，不然缩放不是 100% 时会越拖越大
 let grab = null;
 ipcMain.on('win:grab', (_e, sx, sy) => {
   const [x, y] = win.getPosition();
@@ -134,7 +132,7 @@ ipcMain.on('app:quit', () => app.quit());
 // 记录纸条的"复制"：把文字放进剪贴板
 ipcMain.handle('app:copy', (_e, text) => { clipboard.writeText(String(text)); return true; });
 
-// 开机自启：登录 Windows 时用同一个 electron.exe 打开这个文件夹（跟双击 start.bat 一样）
+// 开机自启
 const login = () => ({ path: process.execPath, args: [__dirname] });
 ipcMain.handle('app:isAutoStart', () => app.getLoginItemSettings(login()).openAtLogin);
 ipcMain.handle('app:toggleAutoStart', () => {
@@ -143,7 +141,7 @@ ipcMain.handle('app:toggleAutoStart', () => {
   return on;
 });
 
-// 更新：下库里最新的压缩包，解压后盖掉程序文件（node_modules 不在压缩包里，不受影响），再重开
+// 更新：下载最新压缩包，覆盖文件后重开
 const ZIP_URL = 'https://codeload.github.com/YUYU-0000/fish-crow-nest/zip/refs/heads/main';
 const quote = (s) => `'${s.replace(/'/g, "''")}'`;
 function powershell(cmd) {
@@ -192,8 +190,8 @@ ipcMain.handle('app:update', async () => {
   }
 });
 
-// ---------- 启动：只开一个，再双击 start.bat 就把原来的窗口叫到前面 ----------
-// 刚更新完重开的那个，旧的可能还没退干净、占着"只开一个"的位置：每半秒再试一次，最多等 10 秒
+// ---------- 启动：只开一个 ----------
+// 刚更新完旧的可能还没退干净，每半秒再试，最多 10 秒
 const UPDATED = '--updated';
 function start() {
   app.on('second-instance', () => { if (win) { reveal(true); win.focus(); } });

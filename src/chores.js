@@ -1,11 +1,6 @@
-// 自己调灯和窗帘：睡前灯开着嫌亮，去关上；半夜醒透了要下床嫌黑，先把灯打开，回窝前再关上；
-// 醒着的那只坐在窝里嫌灯亮，也会下去关；白天窗帘拉着太久，乌鸦去拽开；睡前偶尔把窗帘拉上
-// 乌鸦跳上桌子站在灯右边，探身啄一下灯杆上的开关；小鱼蹦上桌子，用脑门拱一下灯；
-// 窗帘只有乌鸦会拽：站在桌子左头，咬住右边那幅窗帘的下摆往后一扯
-// 给别的文件用的：lamp、curtain、beforeBed（life.js 睡前）、lightUp（wake.js 下床嫌黑）、daytime（life.js 白天）
-// 图都是现成的：探身 crow_lean、拱 fish_push、平时那张；她定的：嘴一律不张开
+// 自己调灯和窗帘：睡前关灯、半夜下床开灯、白天拽开窗帘
 (() => {
-  // 出预览视频时可以在 Nest.force 里指定：lampAtBed、curtainAtBed、lightUp、darkDay
+  // Nest.force 键：lampAtBed、curtainAtBed、lightUp、darkDay
   const { roll } = Nest;
   const seq = (...a) => Nest.acts.seq(...a);
   const room = () => Nest.room;
@@ -61,7 +56,7 @@
     ], then);
   };
 
-  // 睡前：灯开着多半去关（另一只已经睡了或者也要睡了才关，不然留给它）；乌鸦偶尔把窗帘拉上
+  // 睡前关灯，乌鸦偶尔拉窗帘
   // 半夜醒着自己开的灯，回窝前一定关上
   chores.beforeBed = (c, then) => {
     const o = Nest.other(c);

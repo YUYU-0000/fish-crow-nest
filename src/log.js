@@ -1,15 +1,12 @@
-// 记录：程序报错和两只卡住，右键菜单"记录"里看（纸条在 ui.js）；只留最近 30 条，存在这台电脑上
-// 报错：程序哪里出错就记一条；同一个错一分钟内只记一回，后面的算"又出了几次"
-// 卡住：一只超过一分钟没挪地方，又不是在睡觉、坐着、被拎着、在水里，就记下它当时的样子；挪了地方以后才会再记
-// 每条前面是给鱼鱼看的话，方括号里是给眠眠查问题用的
+// 记录：报错和卡住，右键"记录"里看，存最近 30 条
 (() => {
   const KEY = 'nest.log', MAX = 30, STUCK_SEC = 60, SAME_SEC = 60;
   const NAME = { crow: '乌鸦', fish: '小鱼' };
   const DOING = { idle: '发呆', walk: '走路', hop: '蹦着走', act: '做动作', jump: '跳', fall: '往下掉', shake: '甩水' };
   const FINE = ['sleep', 'settle', 'sit', 'held', 'swim', 'flail'];   // 这些本来就待着不挪
-  // 乌鸦守在窝边看睡着的小鱼：本来就站着不走，不算卡住
+  // 乌鸦守在窝边不算卡住
   const guarding = (c) => c === Nest.crow && Nest.fish.inBed() && Math.abs(c.x - (c.nest.approach - 4)) < 2;
-  // 半夜醒着在窝里坐着、半醒站着打盹：本来就待着不走，困够了才睡
+  // 半夜醒着坐着、打盹不算卡住
   const dozing = (c) => Nest.alert.awake(c) && (Nest.alert.half(c) || c.inNest());
 
   const store = (() => { try { return window.localStorage; } catch (e) { return null; } })();
@@ -72,7 +69,7 @@
     }
   }
 
-  // 拿去复制给眠眠的全文
+  // 复制用的全文
   const text = () => list.map((r) => `${r.time} ${r.kind}${r.times > 1 ? `（又出了 ${r.times - 1} 次）` : ''}：${r.text}`).join('\n');
 
   Nest.log = {

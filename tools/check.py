@@ -1,9 +1,5 @@
-# 自动检查：用无头 Chrome 一口气模拟很多段时间，看有没有报错、有没有哪只卡住（src/log.js 记的）
-# 用法：python tools/check.py [段数，默认 24]
-#   每段从不同钟点开始跑 20 分钟（预览模式一帧一帧推，几秒就跑完），一部分开 warp 快进跨过睡觉、起床
-#   单数段还会模拟鱼鱼乱点：隔几秒随机拎起一只丢出去（有时丢进鱼缸、丢到窝上）、点一下、开关灯和窗帘、拖罐子
-#   最后列出每段的报错和卡住；全都没有就打印"都好"
-# 需要：playwright（Python）、Chrome（Linux 上用 CHROME=/usr/bin/google-chrome 指定）
+# 自动检查：模拟很多段 20 分钟（一半乱点），列出报错和卡住，没有就打印"都好"
+# 用法：python tools/check.py [段数，默认 24]；需要 playwright、Chrome
 import os, sys
 from playwright.sync_api import sync_playwright
 

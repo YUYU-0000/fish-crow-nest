@@ -1,12 +1,12 @@
-# 把定稿的像素图导出成程序用的 PNG（原尺寸，不放大）
-# 用法：在 art/ 里运行 python export.py，输出到 ../assets/
+# 导出程序用的图到 ../assets/
+# 用法：在 art/ 里运行 python export.py
 import os
 from PIL import Image
 
 OUT = os.path.join('..', 'assets')
 os.makedirs(OUT, exist_ok=True)
 
-# ---------- 房间：6 个时间段 x 窗帘 x 台灯，去掉画在里面的鱼和乌鸦 ----------
+# ---------- 房间：时间段 x 窗帘 x 台灯 ----------
 G = None
 for time in ['deep', 'dawn', 'morning', 'day', 'dusk', 'night']:
     for curt in ['open', 'closed']:
@@ -33,8 +33,8 @@ def spr(rows, cols):
     return im
 
 
-# ---------- 乌鸦慢走：第一版旋转摇摆（NOTES 定稿） ----------
-# 身子按 lean*3.5 度转，8 倍放大 NEAREST 转完再缩回；脚不转，另贴
+# ---------- 乌鸦慢走（旋转摇摆） ----------
+# 身子放大旋转再缩回，脚另贴
 LEAN_DEG = 3.5
 F_BOTH = '......N..N......'; F_L = '......N.........'; F_R = '.........N......'
 
@@ -68,12 +68,12 @@ def walk_sheet(name, body=None):
 print('crow cell', *walk_sheet('crow_walk'))
 
 
-# ---------- 走路、丢出去用的整张图（原始朝向：乌鸦朝右，鱼朝左） ----------
+# ---------- 走路、丢出去的整张图 ----------
 spr(crow + [F_BOTH], cc).save(os.path.join(OUT, 'crow.png'))
 spr(G['fish'], G['fc']).save(os.path.join(OUT, 'fish.png'))
 
 
-# ---------- 拎起来的 10 种状态（held_anim.py 定稿），一行一种，一格 32x32 ----------
+# ---------- 拎起来的 10 种状态，一格 32x32 ----------
 # 格子里身子顶在 y=6，横向居中；抖动、翻转、弹簧在程序里做
 H_ = {}
 exec(open('held_anim.py').read().split('states=')[0], H_)
@@ -114,7 +114,7 @@ spr(edit(crow + [F_BOTH], [(10, 3, 'B'), (11, 3, 'B'), (10, 4, 'K'), (11, 4, 'K'
 spr(edit(G['fish'], [(4, 3, 'O'), (5, 3, 'O'), (4, 4, 'K'), (5, 4, 'K')]), G['fc']).save(os.path.join(OUT, 'fish_shut.png'))
 
 
-# ---------- 窝里和鱼缸里的新动作用的表情和姿势（2026-11-28 定） ----------
+# ---------- 窝里、鱼缸里动作的表情和姿势 ----------
 # 都在原图上改格子：乌鸦朝右，鱼朝左；坐标是 (列, 行)
 CBASE = crow + [F_BOTH]
 FBASE = G['fish']
@@ -194,7 +194,7 @@ put(g, [(2, 4), (3, 4), (7, 4)], 'E')
 save(g, FC2, 'fish_belly')
 
 
-# ---------- 小动作和点击反应（idle01.py / idle.py 定稿） ----------
+# ---------- 小动作和点击反应 ----------
 # 理毛转头三帧、伸懒腰张翅膀、点一下歪头（-10 度，8 倍放大转完缩回）
 PREEN = ['.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
 PREEN2 = ['................', '.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
@@ -216,7 +216,7 @@ up = c0.resize((c0.width * 8, c0.height * 8), Image.NEAREST).rotate(-10, resampl
 up.resize(c0.size, Image.NEAREST).save(os.path.join(OUT, 'crow_tilt.png'))
 
 
-# ---------- 亮片和小鱼的三段（拱着玩、偷偷翻出来、送给她）用的新表情（2026-11-28） ----------
+# ---------- 亮片相关的表情 ----------
 def fish_eye_clear(g):
     put(g, [(4, 3), (5, 3), (4, 4), (5, 4)], 'O')
 
@@ -226,7 +226,7 @@ g = grid(FBASE); fish_eye_clear(g)                       # 愣住：眼睛缩成
 put(g, [(5, 3), (5, 4)], 'K'); put(g, [(1, 5)], 'K'); save(g, FC2, 'fish_stunned')
 g = grid(FBASE); fish_eye_clear(g)                       # 偷偷的：两格宽的一条线，眯着眼抿嘴偷笑，脸红
 put(g, [(4, 4), (5, 4)], 'K'); put(g, [(1, 6)], 'K'); put(g, [(6, 6), (7, 6)], 'E'); save(g, FC2, 'fish_sly')
-g = grid(FBASE); fish_eye_clear(g)                       # 哭（被罐子砸到）两张，程序里随机用：< 眼尖角朝前 / > 眼尖角朝后，腮帮子不鼓，眼角往下淌一道泪（2026-11-28）
+g = grid(FBASE); fish_eye_clear(g)  # 哭两张：< 眼和 > 眼
 put(g, [(5, 3), (4, 4), (5, 5)], 'K'); put(g, [(6, 5), (6, 6)], 'L'); put(g, [(6, 7)], 'l')
 save(g, dict(FC2, L='#8CCBE6', l='#C8ECF8'), 'fish_cry')
 g = grid(FBASE); fish_eye_clear(g)
@@ -246,8 +246,8 @@ g = crow_lean(open_beak=True)                            # 送东西：探身张
 put(g, [(1, 6), (2, 6), (0, 7)], 'o'); put(g, [(1, 7), (2, 7), (3, 7)], 'D'); save(g, CC2, 'crow_bow')
 
 
-# ---------- 半夜被吵醒（wake.py 定稿，2026-11-28） ----------
-# 两只的困眼、乌鸦把头埋进背上的毛里；困着慢走的图集（同 crow_walk，只换了眼睛）
+# ---------- 半夜被吵醒 ----------
+# 困眼、乌鸦埋头、困着走的图集
 W_ = {'__name__': 'wake'}
 exec(open('wake.py').read(), W_)
 for name, im in W_['make']().items():
@@ -255,7 +255,7 @@ for name, im in W_['make']().items():
 walk_sheet('crow_walk_drowsy', W_['crow_drowsy_rows']())
 
 
-# ---------- 能拿起来的小物件（props.py，2026-11-28） ----------
+# ---------- 能拿起来的小物件 ----------
 # 程序要按位置算明暗，所以导出成 src/props_art.js，不是图片
 P_ = {'__name__': 'props'}
 exec(open('props.py').read(), P_)

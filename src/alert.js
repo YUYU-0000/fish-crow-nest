@@ -1,31 +1,12 @@
-// 清醒值（0 到 100，屏幕上不显示；以后做展示窗口读 Nest.alert.value(c)）
-// 什么时候该睡、几点醒、一晚上醒几次归 life.js；醒了以后怎么演归 wake.js；这里只管"醒到什么程度"
-//
-//   夜里醒着时慢慢往下掉，黑着掉得快、开着灯掉得慢；45 以上掉得慢（醒透），45 以下掉得快（半醒，一会儿就睡回去）
-//   70 以上：精神，平时的眼睛，跟白天一样干自己的事
-//   45 到 70：醒透但困，困眼、走得慢、点头（wake.js）
-//   15 到 45：半醒，眼睛大多闭着，在原地打盹
-//   15 以下：睡回去
-//   被弄醒那一刻按醒法抽半醒还是醒透（比例在 life.js 的 HALF），抽到的醒多久换算成清醒值（forWake）
-//   醒着时进水、被拎、撞墙、被点、看到流星、两只凑一块都会往上加，半醒加过 45 就成了醒透
-//   乌鸦觉浅：容易醒、多半醒透、加得多；小鱼觉沉：反过来
-//   白天没有困眼，只在早上刚睡醒迷糊一两分钟
-//
-// 夜里的东西都记在每只身上的 c.night（今晚的小本子，night() 开一本新的），白天一到整本换新：
-//   alert 清醒值，awake 半夜醒着（从醒来到睡回去），stayUp 快天亮了醒着等天亮不往下掉，
-//   byUser 是被你弄醒的，pulled 睡着被你拽下来还没落地处理，calmUntil 小鱼游完水犯困得快到几时，
-//   annoy/annoyT 睡着被吵攒的烦（wake 那边用），mood 对方背过去以后想干嘛，quiet 老实下来了，
-//   lit 自己开过灯（回窝前要关），lightChecked 下床后看过灯了
-//
-// 给别的文件用的：awake、drowsy、half、dozy、groggy、sleepiness、value、bump、drowse、keepDrowsy、fullyUp、
-//   reset、forWake、wakeChance、splash、jolt、sawStar、wokeUp、update、night
+// 清醒值 0~100：15 下睡、15~45 半醒、45~70 醒透困眼、70 上精神
+// 夜里的标记都在 c.night，白天换新
 (() => {
   const { rnd } = Nest;
 
   const SLEEP_LINE = 15, HALF_LINE = 45, BRIGHT_LINE = 70;
   const FAST = 0.5, SLOW = 0.07;   // 每秒往下掉多少：半醒那段、醒透那段
   const LAMP_ON = 0.6;             // 灯开着掉得慢
-  const NATURE = {                 // 觉浅觉沉：wake 被吵醒的机会多几成，half 半醒的机会多几成，gain 加分倍数，drop 掉得快慢
+  const NATURE = {  // 觉浅觉沉
     crow: { wake: 0.1, half: -0.1, gain: 1.2, drop: 0.9 },
     fish: { wake: -0.1, half: 0.1, gain: 0.85, drop: 1 },
   };
@@ -58,13 +39,13 @@
   alert.groggy = (c) => (c.groggyUntil || 0) > Nest.clock;
   // 这会儿该不该换困眼、走得慢：半夜醒着又困、困够了正要睡下去、早上刚睡醒
   alert.dozy = (c) => alert.drowsy(c) || alert.groggy(c) || (bedtime(c) && c.night.awake && c.night.alert < BRIGHT_LINE);
-  // 醒透的这一阵困到什么程度（0 精神 到 1 撑不住），越困点头越多（wake.js）
+  // 醒透时困到什么程度（0~1）
   alert.sleepiness = (c) => clamp(1 - (c.night.alert - HALF_LINE) / 40, 0, 1);
   // 被吵醒的机会，按觉浅觉沉改一改
   alert.wakeChance = (c, p) => clamp(p + nature(c).wake, 0, 1);
 
   // 给以后的展示窗口读：这会儿清醒值多少
-  // 半夜醒着的就是 alert；睡着的接近 0；到点正要去睡 10；白天按身体的钟算（下午犯困、睡前犯困、昨晚没睡好、白天被折腾累了都低一点）
+  // 现在的清醒程度
   alert.value = (c) => {
     if (c.inBed()) return c.napUntil ? 20 : 0;
     if (alert.awake(c)) return Math.round(c.night.alert);
@@ -98,8 +79,7 @@
   // 睡着了：醒着的那些收掉（攒的烦、被拽下来这些睡着时还要用，留着）
   alert.reset = (c) => { Object.assign(c.night, { alert: 0, awake: false, stayUp: false }); };
 
-  // 被弄醒的那一刻（life.js 的 wake 叫）：半醒还是醒透、醒多久；halfChance 是这种醒法半醒的机会
-  // morning：快天亮了，醒着等天亮；sec：出预览视频指定醒多久；half：指定半醒还是醒透
+  // 被弄醒那一刻：半醒还是醒透、醒多久
   alert.forWake = (c, { halfChance, morning, sec, half: want }) => {
     const half = !morning && (want ?? Math.random() < clamp(halfChance + nature(c).half, 0, 1));
     Object.assign(c.night, {
@@ -109,9 +89,7 @@
     });
   };
 
-  // 被丢进水里（自己跳进去游的不算，creature.js 的 dunk）：乌鸦讨厌水，一下醒透到满，扑腾出来带起床气，很久睡不着；
-  // 小鱼水是她的地盘，不吓一跳，但凉水一激醒透，游完比平时早犯困
-  // 睡着被拽下来直接丢进水里的，算醒了一次（不演醒的那段，水里直接精神了）
+  // 被丢进水里：乌鸦一下醒透带火，小鱼被激醒
   alert.splash = (c) => {
     if (!bedtime(c)) return;
     if (c.night.pulled) {

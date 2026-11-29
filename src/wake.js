@@ -1,12 +1,5 @@
-// 半夜醒着：几种醒法各演一段（STARTS），醒了在窝里坐着（nestLoop）或下床慢吞吞转转（decide），困了点着头睡回去（fallAsleep）
-// 半醒的眼睛大多闭着，一会儿就睡回去；醒透的困着醒着，点头、眨眼、打哈欠，越困点头越多
-// 睡着被吵攒烦、起床气、睡地毯在 disturb.js；两只都醒透了凑一块儿在 together.js；两边用的小段在 wake.kit 里
-// 什么时候醒、醒多久归 life.js 和 alert.js，开关灯和窗帘归 chores.js，这里只管演
-// 新图只有三张（art/wake.py）：两只的困眼、乌鸦把头埋进背上的毛里；其余靠动作和头上冒的小东西
-// 写法照 cyber-nest：不转身子、不慢慢滑，姿势卡拍子一下换到位，压扁弹簧给一脚（1 到 3）
-// 出预览视频时可以在 Nest.force 里指定走哪条路：leave, nudge, nudgeWake, lampOffNest
-//
-// 给别的文件用的：start、nestLoop、fallAsleep、decide、demoSleep，还有 disturb.js、together.js 挂上来的那些
+// 半夜醒着：各种醒法、窝里坐着、下床转转、困了点头睡回去
+// Nest.force 键：leave、nudge、nudgeWake、lampOffNest
 (() => {
   const { rnd, chance, other, roll, pick } = Nest;
   const seq = (...a) => Nest.acts.seq(...a);
@@ -17,7 +10,7 @@
   const half = (c) => Nest.alert.half(c);                          // 半醒（清醒值 45 以下，alert.js）
 
   const drowsy = (c) => c.drowsyName;
-  // 头顶、眼睛在画面里的位置（图里身子中间是第 8 列；乌鸦眼在第 9 到 11 列第 4 行，小鱼在第 4 到 6 列）
+  // 头顶、眼睛在画面里的位置
   const col = (c, k) => c.x + (k - 8) * c.face * c.nativeFace;
   const head = (c) => ({ x: col(c, c === Nest.crow ? 10 : 5) - 1, y: c.y - c.img.height - 4 });
   const backEye = (c) => ({ x: col(c, c === Nest.crow ? 9 : 6), y: c.y - c.img.height + 4 });
@@ -32,7 +25,7 @@
   const bother = (amt) => (c) => { const o = other(c); if (o.asleepInNest() && c.inNest()) wake.disturb(o, amt, c); };
 
 
-  // ---------- 困劲儿的小段（一串姿势，拼进 seq） ----------
+  // ---------- 困劲儿的小段 ----------
   // 点头：困眼发呆，眼一闭身子一沉；不是最后一下就猛地抬回来，眼睛睁一下再变回困眼
   const nod = (c, last = false) => [
     { d: rnd(0.8, 1.6), img: drowsy(c) },
@@ -174,7 +167,7 @@
   const leaveBed = (c) => c.jumpTo(c.nest.approach, c.floor, 0.6, 6, () => c.idle(rnd(1, 2)));
 
   // ---------- 小鱼拱乌鸦 ----------
-  // 她探过去拱他三下，他每下被拱得一抖；一半时候他醒了，不然算吵了他一下（多半翻个面背过去）
+  // 她拱他三下，一半时候拱醒
   function nudge(f) {
     const c = Nest.crow;
     const jiggle = () => {
@@ -208,7 +201,7 @@
 
   // ---------- 留在窝里 ----------
   // 半醒：眼睛大多闭着，偶尔睁一下、翻个身，一会儿就睡回去
-  // 醒透：点头、眨眼、打哈欠、换姿势、埋头或小蹦、看看另一只；越困点头越多，困够了就睡
+  // 醒透：点头、眨眼、打哈欠，越困点头越多
   // 清醒值 70 以上（被你折腾精神了）就不在窝里待着，下去干自己的事
   // 对方背过去以后（mood）：下床、老实坐着、躺下陪着、再拱一下
   wake.nestLoop = (c) => {
@@ -260,8 +253,7 @@
 
 
   // ---------- 下了床 ----------
-  // 慢吞吞去窗边看星星、鱼缸边发呆、屋里挪两步，到了地方点头打哈欠；困了 life.js 叫它回窝
-  // 小鱼偶尔跳进鱼缸游一会儿（水声会吵到乌鸦），或者趁他睡着偷翻他藏的亮片；乌鸦会把亮片翻出来看
+  // 下床转转：看星星、鱼缸边发呆
   const dozeHere = (c, n) => {
     const steps = [];
     for (let i = 0; i < n; i++) steps.push(...pick([[nod(c), 3], [blink(c), 2], [yawn(c), 1]]));

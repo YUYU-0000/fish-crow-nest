@@ -1,4 +1,4 @@
-// 图片：全部在 assets/ 里，由 art/export.py 从定稿脚本导出，原尺寸不放大
+// 读图：assets/ 里的图由 art/export.py 导出
 window.Nest = {};
 
 (() => {

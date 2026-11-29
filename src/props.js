@@ -1,13 +1,5 @@
-// 能拿起来挪的小物件（这个文件管东西本身）：墙上木架的浆果罐、小绿植、花生罐，鱼缸架上的鱼食罐，还有三个罐子的盖
-// 样子在 props_art.js（art/props.py 导出），明暗按所在那几格的光算（light.js）
-// 这里管：摆在哪、往下掉、被拱着滑、叼着拿着时慢半拍地晃、画、鼠标拖、存到电脑上、往鱼缸里撒鱼食
-// 乌鸦怎么收拾、吃、开盖找盖子在 props_crow.js；小鱼怎么玩、撞柜子吃鱼食、被砸哭在 props_fish.js
-// 给别的文件用的：Nest.props 上的 update、draw、handle（鼠标）、dropFrom、bump、decide、items、demo；
-//   Nest.propsKit 是给 props_crow.js、props_fish.js 互相拿东西的（文件末尾列着）
-// 鱼鱼：按住拖起来，拿在手上会跟着甩；松手往下掉，落在哪就停在哪（木架、桌上、鱼缸架、地上），不会自己排整齐；
-//       落到地上弹两下；永远摔不坏，绿植掉了撒一点土；盖子丢到开着的罐口上就盖上；
-//       拿着鱼食罐在鱼缸上方左右晃能撒鱼食，盖着的晃两下盖子先弹开
-// 摆在哪、罐子开没开、乌鸦喜欢怎么摆，存在这台电脑上，下次打开还是那样
+// 能拿起来挪的小物件：浆果罐、绿植、花生罐、鱼食罐和盖子
+// 摆放、掉落、拖、撒鱼食、存档；乌鸦的在 props_crow.js，小鱼的在 props_fish.js
 (() => {
   const { rnd, chance } = Nest;
   const ART = Nest.PROP_ART;
@@ -29,10 +21,9 @@
   const SAVE_KEY = 'nest.props';
   const DESK_Y = SURF.desk.y;
 
-  // 每样：{ id, w, h, x 左边, y 底边, on 在哪（shelf desk stand floor held fall carried；盖子还有 jar 盖在罐上、nest 在窝里）,
-  //        open 罐子开着没, vx, vy,
-  //        slide 被拱出去还在滑的速度, hop 弹一下还剩多久, lift 刚叼起来还差几格提到位, by 谁叼着,
-  //        ox/ovx、oy/ovy 叼着拿着时比嘴和手慢半拍的偏移（弹簧） }
+  // 每样：{ id, w, h, x 左边, y 底边, on 在哪, open, vx, vy,
+  // slide 滑, hop 弹, lift 叼起还差几格, by 谁叼着,
+  // ox/oy 跟着嘴和手晃的偏移 }
   const make = (id, on, x) => {
     const a = ART[id];
     return { id, w: a.rows[0].length, h: a.rows.length, x, y: SURF[on] ? SURF[on].y : 0, on, open: false, vx: 0, vy: 0,
@@ -54,8 +45,8 @@
 
   // ---------- 存起来 ----------
   const store = (() => { try { return window.localStorage; } catch (e) { return null; } })();
-  // 乌鸦心里的事（props_crow.js 用）：taste 他觉得好看的摆法（架上从左到右），tasteDay 哪天定的，
-  // insisted 你坚持改了几回，lastCrowLayout 他上回摆好的样子
+  // 乌鸦的喜好：taste 摆法、tasteDay 哪天定的、
+  // insisted 你坚持改了几回、lastCrowLayout 上回摆的
   const mind = { taste: SHELF_IDS.slice().sort(() => Math.random() - 0.5), tasteDay: null, insisted: 0, lastCrowLayout: null };
   function save() {
     if (!store) return;
@@ -83,7 +74,7 @@
     mind.tasteDay = s.tasteDay || null; mind.insisted = s.insisted || 0; mind.lastCrowLayout = s.lastCrowLayout || null;
   })();
 
-  // ---------- 台面上：落在哪就停哪，叠到别的东西上了往旁边让一让 ----------
+  // ---------- 台面上：落哪停哪，叠住了让一让 ----------
   const on = (where) => items.filter((p) => p.on === where).sort((a, b) => a.x - b.x);
   const overlaps = (p, x, list) => list.some((q) => q !== p && x < q.x + q.w + 1 && q.x < x + p.w + 1);
   // 在台面 where 上离 x 最近、放得下 p 的位置
@@ -163,8 +154,7 @@
   }
   const push = (p, dist) => { p.slide = dist * 7; p.hop = 0.12; };   // 滑出去大约 dist 格
 
-  // ---------- 叼着、拿着：跟着嘴和手走，慢半拍晃一晃 ----------
-  // 叼着的那只不去跟另一只碰面玩（creature.js 的 isFree 看 carrying）
+  // ---------- 叼着、拿着：慢半拍晃 ----------
   const release = (p) => { if (p.by) p.by.carrying = null; p.by = null; };
   const drop = (p) => { release(p); Object.assign(p, { on: 'fall', vx: 0, vy: 0, lift: 0 }); };
   // 乌鸦嘴尖在身子中间往前 9 格；叼着的东西底边挂在脚底往上 8 格
@@ -187,7 +177,7 @@
   // ---------- 鱼食 ----------
   const B = () => Nest.BOWL;
   const overBowl = (x, y) => Math.abs(x - B().x) <= B().r - 2 && y < B().y - B().r + 4;
-  // 撒几片鱼食：从 (x, y) 掉下去，进了水慢慢往下沉；小鱼在缸里就游过去一口一口吃，冒小泡泡；不在缸里就过来跳进去
+  // 撒鱼食：掉进水里慢慢沉，小鱼过来吃
   function sprinkle(x, y, n) {
     const surface = B().y - 6;
     for (let k = 0; k < n; k++) {
@@ -240,7 +230,7 @@
       if (p.on === 'fall') fall(p, dt);
       else if (p.on === 'held') { follow(p, Nest.hand.x, Nest.hand.y + p.h / 2, dt); if (p.id === 'fishfood') shake(p); }
       else if (p.on === 'carried') {
-        // 叼着的时候它只会走、蹦、跳、演小段；变成别的（被叫去睡、发呆了）说明这趟被打断了，嘴一松掉下去
+        // 叼着时被打断就掉下去
         if (!['walk', 'hop', 'jump', 'act'].includes(p.by.state)) drop(p);
         else { const b = beak(p.by); follow(p, b.x, b.y, dt); }
       } else if (p.slide) {
@@ -250,7 +240,7 @@
     }
   };
 
-  // ---------- 画：按所在那几格的光上色；房间正在换天色、开关灯时两种光淡入淡出 ----------
+  // ---------- 画：按所在的光上色 ----------
   const looks = () => {
     const r = Nest.room, now = `${r.time}_${r.curt}_${r.lamp}`;
     return r.fade < 1 && r.prev ? [[r.prev.slice(5), 1], [now, r.fade]] : [[now, 1]];
@@ -274,8 +264,8 @@
     }
   };
 
-  // ---------- 鼠标（hand.js 用 hit、center、pickUp、throwAt、poke） ----------
-  // 能点中的范围至少 HIT_W x HIT_H 格（以东西中心往外扩），小罐子、小绿植、盖子也好抓
+  // ---------- 鼠标 ----------
+  // 点中范围至少 HIT_W x HIT_H
   const HIT_W = 7, HIT_H = 9;
   const hitBox = (p) => {
     const px = Math.max(1, (HIT_W - p.w) / 2), py = Math.max(1, (HIT_H - p.h) / 2);
@@ -328,8 +318,8 @@
     byId, cx, free, isLid, lidOf, jarOf, setOpen, on, overlaps, fitX, push, release, drop, still, sprinkle, save,
   });
   Nest.propsKit = kit;
-  // 发呆时管不管这些东西（life.js 叫这个），安排了就返回 true；两只各自的在 props_crow.js、props_fish.js
-  // 安排上了就记一笔它在忙这些东西：你这时候拿走任何一样，它就不弄了（creature.js 的 interrupt）
+  // 发呆时管不管这些东西，安排了返回 true
+  // 记一笔在忙，你拿走东西就打断
   api.decide = (c) => {
     c.busy = 'props';
     if (c === Nest.fish ? api.fishDecide(c) : api.crowDecide(c)) return true;

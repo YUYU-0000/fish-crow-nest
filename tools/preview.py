@@ -1,8 +1,5 @@
-# 出预览视频：用无头 Chrome 打开 index.html?preview，一帧一帧推，存成 mp4
-# 用法：python tools/preview.py 输出.mp4 "段落JSON"
-#   段落：[{"title": "点乌鸦", "hour": 14, "warp": 0, "sec": 3, "js": "Nest.acts.preen(Nest.crow)"}, ...]
-#   js 在开始那一刻执行一次；hour/warp 见 src/main.js 的 Nest.minutes
-# 需要：playwright（Python）、Chrome、ffmpeg
+# 出预览视频：python tools/preview.py 输出.mp4 '[{"title": "理毛", "hour": 14, "sec": 3, "js": "Nest.acts.preen(Nest.crow)"}]'
+# 需要 playwright、Chrome、ffmpeg
 import base64, json, os, subprocess, sys, tempfile
 from playwright.sync_api import sync_playwright
 from PIL import Image, ImageDraw, ImageFont

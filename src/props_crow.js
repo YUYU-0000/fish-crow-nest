@@ -1,12 +1,5 @@
-// 乌鸦和架上的东西（props.js 管东西本身）：
-// 爱收拾，心里有一套自己觉得好看的摆法（哪样放哪、间距一样两格，隔几天会变）；路过会抬头看架子，
-// 不顺眼就跳上桌，一件件叼起来挪到位，差一两格的用嘴推过去，互相占着位置就先搁桌上；地上、桌上有东西多半捡回去；
-// 你改了他的摆法，他过一阵再来改；你坚持改两回，他就认了你的顺序
-// 偶尔拿一罐下来吃：先开盖（布盖啄松小绳扯下来，木盖叼起来放旁边），往罐口里啄，吃完多半盖好放回去，偶尔忘了盖；
-// 罐子开着、盖子不见（被小鱼拖进窝里）：到处找、盯着她、去窝里翻
-// 她在缸里游的时候：开了鱼食罐叼到缸沿往水里撒；她被罐子砸哭了：跑过去蹭蹭她，顺手顶开盖子
-// 写法照 acts.js：姿势卡拍子一下换到位，压扁弹簧轻轻给一脚；嘴一律不张开
-// 出预览视频时可以在 Nest.force 里指定：snackJar（'berry'/'nut'）、afterMeal（'close'/'forget'/'leave'）、searchNest
+// 乌鸦和小物件：照他的摆法收拾、拿下来吃、开盖盖盖、找盖子、撒鱼食、哄她
+// Nest.force 键：snackJar、afterMeal、searchNest
 (() => {
   const { rnd, chance } = Nest;
   const seq = (...a) => Nest.acts.seq(...a);
@@ -16,7 +9,7 @@
   const shelfSet = () => on('shelf').filter((p) => SHELF_IDS.includes(p.id));
   const layoutKey = () => shelfSet().map((p) => `${p.id}@${Math.round(p.x)}`).join();
 
-  // ---------- 乌鸦心里的摆法：按他喜欢的顺序，间距一样两格，整体在架子中间 ----------
+  // ---------- 乌鸦喜欢的摆法 ----------
   function targets(ids) {
     const list = ids.map(byId), s = SURF.shelf;
     const total = list.reduce((n, p) => n + p.w, 0) + 2 * (list.length - 1);
@@ -33,7 +26,7 @@
   };
 
   const atDesk = (c) => Math.abs(c.y - DESK_Y) < 1;
-  // 站在桌上：朝右站，嘴尖在身子前面 9 格，够得着上面架子的东西（东西中间往左 9 格就是他站的位置）
+  // 站在桌上嘴尖在身前 9 格，够得着架子
   const deskSpot = (x) => Math.max(SURF.desk.x0 + 6, Math.min(SURF.desk.x1 - 4, Math.round(x - 9)));
   // 跳上桌（已经在桌上就在桌上小蹦过去），站到 x 朝右，then
   function onDesk(c, x, then) {
@@ -81,7 +74,7 @@
     if (p.on === 'stand') return c.goTo(cx(p) + 12, () => c.jumpTo(Math.min(c.xMax, cx(p) + 9), SURF.stand.y, 0.5, 8, () => { c.face = -1; pick(c); }));
     onDesk(c, p.on === 'shelf' ? deskSpot(cx(p)) : Math.max(SURF.desk.x0 + 6, cx(p) - 9), pick);
   }
-  // 把 p 叼回家：架上的东西放到他觉得该放的位置（那儿被占了就放旁边空处，之后再收拾），鱼食罐放回鱼缸架
+  // 把 p 叼回该放的地方
   const fetchHome = (c, p, then) => grab(c, p, (c) => deliver(c, p, then));
   function deliver(c, p, then) {
     if (p.on !== 'carried' || p.by !== c) return then(c);              // 半路被你拿走了
@@ -108,7 +101,7 @@
     ], deskPose, (c) => (ok ? pleased(c) : arrange(c))));
   }
   // 一次挪一件：先挑要去的位置空着的那件；差一两格的推过去，远的叼起来放过去；
-  // 互相占着位置挪不动，就先把一件叼下来放桌上，等别的挪好了再放回去；挪了十来下还没好就算了
+  // 互相占位就先搁桌上；挪太多下就算了
   function arrange(c, n = 0) {
     const next = (c) => arrange(c, n + 1);
     if (n > 10) return pleased(c);
@@ -172,7 +165,7 @@
       ...placeSteps(lid, where, beside),
     ], deskPose, then);
   }
-  // 盖上：把盖子叼过来盖到罐口上；布盖盖好再啄两下当作系上（已经叼着盖子就直接去盖）
+  // 盖上盖子
   // 盖子在窝里（被小鱼拖进去了）：他找不到，歪头冒问号
   function closeJar(c, jar, then) {
     const lid = lidOf(jar);
@@ -207,7 +200,7 @@
   }
 
   // 拿一罐下来吃两口：叼到桌上放下，打开盖，低头往罐口里啄几下掉点碎屑；
-  // 吃完多半盖好放回去，偶尔忘了盖（盖子留在桌上，罐子开着），偶尔干脆连罐子都搁在桌上
+  // 吃完多半盖好放回，偶尔忘了
   function snack(c) {
     const jars = items.filter((p) => LID[p.id] && free(p));
     if (!jars.length) return false;
@@ -232,7 +225,7 @@
     return true;
   }
 
-  // 乌鸦哄她：跑过来歪头看一眼，挨过去蹭蹭，冒爱心；她停下不哭，眯眼；盖子还盖着就顺手用嘴顶开
+  // 哄她：蹭蹭、冒爱心，顺手顶开盖子
   function comfort(c, f) {
     if (!f.crying || !c.isFree()) return;
     c.busy = 'props';
@@ -269,8 +262,7 @@
     });
   }
 
-  // ---------- 乌鸦往缸里撒鱼食（她在缸里游的时候） ----------
-  // 跳上鱼缸架把盖子叼开放旁边，叼起罐子跳下来，跳上缸沿歪一下罐口撒两回，下来把罐子放回去盖好
+  // ---------- 往缸里撒鱼食 ----------
   function crowFeed(c) {
     const jar = byId('fishfood'), s = SURF.stand;
     if (jar.on !== 'stand') return false;
@@ -286,8 +278,7 @@
   }
 
   // ---------- 盖子不见了 ----------
-  // 罐子开着、盖子不在罐子旁边：左看右看，桌上找一圈，低头看看地上，冒问号；转过去盯着她看一会儿冒 …（猜到是她）；
-  // 一半时候直接去窝里翻，一半先放着
+  // 找盖子：到处看、盯着她，一半去窝里翻
   function searchLid(c, jar) {
     const lid = lidOf(jar), f = Nest.fish;
     const look = { d: 1.6, tick: (t, dt, c) => { c.face = Math.floor(t / 0.4) % 2 ? 1 : -1; } };
@@ -314,7 +305,7 @@
     ], { nest: true }, (c) => c.outOfNest(() => closeJar(c, jarOf(lid), backDown))));
   }
 
-  // ---------- 发呆时管不管架上这些东西（props.js 的 decide 叫这个）；安排了就返回 true ----------
+  // ---------- 发呆时管不管架上的东西，安排了返回 true ----------
   function newDay() {
     const d = new Date(Date.now() - 12 * 3600 * 1000).toDateString();
     if (d === mind.tasteDay) return;
@@ -325,7 +316,7 @@
   let lookAt = 0;
   Nest.props.crowDecide = (c) => {
     newDay();
-    // 不在家的：地上、桌上的，跑到鱼缸架上的罐子和绿植，跑到木架上的鱼食罐（盖子另算）
+    // 不在家的东西
     const loose = items.filter((p) => !p.slide && !isLid(p) && (p.on === 'floor' || p.on === 'desk' ||
       (p.on === 'stand' && p.id !== 'fishfood') || (p.on === 'shelf' && p.id === 'fishfood')));
     const lids = items.filter((p) => isLid(p) && free(p) && !p.slide);

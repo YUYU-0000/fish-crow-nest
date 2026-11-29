@@ -1,12 +1,6 @@
-// 作息和两只一起过日子的规矩：几点睡、几点醒、一晚上醒几次、白天发呆时干点什么
-// 醒到什么程度（清醒值）归 alert.js；醒了以后怎么演归 wake.js、disturb.js、together.js
-// 时间都用"从中午算起的分钟"：晚上 9 点 = 540，凌晨 1 点 = 780，早上 6 点 = 1080
-// 晚上平时一觉睡到天亮；偶尔被弄醒（半夜被拽下来、开灯、点它、自己失眠、被另一只弄醒）
-// 不碰它们一晚最多自己醒两次；你去折腾就不设上限。夜里醒得多，第二天早上赖床、下午容易打盹；白天被丢得多，下午也稍微容易打盹一点
-// 出预览视频时可以在 Nest.force 里指定走哪条路：lampWake, dozeOff
-//
-// 给别的文件用的：bedtime、untilBed、sleepy、tired、wake、pulled、countPull、pickedUp、thrown、tick、fellAsleep、
-//   lampOn、lampOff、decide、tucked
+// 作息：几点睡、几点醒、夜里醒几次、白天发呆干什么
+// 时间用"从中午算起的分钟"：晚上 9 点 = 540，早上 6 点 = 1080
+// Nest.force 键：lampWake、dozeOff
 (() => {
   const { rnd, chance, other } = Nest;
 
@@ -27,7 +21,7 @@
   const noonMin = () => (Nest.minutes() - 720 + 1440) % 1440;
   const alert = () => Nest.alert;
 
-  // ---------- 存起来：今晚醒了几次、昨晚醒了几次、白天被丢了多少 ----------
+  // ---------- 存起来：今晚、昨晚醒几次，白天被丢多少 ----------
   // 程序关了再开，赖床、打盹、一晚上最多自己醒两次这些还接得上
   const SAVE_KEY = 'nest.life';
   const store = (() => { try { return window.localStorage; } catch (e) { return null; } })();
@@ -45,8 +39,8 @@
   }
 
   // ---------- 每晚的计划 ----------
-  // 每只：{ bed, wake, insomnia（几点自己醒，没有就是 null）, wakes（今晚醒了几次）, own（其中自己醒的）,
-  //        pulls（今晚被你拽下来几次，起床气用）, tired（昨晚醒了几次，今天下午容易打盹） }
+  // 每只：{ bed, wake, insomnia 几点自己醒, wakes 今晚醒几次, own 自己醒的,
+  // pulls 今晚被拽几次, tired 昨晚醒几次 }
   const plan = new Map();
   let day = null;                  // 哪一晚的计划（按中午换天）
   const dayKey = (hoursAgo) => new Date(Date.now() - hoursAgo * 3600 * 1000).toDateString() + (Nest.fakeDay || '');
@@ -107,8 +101,8 @@
   life.tired = (c) => Math.min(3, planOf(c).tired) + Math.min(ROMP_MAX, (c.romp || 0) / 6);
 
   // ---------- 弄醒 ----------
-  // 把 c 弄醒，how 是怎么醒的（wake.js 各演一段）；自己醒的今晚醒够了就醒不了，返回 false
-  // opts：user 是你弄醒的（不设上限）；half 指定半醒还是醒透；sec 指定醒多久（出预览视频用）
+  // 把 c 弄醒，how 怎么醒；自己醒够了返回 false
+  // opts：user 你弄醒的、half 半醒、sec 醒多久
   life.wake = (c, how, opts = {}) => {
     const p = planOf(c), left = wakeAt(p) - noonMin();
     if (!opts.user && p.own >= WAKE_MAX) return false;
@@ -123,17 +117,17 @@
   };
   // 今晚第几次被你拽下来（起床气用）
   life.pulled = (c) => { const n = ++planOf(c).pulls; save(); return n; };
-  // 睡着被拽下来直接丢进水里：算被拽一次、醒一次（alert.js 的 splash 叫）
+  // 睡着被拽下来丢进水里
   life.countPull = (c) => { planOf(c).wakes++; life.pulled(c); };
 
-  // 被拎起来（creature.js）：睡觉时间被拽下来的记一笔，落地以后迷糊一下（disturb.js 的 afterPull）；本来就半夜醒着的，被折腾一下更精神
+  // 被拎起来
   life.pickedUp = (c) => {
     c.sleepImg = null;
     c.floorBed = false;
     if (alert().awake(c)) return alert().bump(c, 15);
     c.night.pulled = !c.napUntil && life.bedtime(c);
   };
-  // 被丢出去（creature.js）：白天真丢出去才记一分，丢多了下午稍微容易打盹
+  // 被丢出去：白天丢狠了记一分
   life.thrown = (c, speed) => {
     if (life.bedtime(c) || speed < ROMP_THROW) return;
     c.romp = (c.romp || 0) + 1;
@@ -153,7 +147,7 @@
     life.wake(c, 'self');                                             // 自己失眠一定醒透
   };
 
-  // 睡着的那一刻（creature.js、wake.js）：清醒值归零；另一只要不要跟着
+  // 睡着那一刻
   life.fellAsleep = (c) => {
     alert().reset(c);
     const o = other(c), m = noonMin();
@@ -178,7 +172,7 @@
     if (m < BED[0] - 120 || m >= NIGHT_END) return;
     for (const p of today().values()) p.bed = Math.min(p.bed, m + rnd(2, 10));
   };
-  // 睡觉时间把灯打开（room.js）：睡着的被晃到，乌鸦多半醒、小鱼多半缩一缩接着睡（disturb.js 的 dazzled）
+  // 睡觉时间开灯：睡着的被晃到
   // by 是谁开的：你开的不限次数，另一只开的算它自己醒
   life.lampOn = (by) => {
     for (const c of Nest.creatures) {
@@ -188,7 +182,7 @@
     }
   };
 
-  // ---------- 发呆够了，干点什么（creature.js 的 think）；返回 true 表示安排好了，否则就随便走走 ----------
+  // ---------- 发呆完干点什么，安排了返回 true ----------
   life.decide = (c) => {
     if (c.night.pulled) { c.night.pulled = false; Nest.wake.afterPull(c); return true; }      // 半夜被拽下来刚落地
     if (life.sleepy(c)) { toBed(c); return true; }
@@ -198,8 +192,7 @@
       Nest.acts.idleAction(c) || nestTime(c);
   };
 
-  // 该睡了：半夜醒着困够了的，离窝远偶尔就地在地上睡着，不然回窝点着头睡过去；白天的小盹直接去；
-  // 晚上头一回去睡，先看看灯和窗帘（chores.js）
+  // 该睡了
   function toBed(c) {
     if (c.night.awake) {
       if (!c.inNest() && Math.abs(c.x - c.nest.approach) > 40 && Nest.roll(0.25, 'dozeOff')) return Nest.wake.dozeOff(c);

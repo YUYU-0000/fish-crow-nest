@@ -1,15 +1,12 @@
-// 两只都醒透了：凑一块儿。窗边一起看星星（流星划过两只一起冒 !）、去鱼缸（她游他站缸沿看）、他把亮片翻出来给她看、
-// 窝里挤着坐、他给她理毛、地毯上慢慢追着玩；最后多半一只先困了，另一只跟着（life.js 的 fellAsleep）
-// 出预览视频时可以在 Nest.force 里指定走哪条路：together, togetherKind
-//
-// 挂到 Nest.wake 上给别的文件用的：canGather、gather（wake.js 的 decide 叫）
+// 两只都醒透了凑一块儿：看星星、去鱼缸、看亮片、挤着坐、理毛、追着玩
+// Nest.force 键：together、togetherKind
 (() => {
   const { rnd, other, pick } = Nest;
   const wake = Nest.wake;
   const { seq, ground, half, drowsy, exclaim, rest } = wake.kit;
 
   let togetherAt = 0;                                                   // 凑完一回，冷却到这时候
-  // c 下床转悠时看一眼：另一只也醒透了在地上闲着，又过了冷却，就可以凑一块儿
+  // 另一只也醒透闲着、过了冷却，就能凑一块儿
   wake.canGather = (c) => {
     const o = other(c);
     return Nest.clock > togetherAt && Nest.alert.drowsy(o) && !half(o) && o.isFree();

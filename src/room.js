@@ -1,7 +1,4 @@
-// 房间：跟电脑时间换天色（慢慢过渡），点窗帘拉开合上，点台灯开关（很快地过渡）
-// 还有鱼缸和窝的位置：鱼缸用来判断掉没掉进水里，窝的前沿要盖在睡着的两只前面
-// 给别的文件用的：Nest.room 的 curt、lamp、time、darkFor、update、draw、drawBasketFront、click、setLamp、setCurtain；
-//   Nest.BOWL、Nest.inBowl、Nest.inNestCatch
+// 房间：天色跟着时间变，点窗帘、台灯；鱼缸和窝的位置
 (() => {
   const TIME_FADE = 40;      // 换时间段
   const CLICK_FADE = 0.25;   // 点窗帘、台灯
@@ -25,7 +22,7 @@
   Nest.BOWL = { x: 25, y: 39, r: 11 };
   Nest.inBowl = (x, y) => (x - 25) ** 2 + (y - 39) ** 2 <= 10 ** 2 && y > 39 - 6;
 
-  // 窝的前沿（art/sleep.py 的 basket_mask），每一列从哪行盖到哪行
+  // 窝的前沿：每一列从哪行盖到哪行
   const BASKET = [];
   for (let x = 88; x < 116; x++) {
     const e = ((x - 101.5) / 13.5) ** 2;

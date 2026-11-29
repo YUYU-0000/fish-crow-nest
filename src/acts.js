@@ -1,15 +1,9 @@
-// 编排好的小段动作：窝里的（整理窝、打滚、盖被子、一起挤）和鱼缸里两只的戏（护着、逗他）
-// 亮片相关的几段在 shine.js
-// 写法照 cyber-nest：不转身子、不慢慢滑；姿势卡着拍子一下换到位，
-// 每次换姿势先轻轻压一下蓄力、到位再弹一下（kick 给压扁弹簧一脚：正数压扁，负数拉长；2 左右就够明显）
-//
-// 给别的文件用的：seq（一串姿势，大家都用它编戏）、dropBlanket、tidy、roll、tuckIn、tuckHere、squeeze、maybeBowlDuo、
-//   inNestChoice、nestPlay、protect、tease（reactions.js 往同一个 Nest.acts 上再挂 preen、lookOut、stretch、poke、idleAction）
+// 编排好的小段动作：窝里的（整理窝、打滚、盖被子、一起挤）、鱼缸里两只的戏
 (() => {
   const { rnd, other } = Nest;
 
-  // 一串姿势：每步 { d 秒数, img, dx, dy, q, face, kick, on(c), tick(t, dt, c) }
-  // 没写的字段沿用上一步；on 在这步开始时做一次，tick 在这步里每帧做
+  // 一串姿势：每步 { d 秒数, img, dx, dy, q, face, kick, on 开始时做, tick 每帧做 }
+  // 没写的字段沿用上一步
   function seq(c, steps, pose, done) {
     const starts = [];
     let total = 0;
@@ -33,8 +27,8 @@
   const sit = (sec) => (c) => c.sitDown(sec);
   const acts = {};
 
-  // ---------- 窝里的垫子：画在窝里那两只前面、窝沿后面 ----------
-  Nest.blanket = null;      // 被拽动的垫子 { x0, x1, top, covering }；平时的画在房间图里
+  // ---------- 窝里被拽动的垫子 ----------
+  Nest.blanket = null;
   const setBlanket = (x0, x1, top) => () => { Nest.blanket = { x0, x1, top }; };
   // 收垫子：盖在 c 身上的掀开；any 为真时，没盖在谁身上、拽到一半的也放回去
   acts.dropBlanket = (c, any = false) => {
@@ -90,8 +84,8 @@
     ], { ...inNest }, sit(1.2));
   };
 
-  // ---------- 盖被子（晚上小鱼先睡了，乌鸦去给她盖） ----------
-  // 探身叼住垫子，一截一截往她身上拽，盖好了挺身，冒个小爱心，跳下去；盖到一半她被你拎走了，就只是比划完，不盖
+  // ---------- 盖被子 ----------
+  // 乌鸦一截截把垫子拽到她身上
   const tuckSteps = (f) => {
     const there = f.guard(() => true);
     const pull = (x0, x1, top) => () => { if (there()) setBlanket(x0, x1, top)(); };
@@ -154,7 +148,7 @@
   };
   const B = () => Nest.BOWL;
   const water = { water: true };
-  const flail = (k) => (t, dt, c) => {       // 扑腾：照原来的抖法，k 越大越凶
+  const flail = (k) => (t, dt, c) => {  // 扑腾，k 越大越凶
     c.wig = Math.round(Math.sin(c.t * 22 * k));
     c.face = Math.floor(c.t * 2 * k) % 2 ? -1 : 1;
     c.y = B().y + 5 + Math.round(Math.sin(c.t * 9 * k));
@@ -184,7 +178,7 @@
       { d: 0.45, dy: -4, kick: -2.8 },                                       // 被顶起来
     ], water, (c) => { c.wig = 0; c.dunkOut(); });
   }
-  // 逗他：她绕着他一窜一窜，每窜一下冲他吐个泡泡；他越扑腾越凶，气得跳出去背对着缸甩水
+  // 逗他：她绕着他吐泡泡，他气得跳出去甩水
   function tease(c, f) {
     c.x = B().x + 4;
     const spots = [[-5, 7], [-3, 4], [0, 8], [-4, 6], [-6, 4], [-2, 7]];
@@ -204,7 +198,7 @@
     ], water, (c) => { c.wig = 0; c.dunkOut(true); });
   }
 
-  // 被丢到窝里以后自己挑：到点了就睡，半夜醒着就困着坐着；不然坐坐看看、整理窝或打滚、下午打个盹、
+  // 被丢到窝里以后自己挑干什么
   // 另一只也在窝里就挤一块儿，也可能不领情直接跳下去
   acts.inNestChoice = (c) => {
     if (c.night.pulled) { c.night.pulled = false; return Nest.wake.afterPull(c); }      // 半夜被拽下来又丢回窝里

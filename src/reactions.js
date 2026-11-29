@@ -1,13 +1,11 @@
-// 小动作和点击反应，照 art/idle01.py、art/idle.py 定稿
-// 小动作：乌鸦理毛、走到窗边看外面、睡醒伸懒腰（两只都会）
-// 点击：点乌鸦歪头冒爱心，点小鱼转圈吐泡泡，连着点太多下会生气走开
+// 小动作（理毛、看窗外、伸懒腰）和点击反应
 (() => {
   const acts = Nest.acts, seq = acts.seq;
   const { rnd } = Nest;
   const back = (c) => c.idle();
   const ground = { floor: true };
 
-  // ---------- 理毛：转头到背后啄两下，转回来，抖一抖掉两根毛 ----------
+  // ---------- 理毛 ----------
   acts.preen = (c) => {
     const nib = (t, dt, c) => { c.pose.img = Math.floor(t / 0.18) % 2 ? 'crow_preen2' : 'crow_preen'; };
     const round = [
@@ -27,7 +25,7 @@
     ], ground, back);
   };
 
-  // ---------- 看窗外：走到窗边，小跳一下，眨眨眼，看一会儿 ----------
+  // ---------- 看窗外 ----------
   acts.lookOut = (c) => c.goTo(48, () => {
     c.face = -1;
     seq(c, [

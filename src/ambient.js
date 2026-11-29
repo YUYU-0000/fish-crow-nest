@@ -1,14 +1,11 @@
-// 屋里自己会动的小东西，让房间活一点；都很轻，不抢两只的戏
-// 阳光里飘的灰、鱼缸冒泡和水草摆、杯子冒热气、台灯光晕、
-// 窗外的云和小鸟（白天）、星星闪和流星（晚上）、窗帘被风吹一下、相框爱心闪一下
-// 位置都对着 art/room.py 里画的东西
+// 屋里的小动静：灰、鱼缸泡泡、热气、灯晕、窗外的云鸟星星流星、窗帘、相框
 (() => {
   const { rnd, chance } = Nest;
   const room = () => Nest.room;
   const isNight = () => ['night', 'deep', 'dawn'].includes(room().time);
   const isDay = () => ['morning', 'day', 'dusk'].includes(room().time);
 
-  // ---------- 窗户：哪些格子是看得见的玻璃（不算窗框、窗帘、鱼缸、山） ----------
+  // ---------- 窗户里看得见的玻璃 ----------
   function glass(x, y) {
     if (room().curt !== 'open') return false;
     if (x < 10 || x > 39 || y < 10 || y > 28) return false;
@@ -22,9 +19,9 @@
   // 从房间图上拷一格过来（颜色跟着天色和灯光，不用自己算）
   const copy = (ctx, bg, sx, sy, dx, dy, w = 1, h = 1) => ctx.drawImage(bg, sx, sy, w, h, dx, dy, w, h);
 
-  // ---------- 1 阳光里的灰：白天、窗帘开着，那道斜光里慢慢飘 ----------
+  // ---------- 阳光里的灰 ----------
   const motes = [];
-  // 光柱：从窗台（44 行）斜斜落到地板上那块亮斑（62 行往下照 room.py 的 sunbeam）
+  // 光柱的位置
   const beamX = (y) => (y < 62 ? [12 + (y - 44) * 0.1, 38 + (y - 44) * 0.1] : [14 + (y - 62) * 1.1, 40 + (y - 62) * 1.6]);
   const inBeam = (x, y) => { const [a, b] = beamX(y); return x >= a && x <= b; };
   function updateMotes(dt) {
@@ -47,7 +44,7 @@
     ctx.globalAlpha = 1;
   }
 
-  // ---------- 2 鱼缸：水草那儿冒一串小泡泡，水草轻轻摆 ----------
+  // ---------- 鱼缸：泡泡、水草 ----------
   const bubbles = [];
   let bubbleWait = rnd(1, 3);
   function updateBowl(dt) {
@@ -99,7 +96,7 @@
     ctx.globalAlpha = 1;
   }
 
-  // ---------- 4 台灯光晕：开着时灯罩下一圈很淡的光，偶尔一闪 ----------
+  // ---------- 台灯光晕 ----------
   let flicker = 0;
   function updateLamp(dt) {
     flicker = Math.max(0, flicker - dt);
@@ -120,9 +117,8 @@
   }
 
   // ---------- 5 窗外 ----------
-  // 每个时间段都有两朵蓬蓬的云一高一低、一快一慢飘过去，颜色跟着天配，分三层（顶上受光、本色、底下暗）；
-  // 白天偶尔一只小鸟扇着翅膀飞过；晚上星星一闪一闪，很少有流星；云在星星、月亮、流星前面，小鸟在云前面
-  // 房间图里白天、早上本来画着静止的云（room.py），先用同一行的天空颜色抹掉，再画会飘的
+  // 云、小鸟、星星、流星
+  // 先抹掉房间图里静止的云
   const BAKED = {
     day: [[15, 15], [31, 19]].flatMap(([x, y]) => [
       ...[0, 1, 2, 3, 4, 5].flatMap((dx) => [[x + dx, y], [x + dx, y + 1]]), [x + 1, y - 1], [x + 2, y - 1], [x + 3, y - 1]]),
@@ -236,7 +232,7 @@
       bird = { x: 8, y: 18, dir: 1 }; shoot = { x: 16, y: 11, age: 0 };
       breeze = 0.8; glint = 0.35; bubbleWait = 0;
     },
-    // 半夜睡不着的那只走到窗边：流星过一会儿就来；onShoot 是流星出来那一下要做的事（wake.js 一起看星星）
+    // 半夜醒着的那只走到窗边，流星过一会儿就来
     starSoon() { shootWait = Math.min(shootWait, rnd(2, 6)); },
     onShoot: null,
     // 窗帘被扯了一下：下摆晃一晃

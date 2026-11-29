@@ -1,13 +1,9 @@
-// 小鱼和乌鸦共用的身体
-// 会的：走（各自走法）、蹦着走、跳到某处、被拎着、被丢出去落地弹、进鱼缸、睡窝和在窝里坐坐蹦蹦，
-// 还有照着编排演一小段（play，具体的戏在 acts.js、reactions.js、meet.js）
-// 什么时候睡、两只怎么互相跟着归 life.js，醒到什么程度归 alert.js
-// 数值照 art/NOTES.md 和 art/ 里的定稿脚本（held_anim、throw、bowl、sleep）
+// 两只共用的身体：走、蹦、跳、拎起丢出、进鱼缸、睡窝、演一段动作
 (() => {
   const W = 120;
   const { rnd } = Nest;
 
-  // 蹦一下：(横向缩放, 纵向缩放, 离地高度)：蹲、拉长起跳、最高、下落拉长、落地压扁、回弹
+  // 蹦一下的每一帧：横向缩放、纵向缩放、离地高度
   const HOP = [[1.2, 0.8, 0], [0.9, 1.15, 3], [1, 1, 7], [0.92, 1.1, 4], [1.25, 0.75, 0], [1.05, 0.95, 0]];
   const HELD_TICK = 6 / 32;   // 拎着的动画每格秒数
   const GRAV = 260;
@@ -30,13 +26,12 @@
       this.wig = 0;             // 抖动的横向偏移
       this.then = null;         // 走到地方以后要做的事
       this.night = Nest.alert.night();   // 今晚的小本子：半夜醒着、清醒值、攒的烦……（alert.js），白天一到换新
-      this.task = 0;            // 现在这件事的编号：被你拎起来就换一个，之前排好的"过一会儿再做"都作废（guard、Nest.after）
+      this.task = 0;  // 被拎起来就加一，排好的事作废
       this.idle(rnd(0.5, 2));
     }
 
     setState(s) { this.state = s; this.t = 0; this.wig = 0; }
-    // 被打断：你把它正在弄的东西拿走了（props.js），这件事就算了：之前排好的都作废，嘴里叼的掉下去，
-    // 冒个问号；站在桌上、架上的先跳回地上再发呆。busy 是它在忙什么（'props' 在弄罐子盖子绿植），发呆时清掉
+    // 被打断（你拿走它在弄的东西）：排好的作废，嘴里的掉下去，冒问号
     interrupt() {
       if (!['idle', 'walk', 'hop', 'jump', 'act'].includes(this.state)) return;
       this.task++;
@@ -46,7 +41,7 @@
       if (this.y < this.floor - 1) this.jumpTo(this.x, this.floor, 0.35, 4, () => this.idle());
       else this.idle(Nest.rnd(0.8, 1.5));
     }
-    // 包一层：到时候还是同一件事才做，中间被拎起来过就不做了；alive() 问还算不算数
+    // 包一层：中间被拎起来过就不做了
     guard(fn) {
       const task = this.task;
       const g = (...a) => (this.task === task ? fn(...a) : undefined);
@@ -118,7 +113,7 @@
       if (next) next(); else this.idle();
     }
 
-    // 困着的时候走得慢、蹦得矮、换困眼（半夜醒着又困、刚被拽下来还迷糊、早上刚睡醒，alert.js 的 dozy）
+    // 困着时走得慢、蹦得矮、换困眼
     dozy() { return this.night.pulled || Nest.alert.dozy(this); }
     pace() { return this.dozy() ? 0.55 : 1; }
     hopStep() { return this.hop.step / this.pace(); }
@@ -153,11 +148,11 @@
 
     // ---------- 拎起、丢出 ----------
     pickUp() {
-      this.task++;                                      // 被打断：之前排好的事都作废
+      this.task++;  // 排好的事作废
       this.setState('held');
       this.then = null;
       this.napUntil = 0;
-      Nest.life.pickedUp(this);                         // 睡觉时间被拽下来，落地以后迷糊一下（disturb.js 的 afterPull）
+      Nest.life.pickedUp(this);
       Nest.shineActs.dropFrom(this);                    // 嘴里叼着亮片就掉地上
       Nest.props.dropFrom(this);                        // 叼着罐子就掉下去
       Nest.acts.dropBlanket(this, true);                // 垫子拽到一半就放回去，盖着的被子掀开
@@ -204,10 +199,10 @@
       }
     }
 
-    // ---------- 编排好的小段动作（acts.js 里写） ----------
-    // a: { dur, step(t, dt, c), done(c), pose: { nest, floor, water } }
-    // 演完叫 done 交代下一步；done 没交代（还停在 act），就回去发呆，不会卡在半空
-    // step 里改 this.pose：img 换图，dx/dy 整格偏移，q 转几个直角（打滚用，直角转像素不走样）
+    // ---------- 编排好的小段动作 ----------
+    // a: { dur, step(t, dt, c), done(c), pose }
+    // 演完叫 done，没下文就发呆
+    // step 里改 this.pose：img、dx/dy、q 转直角
     play(a) {
       this.setState('act');
       this.act = a;
@@ -223,7 +218,7 @@
       if (this.state === 'act' && !this.act) this.idle();
     }
 
-    // 丢到窝上被接住：垫子软，陷下去弹一下（不扬灰），挪到自己的位置，再看它想干嘛（acts.js）
+    // 丢到窝上被接住
     caught() {
       this.vx = 0;
       this.sqv += Math.min(5, this.vy / 40);
@@ -237,7 +232,7 @@
       });
     }
 
-    // ---------- 缸沿：走到缸边跳上去站着，then 在上面做事；做完 offRim 跳下来 ----------
+    // ---------- 缸沿 ----------
     onRim(then) {
       const b = Nest.BOWL;
       this.goTo(44, () => this.jumpTo(b.x + 5, b.y - b.r + 3, 0.5, 12, then));
@@ -246,7 +241,7 @@
 
     // ---------- 鱼缸 ----------
     // 掉进水里：鱼游一会儿，乌鸦扑腾着出来；swim 是鱼在水里待几秒
-    // thrown：被丢进来的（半夜被丢进水会醒，alert.js 的 splash）；自己跳进来游的不算
+    // thrown：被丢进来的（自己跳进来的不算）
     dunk(swim, thrown = false) {
       const b = Nest.BOWL;
       Nest.fx.splash(this.x, b.y - b.r + 3, 14);
@@ -411,7 +406,7 @@
       const flip = this.face !== this.nativeFace;
       const pose = this.state === 'act' ? this.pose : null;
       const ax = this.x + this.wig + (pose ? pose.dx : 0), ay = this.y - lift + (pose ? pose.dy : 0);
-      // 身子中间在第 8 列（探身、叼东西的图嘴长出去，宽 18，也按身子对齐）；张翅膀那张两边各宽两格，在第 10 列
+      // 身子中间在第 8 列，张翅膀那张在第 10 列
       const ox = pose && pose.img === 'crow_wings_shut' ? 10 : 8;
       // 打滚：绕身子中间转直角
       if (pose && pose.q && !this.inWater()) {

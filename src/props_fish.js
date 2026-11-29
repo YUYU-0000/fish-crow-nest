@@ -1,15 +1,11 @@
-// 小鱼和这些东西（props.js 管东西本身）：
-// 没有审美只管玩：地上的东西拿脑门一拱，滑出去几格慢慢停；布盖子一半时候一路拱回窝里当小毯子；从来不收拾
-// 饿了自己吃鱼食：蹦起来一头撞在柜门上，罐子晃两下掉下来——三成砸在她头上，砸扁冒星星、哭一会儿
-// （乌鸦闲着多半跑来哄，props_crow.js 的 comfort），没砸到就吓一跳往后蹦；然后用脑门顶开盖子往罐口里啄，吃完不管
-// 写法照 acts.js：姿势卡拍子一下换到位，压扁弹簧轻轻给一脚；嘴一律不张开
-// 出预览视频时可以在 Nest.force 里指定：toNest、bonk、comfort
+// 小鱼和小物件：拱着玩、撞柜子吃鱼食、被砸哭
+// Nest.force 键：toNest、bonk、comfort
 (() => {
   const { rnd, chance } = Nest;
   const seq = (...a) => Nest.acts.seq(...a);
   const { SURF, FLAKE, NEST_SPOT, items, byId, cx, lidOf, setOpen, push, save } = Nest.propsKit;
 
-  // 拿脑门拱地上的东西：拱一下滑出去几格慢慢停，跟上去再拱，两三下；偶尔往窝边、鱼缸边拱
+  // 拿脑门拱地上的东西
   // 布盖子：一半时候一路拱回窝里，搭在窝里当小毯子
   function fishPlay(f, p) {
     const toNest = p.id === 'berry_lid' && Nest.forced('toNest', () => chance(0.5));
@@ -38,9 +34,7 @@
   }
 
   // ---------- 小鱼自己吃鱼食 ----------
-  // 罐子在鱼缸架上：跑两步蹦起来一头撞在柜门上，贴着压扁一下弹回地上，柜顶震下一点灰，罐子晃；
-  // 第二下才掉，有时撞一回没掉就退后再撞；在地上：直接过去
-  // 用脑门顶开盖子（盖子弹出去），低头往罐口里一下一下地啄，吃完冒爱心走开，罐子和盖子都不管
+  // 撞柜门把鱼食罐撞下来，再顶开盖子吃
   function fishEat(f, tries = 0) {
     f.busy = 'props';
     const jar = byId('fishfood'), s = SURF.stand;
@@ -51,8 +45,8 @@
         f.pose.dx = Math.round(from[0] + (to[0] - from[0]) * k);
         f.pose.dy = Math.round(from[1] + (to[1] - from[1]) * k - Math.sin(k * Math.PI) * lift);
       };
-      // 罐子掉下来：三成正好砸在她头上，不然掉在她身边吓她一跳（落地以后的事在 bonked、startled）
-      // 横着至少要快到弹起来再落回柜顶那一下（约 0.2 秒）已经出了柜子边，不然又落回柜顶上，她就一直撞下去
+      // 罐子掉下来：三成砸到她头上
+      // 横着要够快，保证掉出柜子边
       const tumble = () => {
         if (jar.on !== 'stand') return;
         const hit = Nest.forced('bonk', () => chance(0.3));
@@ -61,7 +55,7 @@
         if (hit) jar.bonk = { who: f, hit: f.guard(() => bonked(f)) };   // 中间被你拎走了就砸不到她（props.js）
         else jar.onLand = f.guard(() => startled(f));
       };
-      // 罐子正在掉：站着等它落地，落地那一下 bonked、startled 接着演；没接上（比如罐子被你接住了）就去发呆
+      // 等罐子落地
       const waitJar = (f) => { if (jar.on === 'fall') seq(f, [{ d: 0.1 }], { floor: true }, waitJar); };
       const bump = () => {
         for (const x of [s.x1 - 6, s.x1 - 1]) Nest.fx.add({ x, y: s.y - 1, vy: -rnd(3, 6), life: 0.35, color: '#C9A37A' });   // 柜顶震下的灰
@@ -123,8 +117,7 @@
       { d: 0.6, img: null, dx: 0 },
     ], { floor: true }, (f) => fishEat(f));
   }
-  // 被砸到：整个身子砸扁，头上转小星星，愣一拍；然后哭：< 或 > 眼淌着泪（fish_cry、fish_cry_back 随机），眼角还一颗颗冒眼泪，一抽一抽的；
-  // 乌鸦醒着多半跑过来蹭蹭她，冒爱心，她就不哭了；没人哄就自己哭够了，吸吸鼻子去吃
+  // 被砸到：砸扁、冒星星、哭，乌鸦多半来哄
   function bonked(f) {
     f.crying = true;
     const stars = () => {
@@ -150,7 +143,7 @@
     const c = Nest.crow;
     if (c.isFree() && !Nest.life.sleepy(c) && Nest.forced('comfort', () => chance(0.7))) Nest.after(0.8, () => Nest.propsKit.comfort(c, f), c, f);
   }
-  // ---------- 发呆时管不管这些东西（props.js 的 decide 叫这个）；安排了就返回 true ----------
+  // ---------- 发呆时管不管这些东西，安排了返回 true ----------
   Nest.props.fishDecide = (f) => {
     const food = byId('fishfood');
     if ((food.on === 'stand' || food.on === 'floor') && chance(0.06)) { fishEat(f); return true; }   // 饿了，自己去吃

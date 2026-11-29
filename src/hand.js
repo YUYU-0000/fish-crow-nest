@@ -1,6 +1,4 @@
-// 屋里的鼠标：点一下鱼、乌鸦、亮片、架上的罐子有反应；按住不放或拖一下就拎起来，松手按甩的速度丢出去；
-// 点一下窗帘、台灯就开关
-// 窗口四边留给拖窗口（ui.js），这里不管
+// 屋里的鼠标：点、拎起、丢出；点窗帘、台灯。四边留给拖窗口
 (() => {
   const EDGE_ZONE = 12;
   Nest.onEdge = (ev) => ev.clientX < EDGE_ZONE || ev.clientY < EDGE_ZONE ||
@@ -9,16 +7,14 @@
   const hand = { x: 0, y: 0, holding: null, trail: [], press: null, pending: null };
   const HOLD_SEC = 0.25, HOLD_MOVE = 2;      // 按住这么久或挪这么远才算拎，不然算点一下
   const MAX_V = 260;
-  // 拎着时最多贴到屋子边上，不跟着鼠标出窗口
+  // 拎着时手的范围
   const HOLD = { x0: 10, x1: 110, y0: 3, y1: 66 };
   const clampHold = () => {
     hand.x = Math.max(HOLD.x0, Math.min(HOLD.x1, hand.x));
     hand.y = Math.max(HOLD.y0, Math.min(HOLD.y1, hand.y));
   };
 
-  // 坐标都用画布里的像素（120x90）
-  // 按下去：点中好几样（比如缸里的小鱼身子挡着鱼食罐）就挑中心离鼠标最近的；一样近就按这个顺序：
-  // 亮片（最小）、两只里后画的、先画的、架上的东西
+  // 按下：点中好几样挑最近的
   hand.down = (x, y) => {
     hand.x = x; hand.y = y;
     const dist = (h) => { const c = h.center(); return Math.hypot(c.x - x, c.y - y); };

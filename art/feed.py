@@ -1,4 +1,4 @@
-# 饿值用的新图（2026-11-28 草稿）：乌鸦不想吃时扭头、一颗浆果、花生碎屑
+# 饿值用的图：乌鸦扭头、一颗浆果、花生碎屑
 # 在原图上改格子：乌鸦朝右，鱼朝左；坐标是 (列, 行)
 # 运行：python feed.py，出 preview/feed_keys.png
 import os
@@ -27,7 +27,7 @@ def spr(g, cols):
     return im
 
 
-# ---------- 乌鸦不想吃：扭头（2026-11-28 她挑的）；身子不动，用理毛转头那张（PREEN，头转到背后，看不到嘴），闭眼、脸红 ----------
+# ---------- 乌鸦扭头不吃 ----------
 PREEN = ['.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
 
 
@@ -38,11 +38,11 @@ def crow_turn_away():
     return g
 
 
-# ---------- 浆果：一颗红果子带一点绿蒂和亮点（2x3） ----------
+# ---------- 浆果 ----------
 BERRY = ['.g', 'xH', 'yx']
 BC = {'g': '#5E8A4E', 'x': '#B5524A', 'y': '#8E3E38', 'H': '#F2B8B0'}
 
-# ---------- 花生碎屑：几个单格小点，两种颜色随机 ----------
+# ---------- 花生碎屑 ----------
 CRUMB = {'a': '#CDA574', 'b': '#A9824F'}
 
 

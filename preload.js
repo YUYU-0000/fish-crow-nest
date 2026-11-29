@@ -1,4 +1,4 @@
-// 给网页那边开的几个口子，都挂在 window.desk 上
+// 给画面用的接口，挂在 window.desk 上
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('desk', {

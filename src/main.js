@@ -1,7 +1,7 @@
-// 主循环：画布 120x90 原尺寸，CSS 放大到窗口
+// 主循环：每帧先算再画；?preview 时由外面一帧帧推
 (() => {
   const params = new URLSearchParams(location.search);
-  // 现在是一天里的第几分钟。预览用：?hour=20 假装从 20 点开始，?warp=10 让时间 10 倍快
+  // 一天里的第几分钟；预览时 ?hour=20 从 20 点开始，?warp=10 十倍快
   Nest.minutes = () => {
     if (!params.has('hour')) { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
     return (+params.get('hour') * 60 + Nest.clock * (+params.get('warp') || 0)) % 1440;
