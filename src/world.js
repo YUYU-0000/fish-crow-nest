@@ -1,0 +1,469 @@
+// 房间天色，按位置算明暗，屋里自己会动的小东西，还有小粒子。
+(() => {
+  const { rnd, chance } = Nest;
+
+  // 房间天色，窗帘和台灯开关，鱼缸和窝的位置
+  const TIME_FADE = 40;
+  const CLICK_FADE = 0.25;
+
+  // 深夜零到四点，凌晨四到六点，早晨六到九点，白天九到十六点，傍晚十六到十九点，晚上十九到二十四点
+  function timeKey(h) {
+    if (h < 4) return 'deep';
+    if (h < 6) return 'dawn';
+    if (h < 9) return 'morning';
+    if (h < 16) return 'day';
+    if (h < 19) return 'dusk';
+    return 'night';
+  }
+
+  const CURTAIN = { x0: 3, x1: 47, y0: 3, y1: 27 };
+  const LAMP_HIT = { x0: 52, x1: 67, y0: 16, y1: 35 };
+  const inside = (r, x, y) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+
+  Nest.BOWL = { x: 25, y: 39, r: 11 };
+  Nest.inBowl = (x, y) => (x - 25) ** 2 + (y - 39) ** 2 <= 10 ** 2 && y > 39 - 6;
+
+  // 窝的前沿每列要盖住的高度，用来遮住窝里两只的下半身
+  const BASKET = [];
+  for (let x = 88; x < 116; x++) {
+    const e = ((x - 101.5) / 13.5) ** 2;
+    if (e > 1) continue;
+    let top = 54 + Math.round(e * 1.2);
+    const bot = 64 - Math.round(e * 1.5);
+    if (x >= 94 && x < 106) top = Math.min(top, 54);
+    BASKET.push([x, top, bot - top + 1]);
+  }
+
+  Nest.inNestCatch = (x, yBefore, yNow) => x >= 90 && x <= 113 && yBefore < 57 && yNow >= 57;
+
+  const room = { curt: 'open', lamp: 'on', time: null, prev: null, fade: 1, fadeDur: 1, darkFor: 0 };
+  const roomName = () => `room_${room.time}_${room.curt}_${room.lamp}`;
+
+  function changeRoom(apply, dur) {
+    const before = roomName();
+    apply();
+    if (roomName() === before) return;
+    room.prev = before;
+    room.fade = 0;
+    room.fadeDur = dur;
+  }
+
+  room.update = (dt) => {
+    const t = timeKey(Nest.minutes() / 60);
+    if (room.time === null) room.time = t;
+    if (t !== room.time) changeRoom(() => { room.time = t; }, TIME_FADE);
+    if (room.fade < 1) room.fade = Math.min(1, room.fade + dt / room.fadeDur);
+    // 白天拉着窗帘太久，乌鸦会自己去拽开
+    room.darkFor = room.curt === 'closed' && ['morning', 'day', 'dusk'].includes(room.time) ? room.darkFor + dt : 0;
+  };
+
+  room.click = (x, y) => {
+    if (inside(CURTAIN, x, y)) {
+      room.setCurtain(room.curt === 'open' ? 'closed' : 'open', CLICK_FADE);
+      return true;
+    }
+    if (inside(LAMP_HIT, x, y)) {
+      room.setLamp(room.lamp === 'on' ? 'off' : 'on', CLICK_FADE);
+      return true;
+    }
+    return false;
+  };
+
+  room.setLamp = (lamp, fade, by = 'user') => {
+    if (lamp === room.lamp) return;
+    changeRoom(() => { room.lamp = lamp; }, fade);
+    if (lamp === 'off') Nest.life.lampOff();
+    else Nest.life.lampOn(by);
+  };
+  room.setCurtain = (curt, fade) => changeRoom(() => { room.curt = curt; }, fade);
+
+  room.draw = (ctx) => {
+    if (room.fade < 1) {
+      ctx.drawImage(Nest.img[room.prev], 0, 0);
+      ctx.globalAlpha = room.fade;
+    }
+    ctx.drawImage(Nest.img[roomName()], 0, 0);
+    ctx.globalAlpha = 1;
+  };
+
+  room.drawBasketFront = (ctx, bg) => {
+    for (const [x, y, h] of BASKET) ctx.drawImage(bg, x, y, 1, h, x, y, 1, h);
+  };
+
+  Nest.room = room;
+
+  // 屋里的明暗，按房间同款灯光给小物件逐格上色
+  const AMB = {
+    deep: [0.42, 0.45, 0.7], dawn: [0.62, 0.62, 0.8], morning: [1.02, 0.98, 0.96],
+    day: [1.08, 1.06, 1.02], dusk: [1, 1, 1], night: [0.5, 0.54, 0.78],
+  };
+  const LAMP_POS = { x: 59, y: 32 };
+
+  function lightPx(rgb, x, y, time, curt, lamp) {
+    let [r, g, b] = rgb;
+    const d = Math.hypot(x - LAMP_POS.x, y - LAMP_POS.y);
+    if (lamp === 'on') {
+      const k = Math.max(0, 1 - d / 60) ** 1.6 * 0.55;
+      r = Math.min(255, Math.floor(r + (255 - r) * k * 0.55));
+      g = Math.min(255, Math.floor(g + (200 - g) * k * 0.45));
+      b = Math.min(255, Math.floor(b + (110 - b) * k * 0.25));
+    }
+    let amb = AMB[time];
+    if ((time === 'night' || time === 'deep') && lamp === 'off') amb = [0.3, 0.33, 0.52];
+    if (time === 'dusk' && lamp === 'off') amb = [0.78, 0.76, 0.86];
+    const open = amb;
+    if (curt === 'closed') amb = amb.map((a) => a * (['morning', 'day', 'dusk'].includes(time) ? 0.72 : 0.75));
+    const lift = lamp === 'on' && open[0] < 1 ? Math.max(0, 1 - d / 70) ** 0.9 : 0;
+    const m = amb.map((a, i) => a + Math.max(0, 1 - open[i]) * lift * 0.85);
+    r = Math.min(255, Math.floor(r * m[0]));
+    g = Math.min(255, Math.floor(g * m[1]));
+    b = Math.min(255, Math.floor(b * m[2]));
+    if (time === 'day' && curt === 'open' && y >= 62) {
+      const t = y - 62;
+      if (14 + t * 1.1 <= x && x <= 40 + t * 1.6) {
+        r = Math.min(255, Math.floor(r * 1.18 + 12));
+        g = Math.min(255, Math.floor(g * 1.14 + 8));
+        b = Math.min(255, Math.floor(b * 1.04));
+      }
+    }
+    return [r, g, b];
+  }
+
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const spriteCache = new Map();
+
+  function litSprite(id, art, x0, y0, look) {
+    const key = `${id}|${x0}|${y0}|${look}`;
+    let cv = spriteCache.get(key);
+    if (cv) return cv;
+    if (spriteCache.size > 400) spriteCache.clear();
+    const [time, curt, lamp] = look.split('_');
+    const w = art.rows[0].length, h = art.rows.length;
+    cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const c = cv.getContext('2d'), im = c.createImageData(w, h);
+    art.rows.forEach((row, y) => {
+      for (let x = 0; x < w; x++) {
+        const col = art.pal[row[x]];
+        if (!col) continue;
+        const [r, g, b] = lightPx(hex(col), x0 + x, y0 + y, time, curt, lamp);
+        const i = (y * w + x) * 4;
+        im.data[i] = r; im.data[i + 1] = g; im.data[i + 2] = b; im.data[i + 3] = 255;
+      }
+    });
+    c.putImageData(im, 0, 0);
+    spriteCache.set(key, cv);
+    return cv;
+  }
+
+  Nest.light = { lightPx, sprite: litSprite };
+
+  // 屋里自己会动的小东西，包括阳光灰，鱼缸泡泡，热气，灯晕，窗外云鸟流星，窗帘和相框
+  const isNight = () => ['night', 'deep', 'dawn'].includes(room.time);
+  const isDay = () => ['morning', 'day', 'dusk'].includes(room.time);
+
+  function glass(x, y) {
+    if (room.curt !== 'open') return false;
+    if (x < 10 || x > 39 || y < 10 || y > 28) return false;
+    if (x === 24 || x === 25 || y === 24 || y === 25) return false;
+    const w = y < 22 ? 8 : Math.max(4, 8 - Math.floor((y - 22) / 6));
+    if (x < 5 + w || x > 44 - w) return false;
+    return (x - 25) ** 2 + (y - 39) ** 2 > 11 * 11;
+  }
+  const dot = (ctx, x, y, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); };
+  const glassDot = (ctx, x, y, color) => { if (glass(Math.round(x), Math.round(y))) dot(ctx, x, y, color); };
+  const copy = (ctx, bg, sx, sy, dx, dy, w = 1, h = 1) => ctx.drawImage(bg, sx, sy, w, h, dx, dy, w, h);
+
+  // 阳光里的灰
+  const motes = [];
+  const beamX = (y) => (y < 62 ? [12 + (y - 44) * 0.1, 38 + (y - 44) * 0.1] : [14 + (y - 62) * 1.1, 40 + (y - 62) * 1.6]);
+  const inBeam = (x, y) => { const [a, b] = beamX(y); return x >= a && x <= b; };
+  function updateMotes(dt) {
+    const on = room.time === 'day' && room.curt === 'open';
+    while (on && motes.length < 9) {
+      const y = rnd(46, 86), [a, b] = beamX(y);
+      motes.push({ x: rnd(a, b), y, vx: rnd(-1, 1.5), vy: rnd(-1.2, 0.6), ph: rnd(0, 6) });
+    }
+    for (let i = motes.length - 1; i >= 0; i--) {
+      const m = motes[i];
+      m.x += m.vx * dt; m.y += m.vy * dt; m.ph += dt;
+      if (!on || !inBeam(m.x, m.y) || m.y < 44 || m.y > 88) motes.splice(i, 1);
+    }
+  }
+  function drawMotes(ctx) {
+    for (const m of motes) {
+      ctx.globalAlpha = 0.35 + 0.35 * Math.sin(m.ph * 2);
+      dot(ctx, m.x, m.y, '#FFF3D0');
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // 鱼缸里的泡泡和摆动水草
+  const bubbles = [];
+  let bubbleWait = rnd(1, 3);
+  function updateBowl(dt) {
+    bubbleWait -= dt;
+    if (bubbleWait <= 0) {
+      bubbleWait = rnd(2, 4);
+      const n = 2 + Math.floor(Math.random() * 2);
+      for (let k = 0; k < n; k++) bubbles.push({ x: 20, y: 43 + k * 2, wob: rnd(0, 6) });
+    }
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const b = bubbles[i];
+      b.y -= 6 * dt; b.wob += dt * 4;
+      if (b.y < 34) bubbles.splice(i, 1);
+    }
+  }
+  function drawBowl(ctx, bg) {
+    const sway = Math.round(Math.sin(Nest.clock * 1.3));
+    if (sway) {
+      for (const [x, y] of [[20, 43], [20, 44], [21, 45]]) {
+        copy(ctx, bg, x - sway, y, x, y);
+        copy(ctx, bg, x, y, x + sway, y);
+      }
+    }
+    for (const b of bubbles) dot(ctx, b.x + Math.round(Math.sin(b.wob) * 0.6), b.y, '#E6F3F6');
+  }
+
+  // 杯子冒热气
+  const steam = [];
+  let steamWait = 1;
+  function updateSteam(dt) {
+    steamWait -= dt;
+    const often = ['morning', 'dusk'].includes(room.time);
+    if (steamWait <= 0) {
+      steamWait = often ? rnd(0.8, 1.6) : rnd(2, 4);
+      steam.push({ x: 52, y: 38, age: 0, ph: rnd(0, 6) });
+    }
+    for (let i = steam.length - 1; i >= 0; i--) {
+      const s = steam[i];
+      s.age += dt; s.y -= 4 * dt;
+      if (s.age > 1.6) steam.splice(i, 1);
+    }
+  }
+  function drawSteam(ctx) {
+    for (const s of steam) {
+      ctx.globalAlpha = 0.5 * (1 - s.age / 1.6);
+      dot(ctx, s.x + Math.round(Math.sin(s.ph + s.age * 4) * 0.8), s.y, '#FFFFFF');
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // 台灯光晕偶尔轻闪
+  let flicker = 0;
+  function updateLamp(dt) {
+    flicker = Math.max(0, flicker - dt);
+    if (room.lamp === 'on' && chance(dt / 25)) flicker = 0.15;
+  }
+  function drawLamp(ctx) {
+    if (room.lamp !== 'on') return;
+    const base = (isNight() ? 0.07 : 0.035) * (flicker ? 1.8 : 1);
+    ctx.fillStyle = '#FFE6A0';
+    for (let r = 3; r >= 1; r--) {
+      ctx.globalAlpha = base;
+      for (let y = -r * 4; y <= r * 4; y++) {
+        const half = Math.floor(Math.sqrt(Math.max(0, (r * 4) ** 2 - y * y)) * 1.3);
+        ctx.fillRect(59 - half, 34 + y, half * 2, 1);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // 窗外的云，小鸟，星星和流星
+  const BAKED = {
+    day: [[15, 15], [31, 19]].flatMap(([x, y]) => [
+      ...[0, 1, 2, 3, 4, 5].flatMap((dx) => [[x + dx, y], [x + dx, y + 1]]), [x + 1, y - 1], [x + 2, y - 1], [x + 3, y - 1],
+    ]),
+    morning: [[13, 16], [14, 16], [15, 16], [16, 16], [17, 16], [18, 16], [14, 15], [15, 15], [16, 15]],
+  };
+  const BIG_CLOUD = ['...###.....', '.######.##.', '###########', '.#########.'];
+  const SMALL_CLOUD = ['..###...', '.######.', '########'];
+  const clouds = [
+    { shape: BIG_CLOUD, x: 12, y: 13, speed: 0.8 },
+    { shape: SMALL_CLOUD, x: 30, y: 18, speed: 1.3 },
+  ];
+  const CLOUD_TONES = {
+    deep: ['#4A5488', '#262E58', '#1C2246'],
+    dawn: ['#E8B8C8', '#8A7AA8', '#6E6290'],
+    morning: ['#FFF4EC', '#FBE0D0', '#EEC6B8'],
+    day: ['#FFFFFF', '#FFFFFF', '#E3EEF8'],
+    dusk: ['#FFE0B0', '#F6C0A8', '#E0A090'],
+    night: ['#5A649A', '#2E3868', '#232C58'],
+  };
+  let bird = null, birdWait = rnd(15, 40);
+  let shoot = null, shootWait = rnd(60, 180);
+  const STARS = {
+    night: [[14, 13], [33, 15], [19, 18], [29, 12], [12, 20], [36, 21], [22, 12], [31, 19]],
+    deep: [[14, 13], [33, 15], [19, 18], [29, 12], [12, 20], [36, 21], [22, 12], [31, 19], [11, 15], [27, 17], [37, 12], [17, 22], [34, 25]],
+    dawn: [[14, 12], [29, 11]],
+  };
+  function updateWindow(dt) {
+    for (const c of clouds) {
+      c.x += c.speed * dt;
+      if (c.x > 42) c.x = 10 - c.shape[0].length;
+    }
+    if (isDay()) {
+      birdWait -= dt;
+      if (!bird && birdWait <= 0) { bird = { x: 8, y: rnd(14, 22), dir: 1 }; birdWait = rnd(20, 60); }
+    }
+    if (bird) { bird.x += 14 * dt; bird.y += Math.sin(bird.x / 3) * 0.05; if (bird.x > 42) bird = null; }
+    if (room.time === 'night' || room.time === 'deep') {
+      shootWait -= dt;
+      if (!shoot && shootWait <= 0) {
+        shoot = { x: rnd(14, 30), y: 11, age: 0 };
+        shootWait = rnd(90, 240);
+        Nest.ambient.onShoot?.();
+        Nest.alert.sawStar();
+      }
+    }
+    if (shoot) { shoot.age += dt; shoot.x += 26 * dt; shoot.y += 13 * dt; if (shoot.age > 0.6) shoot = null; }
+  }
+  function drawWindow(ctx, bg) {
+    if (room.curt !== 'open') return;
+    const baked = BAKED[room.time];
+    if (baked) for (const [x, y] of baked) if (glass(x, y)) copy(ctx, bg, 23, y, x, y);
+    const stars = STARS[room.time];
+    if (stars) {
+      stars.forEach(([x, y], i) => {
+        if (Math.sin(Nest.clock * 1.7 + i * 2.3) > 0.85 && glass(x, y)) copy(ctx, bg, x + 1, y, x, y);
+      });
+    }
+    if (shoot) {
+      for (let k = 0; k < 3; k++) {
+        ctx.globalAlpha = (1 - shoot.age / 0.6) * (1 - k * 0.3);
+        glassDot(ctx, shoot.x - k * 2, shoot.y - k, '#FFF6D8');
+      }
+      ctx.globalAlpha = 1;
+    }
+    const tones = CLOUD_TONES[room.time];
+    for (const c of clouds) {
+      c.shape.forEach((row, dy) => {
+        for (let dx = 0; dx < row.length; dx++) {
+          if (row[dx] !== '#') continue;
+          const lit = dy === 0 || c.shape[dy - 1][dx] !== '#';
+          glassDot(ctx, c.x + dx, c.y + dy, lit ? tones[0] : dy === c.shape.length - 1 ? tones[2] : tones[1]);
+        }
+      });
+    }
+    if (bird) {
+      const up = Math.floor(Nest.clock * 6) % 2;
+      const shape = up ? [[0, 0], [1, 1], [2, 0]] : [[0, 1], [1, 1], [2, 1]];
+      for (const [dx, dy] of shape) glassDot(ctx, bird.x + dx, bird.y + dy, '#3A3040');
+    }
+  }
+
+  // 窗帘下摆被风吹晃一下
+  let breeze = 0, breezeWait = rnd(15, 40);
+  function updateCurtain(dt) {
+    breezeWait -= dt;
+    if (breezeWait <= 0) { breeze = 0.8; breezeWait = rnd(15, 40); }
+    breeze = Math.max(0, breeze - dt);
+  }
+  function drawCurtain(ctx, bg) {
+    if (!breeze) return;
+    const push = Math.round(Math.sin((0.8 - breeze) / 0.8 * Math.PI));
+    if (!push) return;
+    copy(ctx, bg, 5, 40, 5 + push, 40, 6, 6);
+    copy(ctx, bg, 39, 40, 39 - push, 40, 6, 6);
+  }
+
+  // 墙上爱心相框偶尔闪一下
+  let glint = 0, glintWait = rnd(8, 20);
+  function updateFrame(dt) {
+    glintWait -= dt;
+    if (glintWait <= 0) { glint = 0.35; glintWait = rnd(10, 25); }
+    glint = Math.max(0, glint - dt);
+  }
+  function drawFrame(ctx) {
+    if (!glint) return;
+    dot(ctx, 100, 18, '#FFFFFF');
+    if (glint > 0.15) for (const [x, y] of [[104, 15], [103, 16], [105, 16], [104, 17]]) dot(ctx, x, y, '#FFF6C8');
+  }
+
+  Nest.ambient = {
+    demo() {
+      bird = { x: 8, y: 18, dir: 1 }; shoot = { x: 16, y: 11, age: 0 };
+      breeze = 0.8; glint = 0.35; bubbleWait = 0;
+    },
+    starSoon() { shootWait = Math.min(shootWait, rnd(2, 6)); },
+    onShoot: null,
+    flutter() { breeze = 0.8; },
+    update(dt) {
+      updateMotes(dt); updateBowl(dt); updateSteam(dt); updateLamp(dt);
+      updateWindow(dt); updateCurtain(dt); updateFrame(dt);
+    },
+    draw(ctx, bg) {
+      drawWindow(ctx, bg); drawCurtain(ctx, bg); drawFrame(ctx);
+      drawLamp(ctx); drawSteam(ctx); drawBowl(ctx, bg); drawMotes(ctx);
+    },
+  };
+
+  // 小粒子，包括灰，水花，泡泡，水珠，表情符号和泪珠
+  const fxList = [];
+  const GLYPH = {
+    z: [[0, 0], [1, 0], [2, 0], [1, 1], [0, 2], [1, 2], [2, 2]],
+    heart: [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]],
+    heartBubble: [[1, 0], [2, 0], [4, 0], [5, 0], [0, 1], [3, 1], [6, 1], [0, 2], [6, 2], [1, 3], [5, 3], [2, 4], [4, 4], [3, 5]],
+    angry: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]],
+    exclaim: [[0, 0], [0, 1], [0, 2], [0, 4]],
+    question: [[0, 0], [1, 0], [2, 0], [2, 1], [1, 2], [1, 4]],
+    dots: [[0, 0], [2, 0], [4, 0]],
+    tilde: [[0, 1], [1, 0], [2, 1], [3, 0]],
+  };
+
+  function addFx(p) {
+    fxList.push({ vx: 0, vy: 0, g: 0, age: 0, sway: 0, ...p });
+  }
+  function updateFx(dt) {
+    for (const p of fxList) {
+      p.age += dt;
+      p.vy += p.g * dt;
+      p.x += p.vx * dt + (p.sway ? Math.sin(p.age * 3) * p.sway : 0);
+      p.y += p.vy * dt;
+    }
+    for (let i = fxList.length - 1; i >= 0; i--) if (fxList[i].age >= fxList[i].life) fxList.splice(i, 1);
+  }
+  function drawFx(ctx) {
+    for (const p of fxList) {
+      ctx.fillStyle = p.color;
+      if (!p.glyph) {
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+        continue;
+      }
+      ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);
+      for (const [dx, dy] of GLYPH[p.glyph]) ctx.fillRect(Math.round(p.x) + dx, Math.round(p.y) + dy, 1, 1);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  Nest.fx = {
+    add: addFx, update: updateFx, draw: drawFx,
+    dust(x, y, n) {
+      for (let i = 0; i < n; i++) {
+        const side = i % 2 ? 1 : -1;
+        addFx({ x: x + side * (3 + Math.random() * 5), y: y - 1, vy: -(3 + Math.random() * 5), life: 0.31, color: '#C9A37A' });
+      }
+    },
+    splash(x, y, n) {
+      for (let i = 0; i < n; i++) {
+        addFx({ x: x + (Math.random() - 0.5) * 12, y: y - 2, vy: -(10 + Math.random() * 10), life: 0.5, color: pickOne(['#9ad0f0', '#ffffff', '#5a9ad8']) });
+      }
+    },
+    bubble(x, y) { addFx({ x, y, vy: -8, life: 0.85, color: '#E6F3F6' }); },
+    drop(x, y) {
+      const a = Math.random() * Math.PI;
+      addFx({ x, y, vx: Math.cos(a) * (30 + Math.random() * 20), vy: -Math.abs(Math.sin(a)) * 40, g: 260, life: 0.6, color: '#9ad0f0' });
+    },
+    z(x, y) { addFx({ x, y, vy: -5, life: 2.2, sway: 0.15, glyph: 'z', color: '#E6E6FF' }); },
+    heart(x, y) { addFx({ x, y, vy: -5, life: 2.2, sway: 0.15, glyph: 'heart', color: '#F07A8E' }); },
+    heartBubble(x, y) { addFx({ x, y, vy: -4, life: 1.8, sway: 0.1, glyph: 'heartBubble', color: '#E6F3F6' }); },
+    angry(x, y) { addFx({ x, y, vy: -2, life: 1.4, glyph: 'angry', color: '#E0524A' }); },
+    exclaim(x, y) { addFx({ x, y, vy: -2, life: 1.2, glyph: 'exclaim', color: '#FFFFFF' }); },
+    question(x, y) { addFx({ x, y, vy: -1.5, life: 1.6, glyph: 'question', color: '#FFFFFF' }); },
+    dots(x, y) { addFx({ x, y, vy: -1, life: 2.2, glyph: 'dots', color: '#E6E6FF' }); },
+    tilde(x, y) { addFx({ x, y, vy: -3, life: 1.4, sway: 0.1, glyph: 'tilde', color: '#E6E6FF' }); },
+    tear(x, y) { addFx({ x, y, vy: 2, g: 14, life: 0.9, color: '#A8DDF0' }); },
+  };
+})();

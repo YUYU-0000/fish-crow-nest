@@ -1,0 +1,145 @@
+// 读图，常用小工具，出错和卡住的记录。
+window.Nest = {};
+
+(() => {
+  // 读图，从 assets 目录把房间和两只的图全部加载进来
+  const TIMES = ['deep', 'dawn', 'morning', 'day', 'dusk', 'night'];
+  const NAMES = [
+    'crow_walk', 'crow', 'crow_shut', 'crow_peck', 'crow_peck_sparkle', 'crow_lean', 'crow_lean_open',
+    'crow_happy', 'crow_soft', 'crow_angry', 'crow_preen', 'crow_preen2', 'crow_mid', 'crow_wings_shut',
+    'crow_tilt', 'crow_puzzled', 'crow_sulk', 'crow_bow',
+    'fish', 'fish_shut', 'fish_happy', 'fish_grin', 'fish_belly', 'fish_push', 'fish_stunned', 'fish_sly', 'fish_delight',
+    'held_crow', 'held_fish',
+    'crow_drowsy', 'crow_tuck', 'crow_walk_drowsy', 'fish_drowsy', 'fish_cry', 'fish_cry_back',
+  ];
+  for (const t of TIMES) {
+    for (const c of ['open', 'closed']) {
+      for (const l of ['on', 'off']) NAMES.push(`room_${t}_${c}_${l}`);
+    }
+  }
+
+  const img = {};
+  function loadOne(name, tries = 0) {
+    return new Promise((ok, bad) => {
+      const im = new Image();
+      im.onload = () => { img[name] = im; ok(); };
+      im.onerror = () => {
+        if (tries < 2) setTimeout(() => loadOne(name, tries + 1).then(ok, bad), 120 * (tries + 1));
+        else bad(new Error(`缺图 ${name}.png`));
+      };
+      im.src = `assets/${name}.png`;
+    });
+  }
+
+  Nest.img = img;
+  Nest.loadAll = () => Promise.all(NAMES.map((n) => loadOne(n)));
+
+  // 随机与定时小工具，预览时可以用 Nest.force 固定走向
+  Nest.rnd = (a, b) => a + Math.random() * (b - a);
+  Nest.chance = (p) => Math.random() < p;
+  Nest.other = (c) => (c === Nest.crow ? Nest.fish : Nest.crow);
+
+  Nest.force = {};
+  Nest.roll = (p, key) => (key && key in Nest.force ? Nest.force[key] : Math.random() < p);
+  Nest.forced = (key, fallback) => (key in Nest.force ? Nest.force[key] : fallback());
+  Nest.pick = (opts, key) => {
+    if (key && key in Nest.force) return Nest.force[key];
+    let r = Math.random() * opts.reduce((s, o) => s + o[1], 0);
+    return (opts.find((o) => (r -= o[1]) < 0) || opts[opts.length - 1])[0];
+  };
+
+  // 过一会儿再执行，中间有人被拎起就作废
+  const timers = [];
+  Nest.after = (sec, fn, ...owners) => {
+    const tasks = owners.map((c) => c.task);
+    timers.push({
+      at: Nest.clock + sec,
+      fn: () => { if (owners.every((c, k) => c.task === tasks[k])) fn(); },
+    });
+  };
+  Nest.runTimers = () => {
+    for (let i = timers.length - 1; i >= 0; i--) {
+      if (Nest.clock >= timers[i].at) {
+        const { fn } = timers[i];
+        timers.splice(i, 1);
+        fn();
+      }
+    }
+  };
+
+  // 报错和卡住的记录，存最近三十条给右键记录纸条看
+  const LOG_KEY = 'nest.log', MAX = 30, STUCK_SEC = 60, SAME_SEC = 60;
+  const NAME = { crow: '乌鸦', fish: '小鱼' };
+  const DOING = { idle: '发呆', walk: '走路', hop: '蹦着走', act: '做动作', jump: '跳', fall: '往下掉', shake: '甩水' };
+  const FINE = ['sleep', 'settle', 'sit', 'held', 'swim', 'flail'];
+
+  // 守在窝边或者半夜醒着打盹都不算卡住
+  const guarding = (c) => c === Nest.crow && Nest.fish.inBed() && Math.abs(c.x - (c.nest.approach - 4)) < 2;
+  const dozing = (c) => Nest.alert.awake(c) && (Nest.alert.half(c) || c.inNest());
+
+  const store = (() => { try { return window.localStorage; } catch { return null; } })();
+  let list = [];
+  try { list = JSON.parse(store && store.getItem(LOG_KEY)) || []; } catch {}
+  const save = () => { try { store && store.setItem(LOG_KEY, JSON.stringify(list)); } catch {} };
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const stamp = (d = new Date()) => `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+  function add(kind, text) {
+    const last = list[0];
+    if (last && last.kind === kind && last.text === text && Date.now() - last.at < SAME_SEC * 1000) {
+      last.times = (last.times || 1) + 1;
+    } else {
+      list.unshift({ kind, text, at: Date.now(), time: stamp() });
+      list.length = Math.min(list.length, MAX);
+    }
+    save();
+  }
+
+  // 只留第一行出错的文件和行号，够定位问题
+  function error(e) {
+    const where = String((e && e.stack) || '').split('\n').find((l) => /\.js:\d+/.test(l)) || '';
+    const file = (where.match(/([\w.]+\.js):(\d+)/) || []).slice(1).join(' 第 ');
+    add('报错', `程序出错了${file ? `（${file} 行）` : ''}［${(e && e.message) || e}］`);
+  }
+  window.addEventListener('error', (ev) => error(ev.error || ev.message));
+  window.addEventListener('unhandledrejection', (ev) => error(ev.reason));
+
+  function describe(c, sec) {
+    const h = Math.floor(Nest.minutes() / 60), m = Math.floor(Nest.minutes() % 60);
+    const bits = [`state=${c.state}`, `x=${Math.round(c.x)}`, `屋里${pad(h)}:${pad(m)}`];
+    if (c.state === 'idle') bits.push(`wait=${(c.wait ?? NaN).toFixed(1)}`);
+    if (c.state === 'act') {
+      const next = c.act ? String(c.act.done).replace(/\s+/g, ' ').slice(0, 80) : '';
+      bits.push(`act=${c.act ? `${c.t.toFixed(1)}/${(+c.act.dur).toFixed(1)}秒 img=${c.pose && c.pose.img} 接着=${next}` : '空'}`);
+    }
+    if (['walk', 'hop'].includes(c.state)) bits.push(`tx=${c.tx}`);
+    if (c.napUntil) bits.push(`nap=${(c.napUntil - Nest.clock).toFixed(0)}秒`);
+    if (c.carrying) bits.push(`叼着=${c.carrying.id}`);
+    if (c.night.pulled) bits.push('pulled');
+    if (c.night.alert) bits.push(`清醒=${Math.round(c.night.alert)}`);
+    if (c.night.awake) bits.push('半夜醒着');
+    return `${NAME[c.name]}在${DOING[c.state] || c.state}，${Math.round(sec)} 秒没挪地方［${bits.join(' ')}］`;
+  }
+
+  const seen = new Map();
+  function watch(dt) {
+    for (const c of Nest.creatures) {
+      const w = seen.get(c);
+      if (FINE.includes(c.state) || guarding(c) || dozing(c) || !w || Math.abs(c.x - w.x) > 0.5 || Math.abs(c.y - w.y) > 0.5) {
+        seen.set(c, { x: c.x, y: c.y, t: 0, told: false });
+        continue;
+      }
+      w.t += dt;
+      if (w.t >= STUCK_SEC && !w.told) { w.told = true; add('卡住', describe(c, w.t)); }
+    }
+  }
+
+  const text = () => list.map((r) => `${r.time} ${r.kind}${r.times > 1 ? `，又出了 ${r.times - 1} 次` : ''}，${r.text}`).join('\n');
+
+  Nest.log = {
+    add, error, watch, text,
+    list: () => list,
+    clear() { list = []; save(); },
+  };
+})();

@@ -1,0 +1,608 @@
+// 编排好的日常动作，包含窝里动作，鱼缸互动，小动作与点击，开关灯窗帘，以及两只碰面。
+// 预览可指定 lampAtBed，curtainAtBed，lightUp 和 darkDay。
+(() => {
+  const { rnd, other, roll } = Nest;
+
+  // 按顺序演一串姿势，每步没写的字段沿用上一步
+  function seq(c, steps, pose, done) {
+    const starts = [];
+    let total = 0;
+    for (const s of steps) { starts.push(total); total += s.d; }
+    let i = -1;
+    c.play({
+      dur: total, pose,
+      step(t, dt, who) {
+        while (i + 1 < steps.length && t >= starts[i + 1]) {
+          const s = steps[++i];
+          for (const k of ['img', 'dx', 'dy', 'q']) if (k in s) who.pose[k] = s[k];
+          if (s.face) who.face = s.face;
+          if (s.kick) who.sqv += s.kick;
+          s.on?.(who);
+        }
+        steps[i]?.tick?.(t - starts[i], dt, who);
+      },
+      done,
+    });
+  }
+
+  const sit = (sec) => (c) => c.sitDown(sec);
+  const back = (c) => c.idle();
+  const inNest = { nest: true };
+  const ground = { floor: true };
+  const acts = { seq };
+
+  // 窝里被拽动的垫子
+  Nest.blanket = null;
+  const setBlanket = (x0, x1, top) => () => { Nest.blanket = { x0, x1, top }; };
+  acts.dropBlanket = (c, any = false) => {
+    const b = Nest.blanket;
+    if (b && (b.covering === c || (any && !b.covering))) Nest.blanket = null;
+  };
+  Nest.drawNestProps = (ctx) => {
+    const b = Nest.blanket;
+    if (!b) return;
+    ctx.fillStyle = '#E8B4B0'; ctx.fillRect(b.x0, b.top, b.x1 - b.x0, 57 - b.top);
+    ctx.fillStyle = '#C98C88'; ctx.fillRect(b.x0, 57, b.x1 - b.x0, 1);
+    ctx.fillStyle = '#F3CFCB'; ctx.fillRect(b.x0, b.top, b.x1 - b.x0, 1);
+  };
+
+  // 乌鸦整理窝
+  acts.tidy = (c) => {
+    const f = c.face = c.nest.face;
+    seq(c, [
+      { d: 0.4 },
+      { d: 0.12, kick: 1.8 },
+      { d: 0.18, img: 'crow_lean', kick: -2.1 },
+      { d: 0.14, img: 'crow_lean_open', dy: 1, kick: 1.4 },
+      { d: 0.14, img: 'crow_lean', dy: 0 },
+      { d: 0.14, img: 'crow_lean_open', dy: 1, kick: 1.4, on: setBlanket(91, 103, 55) },
+      { d: 0.25, img: 'crow_lean', dy: 0 },
+      { d: 0.22, img: 'crow_lean_open', dx: -f, dy: 1, kick: -1, on: setBlanket(92, 104, 55) },
+      { d: 0.22, dx: 0, kick: 1 },
+      { d: 0.22, dx: -f, kick: -1, on: setBlanket(93, 105, 54) },
+      { d: 0.22, dx: 0, kick: 1 },
+      { d: 0.22, dx: -f, kick: -1, on: setBlanket(94, 106, 54) },
+      { d: 0.12, img: 'crow', dx: 0, dy: 0, kick: 1.8, on: () => acts.dropBlanket(null, true) },
+      {
+        d: 0.6, img: 'crow_happy', kick: -2.4,
+        on: () => { for (const x of [94, 100, 105]) Nest.fx.add({ x, y: 51, vy: -5, life: 0.5, color: '#FFF6C8' }); },
+      },
+    ], inNest, sit(1.5));
+  };
+
+  // 小鱼在窝里打滚
+  acts.roll = (c) => {
+    c.face = c.nest.face;
+    seq(c, [
+      { d: 0.3 },
+      { d: 0.14, kick: 2.4 },
+      { d: 0.12, q: 1, dy: -3, kick: -2.4 },
+      { d: 0.1, q: 0, img: 'fish_belly', dy: -1 },
+      { d: 0.8, dy: 0, kick: 3.1 },
+      { d: 0.14, kick: 2.1 },
+      { d: 0.12, img: null, q: 3, dy: -3, kick: -2.4 },
+      { d: 0.1, q: 0, dy: -1 },
+      { d: 0.6, img: 'fish_happy', dy: 0, kick: 3.5 },
+    ], { ...inNest }, sit(1.2));
+  };
+
+  // 乌鸦把垫子拽到小鱼身上盖被子
+  const tuckSteps = (f) => {
+    const there = f.guard(() => true);
+    const pull = (x0, x1, top) => () => { if (there()) setBlanket(x0, x1, top)(); };
+    return [
+      { d: 0.12, kick: 1.8 },
+      { d: 0.25, img: 'crow_lean_open', dy: 1, kick: -1.8 },
+      { d: 0.28, img: 'crow_lean', kick: 1, on: pull(92, 105, 53) },
+      { d: 0.28, img: 'crow_lean_open', dx: -2, kick: -1, on: pull(90, 103, 53) },
+      { d: 0.28, img: 'crow_lean', kick: 1, on: pull(88, 101, 52) },
+      { d: 0.12, kick: 1.8 },
+      {
+        d: 0.9, img: 'crow_soft', dx: 0, dy: 0, kick: -2.4,
+        on: () => { if (!there()) return; Nest.blanket.covering = f; Nest.fx.heart(f.x - 2, f.y - 16); },
+      },
+    ];
+  };
+  acts.tuckIn = (c) => {
+    const n = c.nest;
+    c.goTo(n.approach, () => c.jumpTo(n.x - 2, n.y, 0.5, n.h, () => {
+      c.face = -1;
+      seq(c, [{ d: 0.3 }, ...tuckSteps(Nest.fish)], inNest,
+        (w) => w.jumpTo(n.approach, w.floor, 0.45, 10, () => w.idle(rnd(2, 4))));
+    }, true));
+  };
+  acts.tuckHere = (c, done) => {
+    c.face = -1;
+    seq(c, [{ d: 0.5, img: c.drowsyName }, ...tuckSteps(Nest.fish)], inNest, done);
+  };
+
+  // 两只一起在窝里挤着坐
+  acts.squeeze = (caller) => {
+    const c = Nest.crow, f = Nest.fish;
+    if (other(caller).state !== 'sit') return sit(rnd(3, 5))(caller);
+    c.face = -1; f.face = 1;
+    seq(f, [
+      { d: 0.4 },
+      { d: 0.12, kick: 2.1 },
+      { d: 0.6, img: 'fish_happy', dx: 2, kick: -1.8 },
+      { d: 0.3, img: null, kick: 2.4 },
+      { d: 0.9, dx: 1 },
+      { d: 0.3, img: 'fish_happy', dx: 3, kick: 2.8, on: () => Nest.fx.heart(101, 40) },
+      { d: 1.0 },
+    ], inNest, sit(2));
+    seq(c, [
+      { d: 1.0 },
+      { d: 0.1, kick: 1.8 },
+      { d: 1.0, dx: 2, kick: -2.1 },
+      { d: 0.2 },
+      { d: 0.1, kick: 1.4 },
+      { d: 1.2, img: 'crow_soft', dx: 0, kick: -1.8 },
+    ], inNest, sit(2));
+  };
+
+  // 鱼缸里两只的互动，分护着和逗他两种
+  acts.maybeBowlDuo = () => {
+    const c = Nest.crow, f = Nest.fish;
+    const wet = (x) => x.state === 'swim' || x.state === 'flail';
+    if (!wet(c) || !wet(f)) return;
+    (Math.random() < 0.5 ? protect : tease)(c, f);
+  };
+  const B = () => Nest.BOWL;
+  const water = { water: true };
+  const flail = (k) => (t, dt, c) => {
+    c.wig = Math.round(Math.sin(c.t * 22 * k));
+    c.face = Math.floor(c.t * 2 * k) % 2 ? -1 : 1;
+    c.y = B().y + 5 + Math.round(Math.sin(c.t * 9 * k));
+    if (Math.random() < 0.3 * k * dt * 32) Nest.fx.splash(c.x, B().y - B().r + 2, Math.round(k));
+  };
+  const stillWater = (t, dt, c) => { c.wig = 0; c.y = B().y + 5; };
+  const swimWater = (t, dt, f) => { f.y = B().y + 6 + Math.round(Math.sin(f.t * 3.1)); };
+
+  function protect(c, f) {
+    c.x = B().x + 4;
+    const fx = Math.round(f.x);
+    seq(f, [
+      { d: 0.2, face: 1, on: () => { f.x = fx; }, tick: swimWater },
+      { d: 0.25, kick: -1.4, on: () => { f.x = fx + 2; }, tick: swimWater },
+      { d: 0.25, img: 'fish_happy', kick: -1.4, on: () => { f.x = B().x - 4; }, tick: swimWater },
+      { d: 1.3, tick: swimWater, on: () => Nest.fx.heartBubble(B().x - 3, B().y - 17) },
+      { d: 0.15, kick: 2.4 },
+      { d: 0.45, dx: 2, dy: -2, kick: -4.2 },
+      { d: 0.3, dx: 0, dy: 0, kick: 1.8 },
+    ], water, (w) => { w.setState('swim'); w.swimFor = rnd(2, 4); });
+    seq(c, [
+      { d: 0.7, tick: flail(1) },
+      { d: 0.1, img: 'crow_soft', face: -1, kick: 2.1, tick: stillWater },
+      { d: 1.65, tick: stillWater },
+      { d: 0.15, tick: stillWater },
+      { d: 0.45, dy: -4, kick: -2.8 },
+    ], water, (w) => { w.wig = 0; w.dunkOut(); });
+  }
+
+  function tease(c, f) {
+    c.x = B().x + 4;
+    const spots = [[-5, 7], [-3, 4], [0, 8], [-4, 6], [-6, 4], [-2, 7]];
+    const dart = spots.map(([dx, dy]) => ({
+      d: 0.42, kick: -1.8,
+      on: () => {
+        f.x = B().x + dx; f.y = B().y + dy; f.face = f.x < c.x ? 1 : -1;
+        Nest.fx.add({ x: f.x + f.face * 6, y: f.y - 5, vx: f.face * 14, vy: -3, life: 0.6, color: '#E6F3F6' });
+      },
+    }));
+    dart[0].img = 'fish_grin';
+    seq(f, [...dart, { d: 0.3 }], water, (w) => { w.setState('swim'); w.swimFor = rnd(2, 4); });
+    seq(c, [
+      { d: 1.2, tick: flail(1) },
+      { d: 0.1, img: 'crow_angry', kick: 2.1, on: () => Nest.fx.angry(c.x + 3, c.y - 20) },
+      { d: 1.5, tick: flail(2) },
+    ], water, (w) => { w.wig = 0; w.dunkOut(true); });
+  }
+
+  // 进窝以后的随机选择
+  acts.inNestChoice = (c) => {
+    if (c.night.pulled) { c.night.pulled = false; return Nest.wake.afterPull(c); }
+    if (Nest.life.sleepy(c)) return c.settle();
+    if (Nest.alert.drowsy(c)) return Nest.wake.nestLoop(c);
+    const o = other(c), h = Nest.minutes() / 60;
+    const opts = [['sit', 3], ['own', 2], ['leave', 2]];
+    if (o.state === 'sit') opts.push(['squeeze', 3]);
+    if (h >= 13 && h < 17) opts.push(['nap', 1]);
+    const what = Nest.pick(opts);
+    if (what === 'squeeze') return acts.squeeze(c);
+    if (what === 'own') return c === Nest.crow ? acts.tidy(c) : acts.roll(c);
+    if (what === 'nap') { c.napUntil = Nest.clock + rnd(12, 25); return c.settle(); }
+    if (what === 'leave') return c.outOfNest();
+    c.sitDown(rnd(3, 6));
+  };
+
+  acts.nestPlay = (c) => {
+    const o = other(c);
+    const opts = [];
+    if (o.state === 'sit') opts.push(['squeeze', 3]);
+    if (c === Nest.crow) {
+      opts.push(['tidy', 2], ['shine', 2]);
+    } else {
+      opts.push(['roll', 3]);
+      if (Nest.shine && Nest.shine.state === 'hidden') opts.push(['sneak', 2]);
+    }
+    opts.push(['sit', 1.2], ['bounce', 1.2]);
+    const what = Nest.pick(opts);
+    if (what === 'squeeze') return c.intoNest(() => acts.squeeze(c));
+    if (what === 'tidy') return c.intoNest(() => acts.tidy(c));
+    if (what === 'roll') return c.intoNest(() => acts.roll(c));
+    if (what === 'shine') return Nest.shineActs.crowPlay(c);
+    if (what === 'sneak') return c.intoNest(() => Nest.shineActs.sneak(c));
+    if (what === 'sit') return c.goSit(rnd(3, 6));
+    return c.goBounce(2 + Math.floor(Math.random() * 2));
+  };
+
+  // 小动作与点击反应，包含理毛，看窗外，伸懒腰和戳一下
+  acts.preen = (c) => {
+    const nib = (t, dt, w) => { w.pose.img = Math.floor(t / 0.18) % 2 ? 'crow_preen2' : 'crow_preen'; };
+    const round = [
+      { d: 0.35, img: null },
+      { d: 0.1, img: 'crow_mid' },
+      { d: 0.7, tick: nib },
+      { d: 0.1, img: 'crow_mid' },
+      { d: 0.15, img: null },
+    ];
+    seq(c, [
+      ...round, ...round.slice(0, 4), { d: 0.1, img: null },
+      {
+        d: 0.3,
+        tick: (t, dt, w) => { w.wig = Math.floor(t * 24) % 2 ? 1 : -1; },
+        on: (w) => {
+          for (const [ox, sp] of [[-3, 9], [4, 7]]) Nest.fx.add({ x: w.x + ox, y: w.y - 10, vy: sp, life: 1.0, sway: 0.2, color: '#59638C' });
+        },
+      },
+      { d: 0.6, tick: (t, dt, w) => { w.wig = 0; } },
+    ], ground, back);
+  };
+
+  acts.lookOut = (c) => c.goTo(48, () => {
+    c.face = -1;
+    seq(c, [
+      { d: 0.3 },
+      { d: 0.35, tick: (t, dt, w) => { w.pose.dy = -Math.round(Math.sin(t / 0.35 * Math.PI) * 4); } },
+      { d: 0.55, dy: 0, on: (w) => { w.sq = 0.2; } },
+      { d: 0.12, img: c.shutName },
+      { d: rnd(1.5, 3), img: null },
+    ], ground, back);
+  });
+
+  acts.stretch = (c) => {
+    const wings = c === Nest.crow ? 'crow_wings_shut' : c.shutName;
+    seq(c, [
+      { d: 0.8, img: c.shutName, tick: (t, dt, w) => { w.sq = 0.12 + 0.03 * Math.sin(t * 4); w.sqv = 0; } },
+      { d: 0.8, img: wings, tick: (t, dt, w) => { w.sq = -0.22 * Math.sin(Math.min(1, t / 0.4) * Math.PI / 2); w.sqv = 0; } },
+      {
+        d: 0.8, img: null,
+        on: (w) => {
+          w.sq = 0.25; w.sqv = 0;
+          for (let k = -1; k <= 1; k++) Nest.fx.add({ x: w.x + k * 7, y: w.y - 20, vy: -6, life: 0.8, color: '#FFE27A' });
+        },
+      },
+    ], ground, back);
+  };
+
+  function pokeCrow(c) {
+    seq(c, [
+      { d: 0.1, on: (w) => { w.sq = 0.2; w.sqv = 0; } },
+      { d: 1.3, img: 'crow_tilt', on: (w) => Nest.fx.heart(w.x - 2, w.y - 22) },
+      { d: 0.8, img: null },
+    ], ground, back);
+  }
+  function pokeFish(c) {
+    const f0 = c.face;
+    seq(c, [
+      {
+        d: 0.6,
+        tick: (t, dt, w) => {
+          w.face = Math.floor(t * 10) % 2 ? f0 : -f0;
+          w.pose.dy = -Math.round(Math.sin(t / 0.6 * Math.PI) * 6);
+        },
+      },
+      {
+        d: 1.4, dy: 0, face: f0,
+        on: (w) => {
+          w.sq = 0.2; w.sqv = 0;
+          [0.1, 0.35, 0.6].forEach((delay, k) => Nest.after(delay, () => {
+            const x = w.x + w.face * 9, y = w.y - 6;
+            const dots = k === 1 ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]];
+            for (const [dx, dy] of dots) Nest.fx.add({ x: x + dx, y: y + dy, vx: w.face * 2, vy: -12, life: 1.1, color: '#CFEFFF' });
+          }, w));
+        },
+      },
+    ], ground, back);
+  }
+  function annoyed(c) {
+    c.grumpyUntil = Nest.clock + 5;
+    Nest.fx.angry(c.x + 5, c.y - 20);
+    const away = c.x > 60 ? c.xMin : c.xMax;
+    c.goTo(c.x + Math.sign(away - c.x) * Math.min(40, Math.abs(away - c.x)), () => c.idle(rnd(2, 4)));
+    Nest.after(0.8, () => { if (c.state === 'walk' || c.state === 'hop') Nest.fx.angry(c.x + 5, c.y - 20); }, c);
+  }
+
+  const POKE_OK = ['idle', 'walk', 'hop', 'act'];
+  acts.poke = (c) => {
+    if (c.asleep()) return Nest.wake.disturb(c, 1.5, 'user');
+    if (Nest.alert.awake(c)) {
+      Nest.alert.bump(c, 8);
+      c.sqv += 3;
+    }
+    if (!POKE_OK.includes(c.state)) return;
+    if (c.state === 'act' && !c.act.poke) return;
+    if (c.inNest()) return;
+    if (c.grumpyUntil && Nest.clock < c.grumpyUntil) {
+      c.sq = 0.2; c.sqv = 0;
+      return;
+    }
+    c.pokes = (c.pokes || []).filter((t) => Nest.clock - t < 2.5);
+    c.pokes.push(Nest.clock);
+    if (c.pokes.length >= 4) { c.pokes = []; return annoyed(c); }
+    if (c.state === 'act') {
+      c.sq = 0.22; c.sqv = 0;
+      if (c.pokes.length === 3) Nest.fx.angry(c.x + 5, c.y - 20);
+      return;
+    }
+    (c === Nest.crow ? pokeCrow : pokeFish)(c);
+    c.act.poke = true;
+  };
+
+  acts.idleAction = (c) => {
+    if (c !== Nest.crow) return false;
+    const r = Math.random();
+    if (r < 0.1) { acts.preen(c); return true; }
+    if (r < 0.16 && Nest.room.curt === 'open') { acts.lookOut(c); return true; }
+    return false;
+  };
+
+  acts.protect = protect;
+  acts.tease = tease;
+  Nest.acts = acts;
+
+  // 自己调灯和窗帘，睡前关灯，半夜下床开灯，白天拽开窗帘
+  const DESK = 43;
+  const LAMP_AT = { crow: 68, fish: 69 };
+  const CURTAIN_AT = 50;
+  const DARK_TOO_LONG = 120;
+  const onDesk = {};
+
+  function onTheDesk(c, x, steps, then) {
+    c.goTo(x + 8, () => c.jumpTo(x, DESK, 0.5, 10, () => {
+      c.face = -1;
+      seq(c, steps, onDesk, (w) => w.jumpTo(x + 10, w.floor, 0.45, 6, () => then(w)));
+    }));
+  }
+
+  const chores = {};
+  chores.lamp = (c, want, then) => {
+    if (Nest.room.lamp === want) return then(c);
+    const flip = () => Nest.room.setLamp(want, 0.4, c);
+    const steps = c === Nest.crow
+      ? [
+        { d: 0.3 },
+        { d: 0.12, kick: 1.8 },
+        { d: 0.2, img: 'crow_lean', kick: -1.8 },
+        { d: 0.14, dy: 1, kick: 1.4, on: flip },
+        { d: 0.3, dy: 0 },
+        { d: 0.4, img: null, kick: -1.5 },
+      ]
+      : [
+        { d: 0.3 },
+        { d: 0.12, kick: 2 },
+        { d: 0.25, img: 'fish_push', dx: -1, kick: -2, on: () => { flip(); Nest.props.bump(62, 82, 1); } },
+        { d: 0.3, dx: 0, img: null },
+        { d: 0.3 },
+      ];
+    onTheDesk(c, LAMP_AT[c.name], steps, then);
+  };
+
+  chores.curtain = (c, want, then) => {
+    if (Nest.room.curt === want || c !== Nest.crow) return then(c);
+    onTheDesk(c, CURTAIN_AT, [
+      { d: 0.3 },
+      { d: 0.12, kick: 1.4 },
+      { d: 0.25, dx: -1, kick: -1.2 },
+      { d: 0.35, dx: 0, kick: 2.2, on: () => { Nest.room.setCurtain(want, 0.6); Nest.ambient.flutter(); } },
+      { d: 0.2, kick: -1.4 },
+      { d: 0.4 },
+    ], then);
+  };
+
+  chores.beforeBed = (c, then) => {
+    const o = other(c);
+    const last = o.asleep() || Nest.life.sleepy(o);
+    const lampOff = Nest.room.lamp === 'on' && (c.night.lit || (last && roll(0.8, 'lampAtBed')));
+    c.night.lit = false;
+    const lamp = (w) => (lampOff ? chores.lamp(w, 'off', then) : then(w));
+    if (c === Nest.crow && Nest.room.curt === 'open' && !c.night.awake && roll(0.3, 'curtainAtBed')) return chores.curtain(c, 'closed', lamp);
+    lamp(c);
+  };
+
+  chores.lightUp = (c, then) => {
+    if (c.night.lit || Nest.room.lamp === 'on' || !roll(0.6, 'lightUp')) return then(c);
+    c.night.lit = true;
+    chores.lamp(c, 'on', then);
+  };
+
+  chores.daytime = (c) => {
+    if (c !== Nest.crow || Nest.room.darkFor < DARK_TOO_LONG || !roll(0.5, 'darkDay')) return false;
+    chores.curtain(c, 'open', (w) => w.idle());
+    return true;
+  };
+
+  Nest.chores = chores;
+
+  // 两只走着碰上的互动，以及乌鸦站缸沿看鱼
+  const NEAR = 18, MEET_CHANCE = 0.3, COOL = [35, 70], RIM_CHANCE = 0.4;
+  const meet = { coolUntil: 10, wasNear: false, rimFor: null };
+  const heart = (x, y) => Nest.fx.heart(x, y);
+  const roamPose = { floor: true };
+
+  function gather(cx, fx, start) {
+    const c = Nest.crow, f = Nest.fish;
+    let ready = 0;
+    const arrive = (who) => () => {
+      who.idle(6);
+      if (++ready < 2) return;
+      if (c.state !== 'idle' || f.state !== 'idle') return;
+      start();
+    };
+    c.goTo(cx, arrive(c));
+    f.goTo(fx, arrive(f));
+  }
+
+  const scenes = {
+    nuzzle(m, s) {
+      const c = Nest.crow, f = Nest.fish;
+      gather(m - 7 * s, m + 7 * s, () => {
+        c.face = s; f.face = -s;
+        const nz = (t) => Math.round(Math.sin(t * 8) * 1.5);
+        seq(c, [{
+          d: 2.2, tick: (t, dt, w) => { w.pose.dx = nz(t); },
+          on: () => Nest.after(0.3, () => heart(m - 1, c.y - 22), c),
+        }], roamPose, back);
+        seq(f, [{ d: 2.2, tick: (t, dt, w) => { w.pose.dx = -nz(t); w.sq = 0.06 * Math.sin(t * 8); } }], roamPose, back);
+      });
+    },
+    follow(m, s) {
+      const c = Nest.crow, f = Nest.fish;
+      const tx = Math.max(c.xMin, Math.min(c.xMax, c.x + s * rnd(35, 55)));
+      c.face = s;
+      let going = true;
+      c.goTo(tx, () => { going = false; c.idle(); });
+      seq(f, [{
+        d: 12,
+        tick: (t, dt, w) => {
+          w.face = c.face;
+          w.x = c.x - 17 * c.face;
+          w.pose.dy = -Math.round(Math.sin((t % 0.4) / 0.4 * Math.PI) * 5);
+          if (!going || !['walk', 'hop'].includes(c.state)) w.act.dur = 0;
+        },
+      }], roamPose, (w) => { w.pose = null; w.idle(); });
+    },
+    snuggle(m, s) {
+      const c = Nest.crow, f = Nest.fish;
+      gather(m - 7 * s, m + 7 * s, () => {
+        c.face = s; f.face = -s;
+        const sitDown = (who, dir) => (t, dt, x) => {
+          const k = Math.min(1, t / 0.3);
+          x.pose.dx = Math.round(dir * k);
+          x.sq = 0.1 * k + 0.03 * Math.sin(t * 2.2) * k; x.sqv = 0;
+          if (t > 0.5) x.pose.img = who.shutName;
+        };
+        seq(c, [{ d: 3.5, tick: sitDown(c, s), on: () => Nest.after(0.7, () => heart(m - 1, c.y - 20), c) }], roamPose, back);
+        seq(f, [{ d: 3.5, tick: sitDown(f, -s) }], roamPose, back);
+      });
+    },
+    tease(m, s) {
+      const c = Nest.crow, f = Nest.fish;
+      gather(m - 9 * s, m + 9 * s, () => {
+        c.face = s; f.face = -s;
+        seq(c, [
+          { d: 0.25, img: 'crow_peck', dx: 2 * s },
+          { d: 1.6, img: null, dx: 0 },
+        ], roamPose, back);
+        seq(f, [
+          { d: 0.2 },
+          {
+            d: 0.5,
+            tick: (t, dt, w) => {
+              const k = t / 0.5;
+              w.pose.dx = Math.round(8 * k * s); w.pose.dy = -Math.round(Math.sin(k * Math.PI) * 8);
+              w.sq = -0.15 * (1 - k); w.sqv = 0;
+            },
+          },
+          {
+            d: 0.6,
+            tick: (t, dt, w) => {
+              const k = t / 0.6;
+              w.pose.dx = Math.round(8 * (1 - k) * s); w.pose.dy = -Math.round(Math.sin(k * Math.PI) * 6);
+              w.sq = 0.12 * Math.sin(k * Math.PI * 2); w.sqv = 0;
+            },
+          },
+          { d: 0.8, dx: 0, dy: 0, on: (w) => { w.sq = 0.15; w.sqv = 0; } },
+        ], roamPose, back);
+      });
+    },
+    chase() {
+      const c = Nest.crow, f = Nest.fish;
+      const CX = 62, CY = 81, RX = 24, RY = 4;
+      gather(CX + RX * Math.cos(-0.75), CX + RX, () => {
+        const roam = { floor: true, roam: true };
+        const run = (lag, period, h) => (t, dt, x) => {
+          const a = t * 2.2 - lag;
+          x.x = CX + Math.cos(a) * RX;
+          x.y = CY + Math.sin(a) * RY;
+          x.face = -Math.sin(a) > 0 ? 1 : -1;
+          x.pose.dy = -Math.round(Math.sin((t % period) / period * Math.PI) * h);
+        };
+        const finish = (x) => { x.y = x.floor; x.pose = null; x.idle(); };
+        seq(f, [{ d: 5.5, tick: run(0, 0.3, 5) }], roam, finish);
+        seq(c, [{ d: 5.5, tick: run(0.75, 0.31, 4) }], roam, finish);
+      });
+    },
+    greet(m, s) {
+      const c = Nest.crow, f = Nest.fish;
+      gather(m - 9 * s, m + 9 * s, () => {
+        c.face = s; f.face = -s;
+        const jump = (t, dt, x) => {
+          let h = 0;
+          for (const t0 of [0.3, 1.4]) {
+            if (t > t0 && t < t0 + 0.5) {
+              const k = (t - t0) / 0.5;
+              h = Math.sin(k * Math.PI) * 9; x.sq = -0.15 * Math.sin(k * Math.PI); x.sqv = 0;
+            }
+          }
+          for (const t0 of [0.8, 1.9]) if (t >= t0 && t < t0 + dt) { x.sq = 0.3; x.sqv = 0; }
+          x.pose.dy = -Math.round(h);
+        };
+        seq(c, [{ d: 2.8, tick: jump }], roamPose, back);
+        seq(f, [{ d: 2.8, tick: jump }], roamPose, back);
+      });
+    },
+  };
+
+  function rim() {
+    const c = Nest.crow, f = Nest.fish;
+    c.onRim(() => {
+      seq(c, [{
+        d: 60,
+        tick: (t, dt, w) => {
+          w.face = f.x > w.x ? 1 : -1;
+          const peek = Math.floor(t / 1.2) % 3 === 1 && (t % 1.2) < 0.6;
+          w.pose.dy = peek ? 1 : 0;
+          w.sq = peek ? 0.1 : 0; w.sqv = 0;
+          if (f.state !== 'swim') w.act.dur = 0;
+        },
+      }], {}, (w) => w.offRim());
+    });
+  }
+
+  meet.update = () => {
+    const c = Nest.crow, f = Nest.fish;
+    if (Nest.life.sleepy(c) || Nest.life.sleepy(f)) return;
+    if (f.state === 'swim' && meet.rimFor !== f.swimFor) {
+      meet.rimFor = f.swimFor;
+      if (c.isFree() && Nest.clock > meet.coolUntil && Math.random() < RIM_CHANCE) {
+        meet.coolUntil = Nest.clock + rnd(...COOL);
+        return rim();
+      }
+    }
+    const near = c.isFree() && f.isFree() && Math.abs(c.x - f.x) < NEAR;
+    if (near && !meet.wasNear && Nest.clock > meet.coolUntil && Math.random() < MEET_CHANCE) {
+      meet.coolUntil = Nest.clock + rnd(...COOL);
+      const s = c.x < f.x ? 1 : -1;
+      const m = Math.max(30, Math.min(95, (c.x + f.x) / 2));
+      const names = Object.keys(scenes);
+      scenes[names[Math.floor(Math.random() * names.length)]](m, s);
+    }
+    meet.wasNear = near;
+  };
+
+  meet.scenes = scenes;
+  meet.gather = gather;
+  meet.rim = rim;
+  Nest.meet = meet;
+})();
