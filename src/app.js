@@ -1,7 +1,6 @@
-// 屋里的鼠标手势，拖窗口，左侧工具栏，网络状态卡片，右键菜单，记录纸条，更新进度，以及主循环。
+// 屋里的鼠标手势，拖窗口，左侧工具栏，网络卡片，记录纸条，小屋管理，更新进度，以及主循环。
 (() => {
   const cvs = document.getElementById('room');
-  const stage = document.getElementById('stage');
   const EDGE_ZONE = 12;
 
   Nest.onEdge = (ev) => {
@@ -10,65 +9,57 @@
     return x < EDGE_ZONE || y < EDGE_ZONE || x > r.width - EDGE_ZONE || y > r.height - EDGE_ZONE;
   };
 
-  // 工具栏像素图标矩阵（11x11 扁平奶油风格，与小书本、小木屋同套）
+  // 工具栏像素图标矩阵（9x9 扁平奶油风格，贴合细木条宽度）
   const ICONS = {
     bNet: {
       rows: [
-        '...........',
-        '...........',
-        '...oooo....',
-        '..oFFFFo...',
-        '..oFFFFFoo.',
-        '.oFFFFFFFFo',
-        'oFFFFFFFFFo',
-        'oFFFFFFFFFo',
-        '.ooooooooo.',
-        '...........',
-        '...........',
+        '.........',
+        '.........',
+        '..oooo...',
+        '.oFFFFo..',
+        '.oFFFFoo.',
+        'oFFFFFFFo',
+        'oFFFFFFFo',
+        '.ooooooo.',
+        '.........',
       ],
       pal: { o: '#2a1a10', F: '#f6e7d2' },
     },
     bLog: {
       rows: [
-        '..ooooooo..',
-        '.oSFFFFFFo.',
-        '.oSFFoooFo.',
-        '.oSFFFFFFo.',
-        '.oSFFoooFo.',
-        '.oSFFFFFFo.',
-        '.oSFFFFFFo.',
-        '.oSFFFFFFo.',
-        '.oSoooooFo.',
-        '..ooooooo..',
-        '...........',
+        '.ooooooo.',
+        '.oSFFFFo.',
+        '.oSFooFo.',
+        '.oSFFFFo.',
+        '.oSFooFo.',
+        '.oSFFFFo.',
+        '.oSFFFFo.',
+        '.oSoooFo.',
+        '.ooooooo.',
       ],
       pal: { o: '#2a1a10', F: '#f6e7d2', S: '#ffcf4a' },
     },
     bManage: {
       rows: [
-        '.....o.....',
-        '....oFo....',
-        '...oFFFo...',
-        '..oFFFFFo..',
-        '.oFFFFFFFo.',
-        'ooFFFFFFFoo',
-        '..oFFFFFo..',
-        '..oFFooFo..',
-        '..oFFooFo..',
-        '..ooooooo..',
-        '...........',
+        '....o....',
+        '...oFo...',
+        '..oFFFo..',
+        '.oFFFFFo.',
+        'ooFFFFFoo',
+        '.oFFFFFo.',
+        '.oFFoFFo.',
+        '.oFFoFFo.',
+        '.ooooooo.',
       ],
       pal: { o: '#2a1a10', F: '#f6e7d2' },
     },
     bFold: {
       rows: [
-        '....o..',
-        '...oo..',
-        '..oo...',
-        '.oo....',
-        '..oo...',
-        '...oo..',
-        '....o..',
+        '...o.',
+        '..oo.',
+        '.oo..',
+        '..oo.',
+        '...o.',
       ],
       pal: { o: '#ceb89c' },
     },
@@ -178,14 +169,16 @@
   cvs.addEventListener('pointercancel', endHand);
   Nest.hand = hand;
 
-  // 工具栏、木头卡片和弹窗控制
+  // 屏蔽默认右键菜单，所有入口收归左侧工具栏与墙上爱心
+  window.addEventListener('contextmenu', (ev) => ev.preventDefault());
+
+  // 工具栏和统一木头卡片控制
   const bar = document.getElementById('bar');
   const bNet = document.getElementById('bNet');
   const bLog = document.getElementById('bLog');
   const bManage = document.getElementById('bManage');
   const bFold = document.getElementById('bFold');
 
-  const menu = document.getElementById('menu');
   const manage = document.getElementById('manage');
   const net = document.getElementById('net');
   const netCfg = document.getElementById('netCfg');
@@ -200,7 +193,6 @@
     bManage.classList.toggle('on', !manage.hidden);
   }
   function closePanels(except = null) {
-    menu.hidden = true;
     for (const p of panels) {
       if (p !== except) p.hidden = true;
     }
@@ -212,19 +204,38 @@
     note.hidden = false;
   }
 
-  // 左侧工具栏与鱼缸下推拉小木柜联动
+  // 左侧工具栏与鱼缸下推拉小木柜联动（纯 GPU 位移滑出，小屋纹丝不动）
   const desk = window.desk;
+  const BAR_W = 31;
   let sidebarOpen = false;
-  function applySidebar(open, notifyMain = true) {
+  let lastIgnore = false;
+  let lastPtrX = BAR_W + 10;
+
+  function updateIgnoreMouse(clientX = lastPtrX) {
+    if (!desk || !desk.setIgnoreMouse) return;
+    const inVoid = !sidebarOpen && clientX < BAR_W;
+    if (inVoid !== lastIgnore) {
+      lastIgnore = inVoid;
+      desk.setIgnoreMouse(inVoid);
+    }
+  }
+
+  function applySidebar(open, notifyMain = true, instant = false) {
     sidebarOpen = !!open;
-    bar.hidden = !sidebarOpen;
+    if (instant) bar.classList.add('instant');
+    bar.classList.toggle('open', sidebarOpen);
+    if (instant) {
+      void bar.offsetWidth;
+      bar.classList.remove('instant');
+    }
     if (!sidebarOpen) closePanels();
     if (notifyMain && desk && desk.setSidebar) desk.setSidebar(sidebarOpen);
+    updateIgnoreMouse();
   }
-  Nest.onCabinetToggle = (open) => applySidebar(open, true);
+  Nest.onCabinetToggle = (open) => applySidebar(open, true, false);
   bFold.onclick = () => {
     Nest.room.setCabinet(false);
-    applySidebar(false, true);
+    applySidebar(false, true, false);
   };
 
   // 记录纸条，一页三条翻页看
@@ -411,18 +422,42 @@
 
   // 点击面板外部收起当前弹窗
   window.addEventListener('pointerdown', (ev) => {
-    if (!menu.hidden && !menu.contains(ev.target)) menu.hidden = true;
     const openPanel = panels.find((p) => !p.hidden);
     if (!openPanel || openPanel.contains(ev.target) || bar.contains(ev.target)) return;
     ev.stopPropagation();
     closePanels();
   }, true);
 
-  // 桌面窗口界面，包括贴边拖窗口，右键菜单，小屋管理卡片，网络控制和自动更新
+  // 桌面窗口界面，包括贴边拖窗口，统一小屋管理卡片，网络控制和自动更新
+  const mHead = document.getElementById('mHead');
+  const mSub = document.getElementById('mSub');
+  const pPin = document.getElementById('pPin');
+  const pAuto = document.getElementById('pAuto');
+  const pUpdate = document.getElementById('pUpdate');
+  const pQuit = document.getElementById('pQuit');
+
+  function renderManageInfo(pinned, autoStart, ver) {
+    if (ver) mHead.textContent = `桌面小窝  v${ver}`;
+    mSub.textContent = `${pinned ? '置顶已开' : '置顶已关'}  ${autoStart ? '开机自启已开' : '开机自启已关'}`;
+    pPin.classList.toggle('on', !!pinned);
+    pAuto.classList.toggle('on', !!autoStart);
+  }
+
   if (desk) {
     let edgePointer = null;
+    window.addEventListener('mousemove', (ev) => {
+      lastPtrX = ev.clientX;
+      if (edgePointer === null && handPointer === null) updateIgnoreMouse(ev.clientX);
+    });
+    window.addEventListener('blur', () => {
+      if (!sidebarOpen && desk.setIgnoreMouse) {
+        lastIgnore = true;
+        desk.setIgnoreMouse(true);
+      }
+    });
     const startDrag = (el, ev) => {
       edgePointer = ev.pointerId;
+      if (desk.setIgnoreMouse) { lastIgnore = false; desk.setIgnoreMouse(false); }
       el.setPointerCapture(ev.pointerId);
       desk.grab(ev.screenX, ev.screenY);
     };
@@ -442,7 +477,6 @@
     cvs.addEventListener('pointermove', (ev) => moveDrag(cvs, ev));
     cvs.addEventListener('lostpointercapture', endDrag);
 
-    // 按住左侧栏空白处也能拖着小窝走
     bar.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0 || ev.target.closest('button') || edgePointer !== null) return;
       startDrag(bar, ev);
@@ -450,19 +484,20 @@
     bar.addEventListener('pointermove', (ev) => moveDrag(bar, ev));
     bar.addEventListener('lostpointercapture', endDrag);
 
-    const mPin = document.getElementById('mPin');
-    const mAuto = document.getElementById('mAuto');
-    const mUpdate = document.getElementById('mUpdate');
-    const pPin = document.getElementById('pPin');
-    const pAuto = document.getElementById('pAuto');
-    const pUpdate = document.getElementById('pUpdate');
+    let curPin = true;
+    let curAuto = true;
+    let appVer = '';
 
     async function syncManageFlags() {
-      const [pinned, autoStart] = await Promise.all([desk.isPinned(), desk.isAutoStart()]);
-      mPin.classList.toggle('on', pinned);
-      pPin.classList.toggle('on', pinned);
-      mAuto.classList.toggle('on', autoStart);
-      pAuto.classList.toggle('on', autoStart);
+      const [pinned, autoStart, ver] = await Promise.all([
+        desk.isPinned(),
+        desk.isAutoStart(),
+        desk.getVersion ? desk.getVersion() : Promise.resolve(''),
+      ]);
+      curPin = pinned;
+      curAuto = autoStart;
+      if (ver) appVer = ver;
+      renderManageInfo(curPin, curAuto, appVer);
     }
 
     function openManage() {
@@ -474,22 +509,6 @@
     }
     bManage.onclick = openManage;
 
-    window.addEventListener('contextmenu', async (ev) => {
-      ev.preventDefault();
-      closePanels();
-      menu.hidden = false;
-      const sr = stage.getBoundingClientRect();
-      const mr = menu.getBoundingClientRect();
-      const lx = Math.max(2, Math.min(ev.clientX - sr.left, sr.width - mr.width - 2));
-      const ly = Math.max(2, Math.min(ev.clientY - sr.top, sr.height - mr.height - 2));
-      menu.style.left = lx + 'px';
-      menu.style.top = ly + 'px';
-      await syncManageFlags();
-    });
-
-    document.getElementById('mNet').onclick = () => { menu.hidden = true; openNet(); };
-    document.getElementById('mLog').onclick = () => { menu.hidden = true; openLog(); };
-
     copy.onclick = async () => {
       let ok = false;
       try { ok = await desk.copy(Nest.log.text() || '没有记录'); } catch (e) { Nest.log.error(e); }
@@ -497,56 +516,39 @@
       setTimeout(() => { copy.textContent = '复制'; }, 1200);
     };
 
-    const togglePin = async () => {
-      const on = await desk.togglePin();
-      mPin.classList.toggle('on', on);
-      pPin.classList.toggle('on', on);
+    pPin.onclick = async () => {
+      curPin = await desk.togglePin();
+      renderManageInfo(curPin, curAuto, appVer);
     };
-    const toggleAuto = async () => {
-      const on = await desk.toggleAutoStart();
-      mAuto.classList.toggle('on', on);
-      pAuto.classList.toggle('on', on);
+    pAuto.onclick = async () => {
+      curAuto = await desk.toggleAutoStart();
+      renderManageInfo(curPin, curAuto, appVer);
     };
-    mPin.onclick = togglePin;
-    pPin.onclick = togglePin;
-    mAuto.onclick = toggleAuto;
-    pAuto.onclick = toggleAuto;
-    document.getElementById('mQuit').onclick = () => desk.quit();
-    document.getElementById('pQuit').onclick = () => desk.quit();
-
-    const setUpdateLabel = (txt, disabled) => {
-      mUpdate.textContent = txt;
-      pUpdate.textContent = txt;
-      if (disabled !== undefined) {
-        mUpdate.disabled = disabled;
-        pUpdate.disabled = disabled;
-      }
-    };
+    pQuit.onclick = () => desk.quit();
 
     if (desk.onUpdateStatus) {
       desk.onUpdateStatus((s) => {
         if (!s) return;
-        if (s.state === 'checking') setUpdateLabel('查着');
-        else if (s.state === 'downloading') setUpdateLabel(`${s.pct || 0}%`);
-        else if (s.state === 'installing') setUpdateLabel('在装');
+        if (s.state === 'checking') pUpdate.textContent = '查着';
+        else if (s.state === 'downloading') pUpdate.textContent = `${s.pct || 0}%`;
+        else if (s.state === 'installing') pUpdate.textContent = '在装';
       });
     }
 
-    const runUpdate = async () => {
-      if (mUpdate.disabled) return;
-      setUpdateLabel('查着', true);
+    pUpdate.onclick = async () => {
+      if (pUpdate.disabled) return;
+      pUpdate.disabled = true;
+      pUpdate.textContent = '查着';
       const r = await desk.update();
       if (r.ok) {
-        setUpdateLabel(r.latest ? '最新' : '重开');
-        if (r.latest) setTimeout(() => setUpdateLabel('更新', false), 2200);
+        pUpdate.textContent = r.latest ? '最新' : '重开';
+        if (r.latest) setTimeout(() => { pUpdate.textContent = '更新'; pUpdate.disabled = false; }, 2200);
         return;
       }
       showNote(`没更上，${r.msg}，点这里关掉。`);
-      setUpdateLabel('没成');
-      setTimeout(() => setUpdateLabel('更新', false), 3000);
+      pUpdate.textContent = '没成';
+      setTimeout(() => { pUpdate.textContent = '更新'; pUpdate.disabled = false; }, 3000);
     };
-    mUpdate.onclick = runUpdate;
-    pUpdate.onclick = runUpdate;
 
     // 网络按钮动作
     nRefresh.onclick = async () => {
@@ -621,15 +623,15 @@
     if (desk.getSidebar) {
       desk.getSidebar().then((open) => {
         Nest.room.setCabinet(open, true);
-        applySidebar(open, false);
+        applySidebar(open, false, true);
       }).catch(() => {});
     }
     if (desk.getNetState) desk.getNetState().then(renderNetState).catch(() => {});
   } else {
-    // 浏览器预览模式也支持看展开栏和爱心状态
     bManage.onclick = () => {
       if (!manage.hidden) { closePanels(); return; }
       closePanels(manage);
+      renderManageInfo(true, true, '0.2.1');
       manage.hidden = false;
       syncBarActive();
     };
@@ -645,7 +647,7 @@
 
   if (params.get('sidebar') === '1') {
     Nest.room.setCabinet(true, true);
-    applySidebar(true, false);
+    applySidebar(true, false, true);
   }
   if (params.get('heart')) {
     const hm = params.get('heart');

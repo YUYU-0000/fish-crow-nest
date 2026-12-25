@@ -1,4 +1,4 @@
-// 主程序，负责开窗口，记住位置与侧边栏状态，置顶，开机自启，本地代理看护和自动更新。
+// 主程序，负责固定尺寸透明窗口防抖动，记住位置与侧栏状态，置顶，开机自启，本地代理看护和自动更新。
 const { app, BrowserWindow, ipcMain, screen, powerMonitor, clipboard, dialog } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
@@ -8,15 +8,16 @@ const { createNetGuard } = require('./net');
 const APP_ID = 'com.fishcrownest.app';
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
-// 画面两百八十八乘二百一十六，加上外框八像素；展开左侧工具栏多四十二像素
-const BASE_W = 288 + 8;
-const BAR_W = 42;
+// 窗口恒定三百二十七乘二百二十四（左三十一像素透明滑槽 + 右二百九十六像素小屋），展开收起不改窗口尺寸，杜绝抖动
+const BAR_W = 31;
+const CABIN_W = 288 + 8;
+const W = CABIN_W + BAR_W;
 const H = 216 + 8;
 
 let win = null;
 let sidebarOpen = false;
+let ignoreMouse = false;
 let netGuard = null;
-const curW = () => (sidebarOpen ? BASE_W + BAR_W : BASE_W);
 
 // 记住窗口上次放在哪、是否置顶和工具栏开合
 const prefsFile = () => path.join(app.getPath('userData'), 'window.json');
@@ -27,37 +28,44 @@ function savePrefs(patch) {
   try { fs.writeFileSync(prefsFile(), JSON.stringify({ ...loadPrefs(), ...patch })); } catch {}
 }
 
-// 第一次打开放主屏幕右下角，跑出屏幕就挪回来
-function corner(w = curW()) {
+// 第一次打开把小屋放主屏幕右下角，跑出屏幕就挪回来
+function corner() {
   const { workArea: a } = screen.getPrimaryDisplay();
-  return { x: a.x + a.width - w - 24, y: a.y + a.height - H - 24 };
+  return { x: a.x + a.width - W - 24, y: a.y + a.height - H - 24 };
 }
-const onScreen = (x, y, w = curW()) => screen.getAllDisplays().some(({ workArea: b }) =>
-  x + w > b.x + 40 && x < b.x + b.width - 40 && y >= b.y && y < b.y + b.height - 20);
-const startPos = (prefs, w) => (prefs.x != null && onScreen(prefs.x, prefs.y, w) ? { x: prefs.x, y: prefs.y } : corner(w));
+const onScreen = (x, y) => screen.getAllDisplays().some(({ workArea: b }) =>
+  x + BAR_W + CABIN_W > b.x + 40 && x + BAR_W < b.x + b.width - 40 && y >= b.y && y < b.y + b.height - 20);
+
+function startPos(prefs) {
+  if (prefs.x == null || prefs.y == null) return corner();
+  // 从旧版固定宽度升级过来时，补左移滑槽宽度让小屋原地不动
+  const x = prefs.layoutVer === 2 ? prefs.x : (prefs.sidebarOpen ? prefs.x + (42 - BAR_W) : prefs.x - BAR_W);
+  if (onScreen(x, prefs.y)) return { x: Math.round(x), y: Math.round(prefs.y) };
+  return corner();
+}
 
 function keepOnScreen() {
-  const w = curW();
   const [x, y] = win.getPosition();
-  if (onScreen(x, y, w)) return;
-  const c = corner(w);
-  win.setBounds({ ...c, width: w, height: H });
-  savePrefs(c);
+  if (onScreen(x, y)) return;
+  const c = corner();
+  win.setBounds({ ...c, width: W, height: H });
+  savePrefs({ ...c, layoutVer: 2 });
 }
 
-// 展开左侧栏时往左扩，保证小屋贴在桌面原位不动
+// 收起时让左侧透明空槽点击穿透，展开时整窗接收点击
+function setIgnoreMouse(on) {
+  const next = !!on && !sidebarOpen;
+  if (next === ignoreMouse) return;
+  ignoreMouse = next;
+  if (win && !win.isDestroyed()) {
+    win.setIgnoreMouseEvents(next, next ? { forward: true } : undefined);
+  }
+}
+
 function setSidebarOpen(open) {
-  const next = !!open;
-  if (next === sidebarOpen) return sidebarOpen;
-  sidebarOpen = next;
-  savePrefs({ sidebarOpen });
-  if (!win || win.isDestroyed()) return sidebarOpen;
-  const [x, y] = win.getPosition();
-  const disp = screen.getDisplayNearestPoint({ x, y });
-  const a = disp.workArea;
-  const nx = next ? Math.max(a.x, x - BAR_W) : Math.min(a.x + a.width - BASE_W, x + BAR_W);
-  win.setBounds({ x: Math.round(nx), y, width: curW(), height: H });
-  savePrefs({ x: Math.round(nx), y, sidebarOpen });
+  sidebarOpen = !!open;
+  if (sidebarOpen) setIgnoreMouse(false);
+  savePrefs({ sidebarOpen, layoutVer: 2 });
   return sidebarOpen;
 }
 
@@ -84,18 +92,21 @@ function reveal(focus) {
 function createWindow() {
   const prefs = loadPrefs();
   sidebarOpen = !!prefs.sidebarOpen;
-  const w = curW();
+  const pos = startPos(prefs);
+  if (prefs.layoutVer !== 2) savePrefs({ ...pos, layoutVer: 2 });
   const iconFile = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
   win = new BrowserWindow({
-    ...startPos(prefs, w),
-    width: w,
+    ...pos,
+    width: W,
     height: H,
     useContentSize: true,
     frame: false,
+    transparent: true,
+    hasShadow: false,
     resizable: false,
     maximizable: false,
     fullscreenable: false,
-    backgroundColor: '#2a1a10',
+    backgroundColor: '#00000000',
     title: '小窝',
     icon: iconFile,
     show: false,
@@ -135,6 +146,7 @@ function watchScreen() {
 let grab = null;
 ipcMain.on('win:grab', (_e, sx, sy) => {
   if (!win || win.isDestroyed()) return;
+  setIgnoreMouse(false);
   const [x, y] = win.getPosition();
   grab = { sx, sy, x, y };
 });
@@ -143,7 +155,7 @@ ipcMain.on('win:drag', (_e, sx, sy) => {
   win.setBounds({
     x: Math.round(grab.x + sx - grab.sx),
     y: Math.round(grab.y + sy - grab.sy),
-    width: curW(),
+    width: W,
     height: H,
   });
 });
@@ -152,12 +164,14 @@ ipcMain.on('win:release', () => {
   grab = null;
   if (!win || win.isDestroyed()) return;
   const [x, y] = win.getPosition();
-  savePrefs({ x, y });
+  savePrefs({ x, y, layoutVer: 2 });
 });
 
-// 工具栏开合、右键菜单和剪贴板
+// 工具栏开合、穿透、版本、置顶和剪贴板
 ipcMain.handle('win:getSidebar', () => sidebarOpen);
 ipcMain.handle('win:setSidebar', (_e, open) => setSidebarOpen(open));
+ipcMain.on('win:ignoreMouse', (_e, on) => setIgnoreMouse(on));
+ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('win:isPinned', () => pinned);
 ipcMain.handle('win:togglePin', () => {
   setPinned(!pinned);

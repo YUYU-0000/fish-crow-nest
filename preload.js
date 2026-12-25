@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('desk', {
   release: () => ipcRenderer.send('win:release'),
   getSidebar: () => ipcRenderer.invoke('win:getSidebar'),
   setSidebar: (open) => ipcRenderer.invoke('win:setSidebar', open),
+  setIgnoreMouse: (on) => ipcRenderer.send('win:ignoreMouse', !!on),
+  getVersion: () => ipcRenderer.invoke('app:version'),
   isPinned: () => ipcRenderer.invoke('win:isPinned'),
   togglePin: () => ipcRenderer.invoke('win:togglePin'),
   isAutoStart: () => ipcRenderer.invoke('app:isAutoStart'),
