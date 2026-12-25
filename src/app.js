@@ -190,41 +190,41 @@
   let hoverEl = null;
   function tipTextFor(id) {
     switch (id) {
-      case 'bNet': return '看现在的代理和地区，也能防断网裸连。';
-      case 'bLog': return '翻看小窝记下的小状况，空的就是好好的。';
+      case 'bNet': return '看梯子连没连上、现在在哪个国家，也能防断网。';
+      case 'bLog': return '看小窝记下的小毛病，空的就是两只好好的。';
       case 'bManage': return '管小窝的置顶、开机自启、查更新和退出。';
-      case 'bFold': return '收起左侧木条，顺手把鱼缸下的柜子合上。';
-      case 'nRefresh': return '立刻重查一次本地代理和现在的出口地区。';
-      case 'nLaunch': return '代理没开的话，点一下我帮你直接拉起来。';
+      case 'bFold': return '把左边木条收起来，鱼缸下的小柜子也会合上。';
+      case 'nRefresh': return '立刻重查一次梯子连没连上、现在在哪个国家。';
+      case 'nLaunch': return '梯子没开的时候，点一下我帮你把它打开。';
       case 'nKill':
         return lastNet && lastNet.blocked
-          ? '现在正拦着直连，点一下放行恢复联网。'
-          : '怕裸连时点这里，我先把直连给你拦住。';
-      case 'nCfg': return '调代理软件、锁地区、自动拉起和防漏开关。';
+          ? '现在正按暂停，点一下松开就能正常上网。'
+          : '手动把谷歌和浏览器按暂停，平时不用碰。';
+      case 'nCfg': return '进这里调梯子软件、盯国家、自动开梯子和防断网。';
       case 'cRowExe':
-      case 'cPick': return '选你的代理软件，已自动找好，平时不用动。';
+      case 'cPick': return '你电脑上的梯子软件，已经自动找好，平时不用动。';
       case 'cRowPort':
-      case 'cPort': return '留空我会自己读你的系统代理，不用手填。';
+      case 'cPort': return '留空我会自己找你梯子的通道，不用你填。';
       case 'cLock':
         return draftCfg && draftCfg.expectedCountry
-          ? '盯着这个国家，跳去别区爱心变蓝，再点取消。'
-          : '现在没盯地区，点一下锁住当前连着的国家。';
-      case 'cAuto': return '亮着时，开小窝若代理没开，我顺手拉起来。';
-      case 'cGuard': return '亮着时，代理断了我先拦直连，不让你裸连。';
+          ? '盯着这个国家，乱跳去别处爱心变蓝，再点取消。'
+          : '现在没盯国家，点一下就能记住当前连着的国家。';
+      case 'cAuto': return '亮金色时，开小窝若梯子没开，我顺手帮你打开。';
+      case 'cGuard': return '亮金色时梯子断了我自动护着，连上自己松开。';
       case 'cMode':
         return draftCfg && draftCfg.killMode === 'global'
-          ? '全局挡掉除代理外所有联网，点一下切精准。'
-          : '精准只拦常用程序和浏览器，点一下切全局。';
+          ? '梯子断时全电脑一块断网，连 QQ 也停；点切精准。'
+          : '梯子断时只停谷歌、浏览器和 Discord，QQ 不断；点切全局。';
       case 'cAuth':
         return lastNet && lastNet.guardInstalled
-          ? '防漏助手已经放行好，开关断网都静默生效。'
-          : '点一次放行防漏助手，以后开关断网不弹框。';
-      case 'cBack': return '不改了，退回去看现在的网络状态。';
-      case 'cSave': return '把刚调好的设置存到你这台电脑上。';
-      case 'pPin': return '亮着时小窝浮在最上层，不会被别处挡住。';
-      case 'pAuto': return '亮着时开机自动打开小窝，不用每次手点。';
-      case 'pUpdate': return '查有没有新版小窝，有的话自动下完重开。';
-      case 'pQuit': return '先把小窝关掉，放心，不会把你网络锁住。';
+          ? '已经放行好了，以后开关防断网都不会再弹确认框。'
+          : '点一次给电脑放行，以后帮着防断网就不再弹确认框。';
+      case 'cBack': return '不改了，退回去看现在的梯子状态。';
+      case 'cSave': return '把刚改好的设置存到你这台电脑上。';
+      case 'pPin': return '亮金色时小窝一直浮在最上层，不会被别处挡住。';
+      case 'pAuto': return '亮金色时开机自动打开小窝，不用每次手点。';
+      case 'pUpdate': return '去查有没有新版小窝，有的话自动下完重开。';
+      case 'pQuit': return '先把小窝关掉，放心，不会把你电脑网络锁住。';
       default: return '';
     }
   }
@@ -398,18 +398,18 @@
     const modeName = st.mode === 'global' ? '全局' : '精准';
     const guardText = st.killSwitch ? `${modeName}防漏已开` : '防漏未开';
     if (st.blocked) {
-      netHead.textContent = st.proxyUp ? '手动断网  已拦截直连' : '代理断开  已拦截直连';
-      netSub.textContent = `${modeName}阻断生效中  点恢复放行`;
+      netHead.textContent = st.proxyUp ? '手动暂停中  已按住防裸连' : '梯子断了  已按住防裸连';
+      netSub.textContent = st.mode === 'global' ? '全电脑暂停联网  点恢复松开' : '只停谷歌和浏览器  点恢复松开';
     } else if (heart === 'alert') {
-      netHead.textContent = '代理断开  小心裸连';
-      netSub.textContent = st.guardInstalled ? '点拉起启动代理  或点断网拦截' : '点配置授权后可自动断网防漏';
+      netHead.textContent = '梯子断了  小心裸连';
+      netSub.textContent = st.guardInstalled ? '点拉起重开梯子  或点断网按住' : '点配置授权后  断梯子会自动护着';
     } else if (heart === 'drift') {
-      netHead.textContent = `${st.countryName || st.country || '地区变化'}  偏离${st.expectedName || st.expectedCountry}`;
-      netSub.textContent = `${st.ip || '代理运行中'}  ${guardText}`;
+      netHead.textContent = `${st.countryName || st.country || '地区变了'}  偏离${st.expectedName || st.expectedCountry}`;
+      netSub.textContent = `${st.ip || '梯子开着'}  ${guardText}`;
     } else {
-      const place = st.countryName || st.country || (st.proxyUp ? '代理已连' : '等待检测');
+      const place = st.countryName || st.country || (st.proxyUp ? '梯子连着' : '正在查梯子');
       netHead.textContent = st.ip ? `${place}  ${st.ip}` : place;
-      netSub.textContent = `${st.proxyName || '代理'}运行中  ${guardText}`;
+      netSub.textContent = `${st.proxyName || '梯子'}开着  ${guardText}`;
     }
 
     nKill.textContent = st.blocked ? '恢复' : '断网';
