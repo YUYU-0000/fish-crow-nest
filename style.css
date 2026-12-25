@@ -254,6 +254,22 @@ html, body {
   gap: 4px;
 }
 
+/* 底部说明小木条，悬停按钮时显示，底边与左栏收起键齐平 */
+#tip {
+  position: absolute;
+  z-index: 22;
+  left: 5px; right: 5px; bottom: 4px;
+  padding: 4px 7px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text);
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+  pointer-events: none;
+}
+#tip[hidden] { display: none; }
+
 /* 底部提示小纸条，底边与左栏收起键齐平，点一下关掉 */
 #note {
   position: absolute;

@@ -317,7 +317,7 @@ try {
     exit 1
   }
 
-  $nonLoop = @('1.0.0.0-126.255.255.255','128.0.0.0-255.255.255.255','2000::-3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff')
+  $nonLoop = @('1.0.0.0-126.255.255.255','128.0.0.0-223.255.255.255','2000::-3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff')
   if ($mode -eq 'targeted') {
     $idx = 0
     foreach ($p in @($cmd.targets)) {
@@ -350,7 +350,11 @@ try {
 function createNetGuard(app, getWin) {
   const userData = () => app.getPath('userData');
   const cfgPath = () => path.join(userData(), 'net.json');
-  const guardDir = () => path.join(userData(), 'guard');
+  // 防漏脚本放在纯英文目录，避开 Windows PowerShell 与计划任务读中文目录乱码
+  const guardDir = () => {
+    const local = process.platform === 'win32' && process.env.LOCALAPPDATA;
+    return local ? path.join(local, 'fish-crow-nest-guard') : path.join(userData(), 'guard');
+  };
 
   const defaultCfg = {
     proxyExe: '',
@@ -403,8 +407,8 @@ function createNetGuard(app, getWin) {
     const dir = guardDir();
     fs.mkdirSync(dir, { recursive: true });
     const applyPath = path.join(dir, 'apply.ps1');
-    fs.writeFileSync(applyPath, APPLY_PS1, 'utf8');
-    const recoverCmd = path.join(dir, '恢复网络.cmd');
+    fs.writeFileSync(applyPath, '\uFEFF' + APPLY_PS1, 'utf8');
+    const recoverCmd = path.join(dir, 'recover-net.cmd');
     const cmdText = `@echo off\r\npowershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile -ExecutionPolicy Bypass -Command \\"Get-NetFirewallRule -Group FishCrowNestGuard -ErrorAction SilentlyContinue | Remove-NetFirewallRule; Set-NetFirewallProfile -Profile Domain,Public,Private -DefaultOutboundAction Allow\\"'"\r\n`;
     try { fs.writeFileSync(recoverCmd, cmdText, 'utf8'); } catch {}
     return applyPath;
@@ -412,9 +416,13 @@ function createNetGuard(app, getWin) {
 
   async function checkGuardInstalled() {
     if (process.platform !== 'win32') return false;
-    const r = await runFile('schtasks', ['/Query', '/TN', TASK_NAME]);
-    state.guardInstalled = r.ok;
-    return r.ok;
+    const applyPath = path.join(guardDir(), 'apply.ps1').toLowerCase();
+    const r = await runFile('powershell', [
+      '-NoProfile', '-WindowStyle', 'Hidden', '-Command',
+      `$t = Get-ScheduledTask -TaskName '${TASK_NAME}' -ErrorAction SilentlyContinue; if ($t) { ($t.Actions | ForEach-Object { $_.Arguments }) -join ' ' }`,
+    ]);
+    state.guardInstalled = r.ok && r.stdout.toLowerCase().includes(applyPath);
+    return state.guardInstalled;
   }
 
   async function syncGuardFirewallState() {
@@ -440,7 +448,7 @@ $pri = New-ScheduledTaskPrincipal -UserId '${user.replace(/'/g, "''")}' -LogonTy
 $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
 Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Settings $set -Force | Out-Null
 `;
-    fs.writeFileSync(installPath, installPs1, 'utf8');
+    fs.writeFileSync(installPath, '\uFEFF' + installPs1, 'utf8');
     const r = await runFile('powershell', [
       '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-Command',
       `Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "${installPath}"'`,
@@ -469,8 +477,8 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
     await checkGuardInstalled();
     if (state.guardInstalled) {
       const r = await runFile('schtasks', ['/Run', '/TN', TASK_NAME]);
-      if (!r.ok) return { ok: false, msg: '防漏助手没拉起来', state: snapshot() };
-      for (let i = 0; i < 25; i++) {
+      if (!r.ok) return { ok: false, msg: '防漏助手没拉起来，去配置里再点一次授权', state: snapshot() };
+      for (let i = 0; i < 75; i++) {
         await new Promise((res) => setTimeout(res, 200));
         try {
           const st = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
@@ -481,7 +489,7 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
           }
         } catch {}
       }
-      return { ok: false, msg: '防漏助手响应超时', state: snapshot() };
+      return { ok: false, msg: '防漏助手超时没回应，去配置里重新点一次授权试试', state: snapshot() };
     }
 
     if (!allowUacFallback) return { ok: false, msg: '请先在配置里点一次授权' };

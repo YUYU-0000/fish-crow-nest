@@ -183,8 +183,73 @@
   const net = document.getElementById('net');
   const netCfg = document.getElementById('netCfg');
   const log = document.getElementById('log');
+  const tip = document.getElementById('tip');
   const note = document.getElementById('note');
   note.onclick = () => { note.hidden = true; };
+
+  let hoverEl = null;
+  function tipTextFor(id) {
+    switch (id) {
+      case 'bNet': return '看现在的代理和地区，也能防断网裸连。';
+      case 'bLog': return '翻看小窝记下的小状况，空的就是好好的。';
+      case 'bManage': return '管小窝的置顶、开机自启、查更新和退出。';
+      case 'bFold': return '收起左侧木条，顺手把鱼缸下的柜子合上。';
+      case 'nRefresh': return '立刻重查一次本地代理和现在的出口地区。';
+      case 'nLaunch': return '代理没开的话，点一下我帮你直接拉起来。';
+      case 'nKill':
+        return lastNet && lastNet.blocked
+          ? '现在正拦着直连，点一下放行恢复联网。'
+          : '怕裸连时点这里，我先把直连给你拦住。';
+      case 'nCfg': return '调代理软件、锁地区、自动拉起和防漏开关。';
+      case 'cPick': return '选你的代理软件，已自动找好，平时不用动。';
+      case 'cPort': return '留空我会自己读你的系统代理，不用手填。';
+      case 'cLock':
+        return draftCfg && draftCfg.expectedCountry
+          ? '盯着这个国家，跳去别区爱心变蓝，再点取消。'
+          : '现在没盯地区，点一下锁住当前连着的国家。';
+      case 'cAuto': return '亮着时，开小窝若代理没开，我顺手拉起来。';
+      case 'cGuard': return '亮着时，代理断了我先拦直连，不让你裸连。';
+      case 'cMode':
+        return draftCfg && draftCfg.killMode === 'global'
+          ? '全局挡掉除代理外所有联网，点一下切精准。'
+          : '精准只拦常用程序和浏览器，点一下切全局。';
+      case 'cAuth':
+        return lastNet && lastNet.guardInstalled
+          ? '防漏助手已经放行好，开关断网都静默生效。'
+          : '点一次放行防漏助手，以后开关断网不弹框。';
+      case 'cBack': return '不改了，退回去看现在的网络状态。';
+      case 'cSave': return '把刚调好的设置存到你这台电脑上。';
+      case 'pPin': return '亮着时小窝浮在最上层，不会被别处挡住。';
+      case 'pAuto': return '亮着时开机自动打开小窝，不用每次手点。';
+      case 'pUpdate': return '查有没有新版小窝，有的话自动下完重开。';
+      case 'pQuit': return '先把小窝关掉，放心，不会把你网络锁住。';
+      default: return '';
+    }
+  }
+  function refreshTip() {
+    if (!hoverEl || !note.hidden) { tip.hidden = true; return; }
+    const txt = tipTextFor(hoverEl.id);
+    if (!txt) { tip.hidden = true; return; }
+    tip.textContent = txt;
+    tip.hidden = false;
+  }
+  function bindTips() {
+    const ids = [
+      'bNet', 'bLog', 'bManage', 'bFold',
+      'nRefresh', 'nLaunch', 'nKill', 'nCfg',
+      'cPick', 'cPort', 'cLock', 'cAuto', 'cGuard', 'cMode', 'cAuth', 'cBack', 'cSave',
+      'pPin', 'pAuto', 'pUpdate', 'pQuit',
+    ];
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      el.addEventListener('mouseenter', () => { hoverEl = el; refreshTip(); });
+      el.addEventListener('mouseleave', () => { if (hoverEl === el) { hoverEl = null; refreshTip(); } });
+      el.addEventListener('focus', () => { hoverEl = el; refreshTip(); });
+      el.addEventListener('blur', () => { if (hoverEl === el) { hoverEl = null; refreshTip(); } });
+    }
+  }
+  bindTips();
 
   const panels = [manage, net, netCfg, log];
   function syncBarActive() {
@@ -197,9 +262,12 @@
       if (p !== except) p.hidden = true;
     }
     if (except !== log) document.getElementById('logClear').textContent = '清空';
+    hoverEl = null;
+    tip.hidden = true;
     syncBarActive();
   }
   function showNote(msg) {
+    tip.hidden = true;
     note.textContent = msg;
     note.hidden = false;
   }
@@ -341,12 +409,12 @@
     nKill.textContent = st.blocked ? '恢复' : '断网';
     nKill.classList.toggle('warn', !!st.blocked);
     nKill.classList.toggle('on', !st.blocked && !!st.killSwitch);
+    refreshTip();
   }
 
   function renderCfgDraft() {
     if (!draftCfg) return;
     cExe.textContent = shortExe(draftCfg.proxyExe);
-    cExe.title = draftCfg.proxyExe || '';
     cPort.value = draftCfg.proxyUrl || '';
     const lockLabel = draftCfg.expectedCountry ? (draftCfg.expectedName || draftCfg.expectedCountry) : '不限';
     cLock.textContent = lockLabel.length > 2 ? lockLabel.slice(0, 2) : lockLabel;
@@ -358,6 +426,7 @@
     const authed = !!(lastNet && lastNet.guardInstalled);
     cAuth.textContent = authed ? '已授' : '授权';
     cAuth.classList.toggle('on', authed);
+    refreshTip();
   }
 
   function openNet() {
