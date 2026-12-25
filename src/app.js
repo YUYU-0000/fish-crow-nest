@@ -201,7 +201,9 @@
           ? '现在正拦着直连，点一下放行恢复联网。'
           : '怕裸连时点这里，我先把直连给你拦住。';
       case 'nCfg': return '调代理软件、锁地区、自动拉起和防漏开关。';
+      case 'cRowExe':
       case 'cPick': return '选你的代理软件，已自动找好，平时不用动。';
+      case 'cRowPort':
       case 'cPort': return '留空我会自己读你的系统代理，不用手填。';
       case 'cLock':
         return draftCfg && draftCfg.expectedCountry
@@ -227,7 +229,7 @@
     }
   }
   function refreshTip() {
-    if (!hoverEl || !note.hidden) { tip.hidden = true; return; }
+    if (!hoverEl) { tip.hidden = true; return; }
     const txt = tipTextFor(hoverEl.id);
     if (!txt) { tip.hidden = true; return; }
     tip.textContent = txt;
@@ -237,7 +239,7 @@
     const ids = [
       'bNet', 'bLog', 'bManage', 'bFold',
       'nRefresh', 'nLaunch', 'nKill', 'nCfg',
-      'cPick', 'cPort', 'cLock', 'cAuto', 'cGuard', 'cMode', 'cAuth', 'cBack', 'cSave',
+      'cRowExe', 'cPick', 'cRowPort', 'cPort', 'cLock', 'cAuto', 'cGuard', 'cMode', 'cAuth', 'cBack', 'cSave',
       'pPin', 'pAuto', 'pUpdate', 'pQuit',
     ];
     for (const id of ids) {
@@ -266,10 +268,14 @@
     tip.hidden = true;
     syncBarActive();
   }
-  function showNote(msg) {
-    tip.hidden = true;
+  let noteTimer = null;
+  function showNote(msg, autoHideMs = 4500) {
+    if (noteTimer) { clearTimeout(noteTimer); noteTimer = null; }
     note.textContent = msg;
     note.hidden = false;
+    if (autoHideMs > 0) {
+      noteTimer = setTimeout(() => { note.hidden = true; noteTimer = null; }, autoHideMs);
+    }
   }
 
   // 左侧工具栏与鱼缸下推拉小木柜联动（纯 GPU 位移滑出，小屋纹丝不动）
@@ -408,7 +414,7 @@
 
     nKill.textContent = st.blocked ? '恢复' : '断网';
     nKill.classList.toggle('warn', !!st.blocked);
-    nKill.classList.toggle('on', !st.blocked && !!st.killSwitch);
+    nKill.classList.remove('on');
     refreshTip();
   }
 

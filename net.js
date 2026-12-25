@@ -281,13 +281,14 @@ async function fetchExitGeo(proxyHost, proxyPort) {
   return { ok: false };
 }
 
-// 写入本机防漏防火墙脚本（只存在 userData/guard 里，严格校验参数）
+// 写入本机防漏防火墙脚本（用系统原生 HNetCfg.FwPolicy2 COM 毫秒级生效，无 BOM 输出 state.json）
 const APPLY_PS1 = `$ErrorActionPreference = 'Stop'
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $cmdPath = Join-Path $dir 'cmd.json'
 $statePath = Join-Path $dir 'state.json'
-if (-not (Test-Path $cmdPath)) { exit 0 }
-$cmd = Get-Content -LiteralPath $cmdPath -Raw -Encoding UTF8 | ConvertFrom-Json
+if (-not (Test-Path -LiteralPath $cmdPath)) { exit 0 }
+$rawCmd = [System.IO.File]::ReadAllText($cmdPath, [System.Text.Encoding]::UTF8).TrimStart([char]0xFEFF)
+$cmd = $rawCmd | ConvertFrom-Json
 $action = [string]$cmd.action
 $mode = if ($cmd.mode -eq 'global') { 'global' } else { 'targeted' }
 $reqId = [string]$cmd.reqId
@@ -301,12 +302,19 @@ function Write-State([bool]$blocked, [string]$errMsg) {
     error = $errMsg
     at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
   }
-  ($obj | ConvertTo-Json -Compress) | Set-Content -LiteralPath $statePath -Encoding UTF8
+  $json = ($obj | ConvertTo-Json -Compress)
+  [System.IO.File]::WriteAllText($statePath, $json, [System.Text.UTF8Encoding]::new($false))
 }
 
 try {
-  Get-NetFirewallRule -Group 'FishCrowNestGuard' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
-  Set-NetFirewallProfile -Profile Domain,Public,Private -DefaultOutboundAction Allow -ErrorAction SilentlyContinue
+  $fw = New-Object -ComObject HNetCfg.FwPolicy2
+  $oldNames = @($fw.Rules | Where-Object { $_.Grouping -eq 'FishCrowNestGuard' } | ForEach-Object { $_.Name })
+  foreach ($n in $oldNames) {
+    try { $fw.Rules.Remove($n) } catch {}
+  }
+  foreach ($prof in @(1, 2, 4)) {
+    try { $fw.DefaultOutboundAction($prof) = 1 } catch {}
+  }
 
   if ($action -eq 'unblock') {
     Write-State $false ''
@@ -317,14 +325,23 @@ try {
     exit 1
   }
 
-  $nonLoop = @('1.0.0.0-126.255.255.255','128.0.0.0-223.255.255.255','2000::-3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff')
+  $nonLoop = '1.0.0.0-126.255.255.255,128.0.0.0-223.255.255.255,2000::-3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff'
   if ($mode -eq 'targeted') {
     $idx = 0
     foreach ($p in @($cmd.targets)) {
       $s = [string]$p
       if ($s -and $s.ToLower().EndsWith('.exe') -and (Test-Path -LiteralPath $s)) {
         $idx++
-        New-NetFirewallRule -Group 'FishCrowNestGuard' -DisplayName "FishCrowNest-Block-$idx" -Direction Outbound -Action Block -Program $s -RemoteAddress $nonLoop -Profile Any -Enabled True | Out-Null
+        $rule = New-Object -ComObject HNetCfg.FWRule
+        $rule.Name = "FishCrowNest-Block-$idx"
+        $rule.Grouping = 'FishCrowNestGuard'
+        $rule.Direction = 2
+        $rule.Action = 0
+        $rule.ApplicationName = $s
+        $rule.RemoteAddresses = $nonLoop
+        $rule.Profiles = 0x7FFFFFFF
+        $rule.Enabled = $true
+        $fw.Rules.Add($rule)
       }
     }
     Write-State $true ''
@@ -334,11 +351,29 @@ try {
       $s = [string]$p
       if ($s -and $s.ToLower().EndsWith('.exe') -and (Test-Path -LiteralPath $s)) {
         $idx++
-        New-NetFirewallRule -Group 'FishCrowNestGuard' -DisplayName "FishCrowNest-Allow-$idx" -Direction Outbound -Action Allow -Program $s -Profile Any -Enabled True | Out-Null
+        $rule = New-Object -ComObject HNetCfg.FWRule
+        $rule.Name = "FishCrowNest-Allow-$idx"
+        $rule.Grouping = 'FishCrowNestGuard'
+        $rule.Direction = 2
+        $rule.Action = 1
+        $rule.ApplicationName = $s
+        $rule.Profiles = 0x7FFFFFFF
+        $rule.Enabled = $true
+        $fw.Rules.Add($rule)
       }
     }
-    New-NetFirewallRule -Group 'FishCrowNestGuard' -DisplayName 'FishCrowNest-Allow-Loopback' -Direction Outbound -Action Allow -RemoteAddress @('127.0.0.0/8','::1') -Profile Any -Enabled True | Out-Null
-    Set-NetFirewallProfile -Profile Domain,Public,Private -DefaultOutboundAction Block
+    $loopRule = New-Object -ComObject HNetCfg.FWRule
+    $loopRule.Name = 'FishCrowNest-Allow-Loopback'
+    $loopRule.Grouping = 'FishCrowNestGuard'
+    $loopRule.Direction = 2
+    $loopRule.Action = 1
+    $loopRule.RemoteAddresses = '127.0.0.0/8,::1'
+    $loopRule.Profiles = 0x7FFFFFFF
+    $loopRule.Enabled = $true
+    $fw.Rules.Add($loopRule)
+    foreach ($prof in @(1, 2, 4)) {
+      $fw.DefaultOutboundAction($prof) = 0
+    }
     Write-State $true ''
   }
 } catch {
@@ -425,16 +460,24 @@ function createNetGuard(app, getWin) {
     return state.guardInstalled;
   }
 
+  function readJsonFile(p) {
+    try {
+      return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+    } catch {
+      return null;
+    }
+  }
+
   async function syncGuardFirewallState() {
     if (process.platform !== 'win32') return;
-    const stFile = path.join(guardDir(), 'state.json');
-    try {
-      const saved = JSON.parse(fs.readFileSync(stFile, 'utf8'));
-      if (saved && typeof saved.blocked === 'boolean') state.blocked = saved.blocked;
-    } catch {}
-    const r = await runFile('netsh', ['advfirewall', 'firewall', 'show', 'rule', 'name=FishCrowNest-Block-1']);
-    if (r.ok && /FishCrowNest-Block-1/i.test(r.stdout)) state.blocked = true;
-    else if (!r.ok && cfg.killMode !== 'global') state.blocked = false;
+    const saved = readJsonFile(path.join(guardDir(), 'state.json'));
+    if (saved && typeof saved.blocked === 'boolean') state.blocked = saved.blocked;
+    const r = await runFile('powershell', [
+      '-NoProfile', '-WindowStyle', 'Hidden', '-Command',
+      "$fw = New-Object -ComObject HNetCfg.FwPolicy2; @($fw.Rules | Where-Object { $_.Grouping -eq 'FishCrowNestGuard' }).Count",
+    ]);
+    const cnt = parseInt((r.stdout || '').trim(), 10);
+    if (Number.isFinite(cnt)) state.blocked = cnt > 0;
   }
 
   async function installGuardTask() {
@@ -478,16 +521,14 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
     if (state.guardInstalled) {
       const r = await runFile('schtasks', ['/Run', '/TN', TASK_NAME]);
       if (!r.ok) return { ok: false, msg: '防漏助手没拉起来，去配置里再点一次授权', state: snapshot() };
-      for (let i = 0; i < 75; i++) {
-        await new Promise((res) => setTimeout(res, 200));
-        try {
-          const st = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-          if (st.reqId === reqId) {
-            state.blocked = !!st.blocked;
-            emit();
-            return st.ok ? { ok: true, state: snapshot() } : { ok: false, msg: st.error || '防火墙规则没生效', state: snapshot() };
-          }
-        } catch {}
+      for (let i = 0; i < 60; i++) {
+        await new Promise((res) => setTimeout(res, 150));
+        const st = readJsonFile(stateFile);
+        if (st && st.reqId === reqId) {
+          state.blocked = !!st.blocked;
+          emit();
+          return st.ok ? { ok: true, state: snapshot() } : { ok: false, msg: st.error || '防火墙规则没生效', state: snapshot() };
+        }
       }
       return { ok: false, msg: '防漏助手超时没回应，去配置里重新点一次授权试试', state: snapshot() };
     }
@@ -497,14 +538,12 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
       '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-Command',
       `Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "${applyPath}"'`,
     ], { timeout: 30000 });
-    try {
-      const st = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-      if (st.reqId === reqId && st.ok) {
-        state.blocked = !!st.blocked;
-        emit();
-        return { ok: true, state: snapshot() };
-      }
-    } catch {}
+    const st = readJsonFile(stateFile);
+    if (st && st.reqId === reqId && st.ok) {
+      state.blocked = !!st.blocked;
+      emit();
+      return { ok: true, state: snapshot() };
+    }
     return { ok: false, msg: r.ok ? '防火墙没改动' : '取消了管理员授权', state: snapshot() };
   }
 
