@@ -8,24 +8,81 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <canvas id="room" width="120" height="90"></canvas>
-  <div id="menu" hidden>
-    <button id="mPin">置顶</button>
-    <button id="mAuto">自启</button>
-    <button id="mUpdate">更新</button>
-    <button id="mLog">记录</button>
-    <button id="mQuit">退出</button>
-  </div>
-  <div id="note" hidden></div>
-  <div id="log" hidden>
-    <div id="logList"></div>
-    <div id="logBar">
-      <button id="logPrev">上页</button>
-      <button id="logNext">下页</button>
-      <button id="logCopy">复制</button>
-      <button id="logClear">清空</button>
-      <button id="logClose">收起</button>
-    </div>
+  <div id="shell">
+    <aside id="bar" hidden>
+      <div id="barTop">
+        <button id="bNet" class="barBtn" title="网络"><canvas width="11" height="11"></canvas></button>
+        <button id="bLog" class="barBtn" title="记录"><canvas width="11" height="11"></canvas></button>
+        <button id="bManage" class="barBtn" title="管理"><canvas width="11" height="11"></canvas></button>
+      </div>
+      <button id="bFold" class="barFold" title="收起"><canvas width="7" height="7"></canvas></button>
+    </aside>
+    <main id="stage">
+      <canvas id="room" width="120" height="90"></canvas>
+      <div id="menu" hidden>
+        <button id="mNet">网络</button>
+        <button id="mLog">记录</button>
+        <button id="mPin">置顶</button>
+        <button id="mAuto">自启</button>
+        <button id="mUpdate">更新</button>
+        <button id="mQuit">退出</button>
+      </div>
+      <div id="manage" class="panel" hidden>
+        <div class="panelGrid">
+          <button id="pPin">置顶</button>
+          <button id="pAuto">自启</button>
+          <button id="pUpdate">更新</button>
+          <button id="pQuit">退出</button>
+        </div>
+      </div>
+      <div id="net" class="panel" hidden>
+        <div id="netBox" class="cardBox">
+          <div id="netHead" class="cardHead">正在查网络</div>
+          <div id="netSub" class="cardSub">等待检测本地代理</div>
+        </div>
+        <div class="panelBar">
+          <button id="nRefresh">刷新</button>
+          <button id="nLaunch">拉起</button>
+          <button id="nKill">断网</button>
+          <button id="nCfg">配置</button>
+        </div>
+      </div>
+      <div id="netCfg" class="panel" hidden>
+        <div class="cfgRows">
+          <div class="cfgRow">
+            <span class="cfgLab">代理</span>
+            <span id="cExe" class="cfgVal">未找到</span>
+            <button id="cPick" class="cfgMini">选档</button>
+          </div>
+          <div class="cfgRow">
+            <span class="cfgLab">端口</span>
+            <input id="cPort" class="cfgIn" type="text" placeholder="自动读取系统代理">
+            <button id="cLock" class="cfgMini">锁区</button>
+          </div>
+          <div class="cfgToggles">
+            <button id="cAuto">自启</button>
+            <button id="cGuard">防漏</button>
+            <button id="cMode">精准</button>
+            <button id="cAuth">授权</button>
+          </div>
+        </div>
+        <div class="panelBar">
+          <button id="cBack">返回</button>
+          <button id="cSave">保存</button>
+        </div>
+      </div>
+      <div id="note" hidden></div>
+      <div id="log" hidden>
+        <div id="logList"></div>
+        <div id="logBar">
+          <button id="logPrev">上页</button>
+          <button id="logNext">下页</button>
+          <button id="logCopy">复制</button>
+          <button id="logClear">清空</button>
+          <button id="logClose">收起</button>
+        </div>
+      </div>
+    </main>
   </div>
   <script src="src/core.js"></script>
   <script src="src/world.js"></script>

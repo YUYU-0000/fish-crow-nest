@@ -4,8 +4,12 @@
   --line: #2a1a10;
   --hi: #8a6248;
   --text: #f6e7d2;
+  --dim: #ceb89c;
   --gold: #ffcf4a;
+  --sky: #8fd2f5;
   --red: #a8324a;
+  --red-hi: #ca4e66;
+  --alert: #f87e8e;
 }
 * { box-sizing: border-box; }
 
@@ -21,6 +25,69 @@ html, body {
 }
 body { border: 3px solid var(--line); }
 
+#shell {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+/* 左侧整条木头工具栏，收起时完全隐藏 */
+#bar {
+  width: 42px;
+  flex: 0 0 42px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 6px;
+  background: var(--wood-light);
+  border-right: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+#bar[hidden] { display: none; }
+#barTop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.barBtn, .barFold {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+.barBtn { width: 32px; height: 32px; }
+.barFold { width: 32px; height: 22px; }
+.barBtn:hover, .barFold:hover { background: var(--hi); }
+.barBtn.on { background: var(--hi); }
+.barBtn.alert {
+  background: var(--red);
+  box-shadow: inset 1px 1px 0 var(--red-hi);
+}
+.barBtn.alert:hover { background: var(--red-hi); }
+.barBtn canvas {
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated;
+}
+.barFold canvas {
+  width: 14px;
+  height: 14px;
+  image-rendering: pixelated;
+}
+
+#stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
 #room {
   display: block;
   width: 100%;
@@ -31,10 +98,12 @@ body { border: 3px solid var(--line); }
 }
 #room:active { cursor: grabbing; }
 #room.edge { cursor: move; }
+#room.point { cursor: pointer; }
 
 /* 右键木头方块菜单 */
 #menu {
-  position: fixed;
+  position: absolute;
+  z-index: 20;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -60,9 +129,140 @@ body { border: 3px solid var(--line); }
 #menu button.on { color: var(--gold); }
 #mQuit:hover { background: var(--red); }
 
+/* 工具栏弹出的木头卡片 */
+.panel {
+  position: absolute;
+  z-index: 15;
+  left: 8px;
+  right: 8px;
+  top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  background: var(--wood-light);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+.panel[hidden] { display: none; }
+
+#manage {
+  left: 8px;
+  right: auto;
+  top: 82px;
+  width: 124px;
+}
+.panelGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.panel button, .panelBar button {
+  height: 24px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+.panel button:hover, .panelBar button:hover { background: var(--hi); }
+.panel button:disabled { color: var(--hi); cursor: default; background: var(--wood); }
+.panel button.on { color: var(--gold); }
+.panel button.warn { color: var(--alert); }
+#pQuit:hover { background: var(--red); }
+
+.cardBox {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+.cardHead {
+  font-size: 12px;
+  font-weight: bold;
+  color: var(--gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cardHead.drift { color: var(--sky); }
+.cardHead.alert { color: var(--alert); }
+.cardSub {
+  font-size: 11px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cardSub.dim { color: var(--dim); }
+
+.panelBar {
+  display: flex;
+  gap: 4px;
+}
+.panelBar button { flex: 1; }
+
+/* 网络本地配置卡片 */
+.cfgRows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cfgRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 5px;
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+.cfgLab {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--dim);
+}
+.cfgVal {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cfgIn {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  padding: 0 4px;
+  font: 11px/1.2 inherit;
+  color: var(--text);
+  background: var(--line);
+  border: 1px solid var(--hi);
+  outline: none;
+}
+.cfgIn::placeholder { color: var(--hi); }
+.cfgMini {
+  flex: 0 0 38px;
+  height: 20px !important;
+  font-size: 11px !important;
+}
+.cfgToggles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
 /* 底部提示小纸条，点一下关掉 */
 #note {
-  position: fixed;
+  position: absolute;
+  z-index: 25;
   left: 8px; right: 8px; bottom: 8px;
   max-height: 60%;
   overflow: auto;
@@ -82,7 +282,8 @@ body { border: 3px solid var(--line); }
 
 /* 记录纸条，一页三条翻页看，不出滚动条 */
 #log {
-  position: fixed;
+  position: absolute;
+  z-index: 15;
   left: 8px; right: 8px; top: 8px;
   display: flex;
   flex-direction: column;

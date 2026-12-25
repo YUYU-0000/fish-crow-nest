@@ -18,6 +18,8 @@
 
   const CURTAIN = { x0: 3, x1: 47, y0: 3, y1: 27 };
   const LAMP_HIT = { x0: 52, x1: 67, y0: 16, y1: 35 };
+  const CABINET_HIT = { x0: 12, x1: 38, y0: 53, y1: 63 };
+  const HEART_HIT = { x0: 92, x1: 111, y0: 12, y1: 27 };
   const inside = (r, x, y) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
 
   Nest.BOWL = { x: 25, y: 39, r: 11 };
@@ -36,8 +38,55 @@
 
   Nest.inNestCatch = (x, yBefore, yNow) => x >= 90 && x <= 113 && yBefore < 57 && yNow >= 57;
 
-  const room = { curt: 'open', lamp: 'on', time: null, prev: null, fade: 1, fadeDur: 1, darkFor: 0 };
+  const room = {
+    curt: 'open', lamp: 'on', time: null, prev: null, fade: 1, fadeDur: 1, darkFor: 0,
+    cabinet: false, cabFade: 0, heartState: 'normal',
+  };
   const roomName = () => `room_${room.time}_${room.curt}_${room.lamp}`;
+
+  // 鱼缸下推拉小木柜拉开后的内部画面（左门滑到右侧，露出火漆小信封与金小戒）
+  const CABINET_ART = {
+    rows: [
+      'ttttttttttdBHHHHHHHHHH',
+      'bbbbbbbbbbdBLDDDDDDDDD',
+      'bEFFFEbbbbdBKLDKDDDDDD',
+      'bFEWEFbYGbdBLDDDDDDDDD',
+      'sFFFFFsyYsdBLDDDDDDDDD',
+    ],
+    pal: {
+      t: '#27140B', b: '#3B2114', s: '#51311E', d: '#2E190E',
+      B: '#6A4228', K: '#E8C27A', H: '#6A4228', D: '#8A5A38',
+      L: '#A6724A', F: '#F6E7D2', E: '#DFCBAF', W: '#F07A8E',
+      Y: '#FFCF4A', G: '#FFF4C2', y: '#D69B32',
+    },
+  };
+  // 墙上相框爱心不同网络状态的贴图
+  const HEART_ART = {
+    drift: {
+      rows: [
+        'CCCCCCCCCCC',
+        'CSCooCooCCC',
+        'CCoPPoPPoCC',
+        'CCoPPPPPoCC',
+        'CCCoPPPoCCC',
+        'CCCCoPoCCCS',
+        'CCCCCCCCCCC',
+      ],
+      pal: { C: '#F6E7CC', o: '#2B5B7D', P: '#7CC0E8', S: '#FFE27A' },
+    },
+    alert: {
+      rows: [
+        'CCCCCCCCCCC',
+        'CCCooCooCCC',
+        'CCoWWoWWoCC',
+        'CCoWWWWWoCC',
+        'CCCoWWWoCCC',
+        'CCCCoWoCCCC',
+        'CCCCCCCCCCC',
+      ],
+      pal: { C: '#F6E7CC', o: '#8A7A6C', W: '#FFFFFF' },
+    },
+  };
 
   function changeRoom(apply, dur) {
     const before = roomName();
@@ -53,6 +102,11 @@
     if (room.time === null) room.time = t;
     if (t !== room.time) changeRoom(() => { room.time = t; }, TIME_FADE);
     if (room.fade < 1) room.fade = Math.min(1, room.fade + dt / room.fadeDur);
+    const cabGoal = room.cabinet ? 1 : 0;
+    if (room.cabFade !== cabGoal) {
+      const step = dt / CLICK_FADE;
+      room.cabFade = cabGoal > room.cabFade ? Math.min(1, room.cabFade + step) : Math.max(0, room.cabFade - step);
+    }
     // 白天拉着窗帘太久，乌鸦会自己去拽开
     room.darkFor = room.curt === 'closed' && ['morning', 'day', 'dusk'].includes(room.time) ? room.darkFor + dt : 0;
   };
@@ -66,7 +120,24 @@
       room.setLamp(room.lamp === 'on' ? 'off' : 'on', CLICK_FADE);
       return true;
     }
+    if (inside(CABINET_HIT, x, y)) {
+      room.setCabinet(!room.cabinet);
+      Nest.onCabinetToggle?.(room.cabinet);
+      return true;
+    }
+    if (inside(HEART_HIT, x, y)) {
+      Nest.onHeartClick?.();
+      return true;
+    }
     return false;
+  };
+
+  room.setCabinet = (open, instant = false) => {
+    room.cabinet = !!open;
+    if (instant) room.cabFade = room.cabinet ? 1 : 0;
+  };
+  room.setHeartState = (state) => {
+    room.heartState = state === 'drift' || state === 'alert' ? state : 'normal';
   };
 
   room.setLamp = (lamp, fade, by = 'user') => {
@@ -84,6 +155,16 @@
     }
     ctx.drawImage(Nest.img[roomName()], 0, 0);
     ctx.globalAlpha = 1;
+    const look = `${room.time}_${room.curt}_${room.lamp}`;
+    if (room.cabFade > 0) {
+      ctx.globalAlpha = room.cabFade;
+      ctx.drawImage(litSprite('cabinet_open', CABINET_ART, 14, 54, look), 14, 54);
+      ctx.globalAlpha = 1;
+    }
+    const heartArt = HEART_ART[room.heartState];
+    if (heartArt) {
+      ctx.drawImage(litSprite(`heart_${room.heartState}`, heartArt, 96, 16, look), 96, 16);
+    }
   };
 
   room.drawBasketFront = (ctx, bg) => {
@@ -376,7 +457,7 @@
     glint = Math.max(0, glint - dt);
   }
   function drawFrame(ctx) {
-    if (!glint) return;
+    if (!glint || room.heartState === 'alert') return;
     dot(ctx, 100, 18, '#FFFFFF');
     if (glint > 0.15) for (const [x, y] of [[104, 15], [103, 16], [105, 16], [104, 17]]) dot(ctx, x, y, '#FFF6C8');
   }

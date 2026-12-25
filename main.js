@@ -1,19 +1,24 @@
-// 主程序，负责开窗口，记住位置，置顶，开机自启和自动更新。
-const { app, BrowserWindow, ipcMain, screen, powerMonitor, clipboard } = require('electron');
+// 主程序，负责开窗口，记住位置与侧边栏状态，置顶，开机自启，本地代理看护和自动更新。
+const { app, BrowserWindow, ipcMain, screen, powerMonitor, clipboard, dialog } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
+const { createNetGuard } = require('./net');
 
 const APP_ID = 'com.fishcrownest.app';
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
-// 画面两百八十八乘二百一十六，加上外框八像素
-const W = 288 + 8;
+// 画面两百八十八乘二百一十六，加上外框八像素；展开左侧工具栏多四十二像素
+const BASE_W = 288 + 8;
+const BAR_W = 42;
 const H = 216 + 8;
 
 let win = null;
+let sidebarOpen = false;
+let netGuard = null;
+const curW = () => (sidebarOpen ? BASE_W + BAR_W : BASE_W);
 
-// 记住窗口上次放在哪和是否置顶
+// 记住窗口上次放在哪、是否置顶和工具栏开合
 const prefsFile = () => path.join(app.getPath('userData'), 'window.json');
 function loadPrefs() {
   try { return JSON.parse(fs.readFileSync(prefsFile(), 'utf8')); } catch { return {}; }
@@ -23,20 +28,37 @@ function savePrefs(patch) {
 }
 
 // 第一次打开放主屏幕右下角，跑出屏幕就挪回来
-function corner() {
+function corner(w = curW()) {
   const { workArea: a } = screen.getPrimaryDisplay();
-  return { x: a.x + a.width - W - 24, y: a.y + a.height - H - 24 };
+  return { x: a.x + a.width - w - 24, y: a.y + a.height - H - 24 };
 }
-const onScreen = (x, y) => screen.getAllDisplays().some(({ workArea: b }) =>
-  x + 40 > b.x && x < b.x + b.width - 40 && y >= b.y && y < b.y + b.height - 20);
-const startPos = (prefs) => (prefs.x != null && onScreen(prefs.x, prefs.y) ? { x: prefs.x, y: prefs.y } : corner());
+const onScreen = (x, y, w = curW()) => screen.getAllDisplays().some(({ workArea: b }) =>
+  x + w > b.x + 40 && x < b.x + b.width - 40 && y >= b.y && y < b.y + b.height - 20);
+const startPos = (prefs, w) => (prefs.x != null && onScreen(prefs.x, prefs.y, w) ? { x: prefs.x, y: prefs.y } : corner(w));
 
 function keepOnScreen() {
+  const w = curW();
   const [x, y] = win.getPosition();
-  if (onScreen(x, y)) return;
-  const c = corner();
-  win.setBounds({ ...c, width: W, height: H });
+  if (onScreen(x, y, w)) return;
+  const c = corner(w);
+  win.setBounds({ ...c, width: w, height: H });
   savePrefs(c);
+}
+
+// 展开左侧栏时往左扩，保证小屋贴在桌面原位不动
+function setSidebarOpen(open) {
+  const next = !!open;
+  if (next === sidebarOpen) return sidebarOpen;
+  sidebarOpen = next;
+  savePrefs({ sidebarOpen });
+  if (!win || win.isDestroyed()) return sidebarOpen;
+  const [x, y] = win.getPosition();
+  const disp = screen.getDisplayNearestPoint({ x, y });
+  const a = disp.workArea;
+  const nx = next ? Math.max(a.x, x - BAR_W) : Math.min(a.x + a.width - BASE_W, x + BAR_W);
+  win.setBounds({ x: Math.round(nx), y, width: curW(), height: H });
+  savePrefs({ x: Math.round(nx), y, sidebarOpen });
+  return sidebarOpen;
 }
 
 // 置顶开关
@@ -61,10 +83,12 @@ function reveal(focus) {
 
 function createWindow() {
   const prefs = loadPrefs();
+  sidebarOpen = !!prefs.sidebarOpen;
+  const w = curW();
   const iconFile = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
   win = new BrowserWindow({
-    ...startPos(prefs),
-    width: W,
+    ...startPos(prefs, w),
+    width: w,
     height: H,
     useContentSize: true,
     frame: false,
@@ -107,7 +131,7 @@ function watchScreen() {
   screen.on('display-metrics-changed', later);
 }
 
-// 按住四边拖着窗口走
+// 按住四边或侧栏空白拖着窗口走
 let grab = null;
 ipcMain.on('win:grab', (_e, sx, sy) => {
   if (!win || win.isDestroyed()) return;
@@ -119,7 +143,7 @@ ipcMain.on('win:drag', (_e, sx, sy) => {
   win.setBounds({
     x: Math.round(grab.x + sx - grab.sx),
     y: Math.round(grab.y + sy - grab.sy),
-    width: W,
+    width: curW(),
     height: H,
   });
 });
@@ -131,7 +155,9 @@ ipcMain.on('win:release', () => {
   savePrefs({ x, y });
 });
 
-// 右键菜单和剪贴板
+// 工具栏开合、右键菜单和剪贴板
+ipcMain.handle('win:getSidebar', () => sidebarOpen);
+ipcMain.handle('win:setSidebar', (_e, open) => setSidebarOpen(open));
 ipcMain.handle('win:isPinned', () => pinned);
 ipcMain.handle('win:togglePin', () => {
   setPinned(!pinned);
@@ -140,6 +166,23 @@ ipcMain.handle('win:togglePin', () => {
 });
 ipcMain.on('app:quit', () => app.quit());
 ipcMain.handle('app:copy', (_e, text) => { clipboard.writeText(String(text)); return true; });
+
+// 网络状态、拉起代理、防漏拦截和本地配置
+ipcMain.handle('net:state', () => (netGuard ? netGuard.snapshot() : null));
+ipcMain.handle('net:refresh', () => (netGuard ? netGuard.checkNow(true) : null));
+ipcMain.handle('net:launch', () => (netGuard ? netGuard.launchProxy() : { ok: false, msg: '还没初始化' }));
+ipcMain.handle('net:setBlock', (_e, on) => (netGuard ? netGuard.setManualBlock(!!on) : { ok: false, msg: '还没初始化' }));
+ipcMain.handle('net:saveConfig', (_e, patch) => (netGuard ? netGuard.saveConfig(patch || {}) : null));
+ipcMain.handle('net:installGuard', () => (netGuard ? netGuard.installGuardTask() : { ok: false, msg: '还没初始化' }));
+ipcMain.handle('net:pickExe', async () => {
+  if (!win || win.isDestroyed()) return '';
+  const r = await dialog.showOpenDialog(win, {
+    title: '选择代理程序',
+    properties: ['openFile'],
+    filters: [{ name: '程序', extensions: ['exe'] }],
+  });
+  return r.canceled || !r.filePaths.length ? '' : r.filePaths[0];
+});
 
 // 开机自启
 const login = () => (app.isPackaged ? { path: process.execPath } : { path: process.execPath, args: [__dirname] });
@@ -209,12 +252,15 @@ ipcMain.handle('app:update', () => {
 const UPDATED = '--updated';
 function start() {
   app.on('second-instance', () => { if (win) { reveal(true); win.focus(); } });
+  app.on('before-quit', () => { if (netGuard) netGuard.dispose(); });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(() => {
     setupUpdater();
     syncAutoStart();
+    netGuard = createNetGuard(app, () => win);
     createWindow();
     watchScreen();
+    netGuard.start().catch(() => {});
   });
 }
 function claim(triesLeft) {
