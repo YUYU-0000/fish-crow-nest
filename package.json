@@ -1,7 +1,7 @@
 {
   "name": "fish-crow-nest",
   "productName": "小窝",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "author": "YUYU-0000",
   "description": "小鱼和乌鸦的桌面小窝",
   "main": "main.js",

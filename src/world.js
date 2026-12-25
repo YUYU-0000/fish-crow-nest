@@ -44,19 +44,34 @@
   };
   const roomName = () => `room_${room.time}_${room.curt}_${room.lamp}`;
 
-  // 鱼缸下推拉小木柜拉开后的内部画面（左门滑到右侧，露出火漆小信封与金小戒）
-  const CABINET_ART = {
+  // 鱼缸下推拉小木柜（靠中间对称竖金拉手；拉开时左门滑到右门后，右门原地不动）
+  const CABINET_CLOSED_ART = {
     rows: [
-      'ttttttttttdBHHHHHHHHHH',
-      'bbbbbbbbbbdBLDDDDDDDDD',
-      'bEFFFEbbbbdBKLDKDDDDDD',
-      'bFEWEFbYGbdBLDDDDDDDDD',
-      'sFFFFFsyYsdBLDDDDDDDDD',
+      'hhhhhhhhhhvHHHHHHHHHHH',
+      'mmmmmmmmmmvLDDDDDDDDDD',
+      'mmmmmmmmPmvLDPDDDDDDDD',
+      'mmmmmmmmQmvLDQDDDDDDDD',
+      'mmmmmmmmmmvLDDDDDDDDDD',
+    ],
+    pal: {
+      h: '#633D24', m: '#805233', v: '#5A3620',
+      H: '#6E452A', D: '#8E5E3B', L: '#A6724A',
+      P: '#F0CE86', Q: '#C9994A',
+    },
+  };
+  const CABINET_OPEN_ART = {
+    rows: [
+      'ttttttttttdHHHHHHHHHHH',
+      'bbbbbbbbbbdLDDDDDDDDDD',
+      'bEFFFEbbbbdLDPDDDDDDDD',
+      'bFEWEFbYGbdLDQDDDDDDDD',
+      'sFFFFFsyYsdLDDDDDDDDDD',
     ],
     pal: {
       t: '#27140B', b: '#3B2114', s: '#51311E', d: '#2E190E',
-      B: '#6A4228', K: '#E8C27A', H: '#6A4228', D: '#8A5A38',
-      L: '#A6724A', F: '#F6E7D2', E: '#DFCBAF', W: '#F07A8E',
+      H: '#6E452A', D: '#8E5E3B', L: '#A6724A',
+      P: '#F0CE86', Q: '#C9994A',
+      F: '#F6E7D2', E: '#DFCBAF', W: '#F07A8E',
       Y: '#FFCF4A', G: '#FFF4C2', y: '#D69B32',
     },
   };
@@ -156,9 +171,10 @@
     ctx.drawImage(Nest.img[roomName()], 0, 0);
     ctx.globalAlpha = 1;
     const look = `${room.time}_${room.curt}_${room.lamp}`;
+    ctx.drawImage(litSprite('cabinet_closed', CABINET_CLOSED_ART, 14, 54, look), 14, 54);
     if (room.cabFade > 0) {
       ctx.globalAlpha = room.cabFade;
-      ctx.drawImage(litSprite('cabinet_open', CABINET_ART, 14, 54, look), 14, 54);
+      ctx.drawImage(litSprite('cabinet_open', CABINET_OPEN_ART, 14, 54, look), 14, 54);
       ctx.globalAlpha = 1;
     }
     const heartArt = HEART_ART[room.heartState];
