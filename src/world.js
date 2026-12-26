@@ -163,24 +163,44 @@
   };
   room.setCurtain = (curt, fade) => changeRoom(() => { room.curt = curt; }, fade);
 
+  const cabBuf = document.createElement('canvas');
+  cabBuf.width = 22; cabBuf.height = 5;
+  const cabCtx = cabBuf.getContext('2d');
+
+  // 小木柜先按单一光影合成开合状态，再跟着房间渐变过渡明暗。
+  function drawCabinetForLook(ctx, look, alpha) {
+    cabCtx.clearRect(0, 0, 22, 5);
+    cabCtx.globalAlpha = 1;
+    cabCtx.drawImage(litSprite('cabinet_closed', CABINET_CLOSED_ART, 14, 54, look), 0, 0);
+    if (room.cabFade > 0) {
+      cabCtx.globalAlpha = room.cabFade;
+      cabCtx.drawImage(litSprite('cabinet_open', CABINET_OPEN_ART, 14, 54, look), 0, 0);
+      cabCtx.globalAlpha = 1;
+    }
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(cabBuf, 14, 54);
+  }
+
+  const roomLooks = () => {
+    const now = `${room.time}_${room.curt}_${room.lamp}`;
+    return room.fade < 1 && room.prev ? [[room.prev.slice(5), 1], [now, room.fade]] : [[now, 1]];
+  };
+
   room.draw = (ctx) => {
-    if (room.fade < 1) {
+    if (room.fade < 1 && room.prev) {
       ctx.drawImage(Nest.img[room.prev], 0, 0);
       ctx.globalAlpha = room.fade;
     }
     ctx.drawImage(Nest.img[roomName()], 0, 0);
-    ctx.globalAlpha = 1;
-    const look = `${room.time}_${room.curt}_${room.lamp}`;
-    ctx.drawImage(litSprite('cabinet_closed', CABINET_CLOSED_ART, 14, 54, look), 14, 54);
-    if (room.cabFade > 0) {
-      ctx.globalAlpha = room.cabFade;
-      ctx.drawImage(litSprite('cabinet_open', CABINET_OPEN_ART, 14, 54, look), 14, 54);
-      ctx.globalAlpha = 1;
-    }
     const heartArt = HEART_ART[room.heartState];
-    if (heartArt) {
-      ctx.drawImage(litSprite(`heart_${room.heartState}`, heartArt, 96, 16, look), 96, 16);
+    for (const [look, alpha] of roomLooks()) {
+      drawCabinetForLook(ctx, look, alpha);
+      if (heartArt) {
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(litSprite(`heart_${room.heartState}`, heartArt, 96, 16, look), 96, 16);
+      }
     }
+    ctx.globalAlpha = 1;
   };
 
   room.drawBasketFront = (ctx, bg) => {
