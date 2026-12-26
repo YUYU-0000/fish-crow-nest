@@ -519,6 +519,7 @@
     botCh.hidden = false;
     renderBotChannels();
     syncBarActive();
+    if (desk && desk.getBotState) desk.getBotState().then(renderBotState).catch(() => {});
   }
 
   bBot.onclick = openBot;

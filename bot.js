@@ -39,9 +39,15 @@ function readJsonSafe(filePath, fallback = null) {
 function writeJsonAtomic(filePath, data) {
   const dir = path.dirname(filePath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const text = `${JSON.stringify(data, null, 2)}\n`;
   const tmp = `${filePath}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
-  fs.renameSync(tmp, filePath);
+  fs.writeFileSync(tmp, text, 'utf8');
+  try {
+    fs.renameSync(tmp, filePath);
+  } catch {
+    fs.writeFileSync(filePath, text, 'utf8');
+    try { fs.unlinkSync(tmp); } catch {}
+  }
 }
 
 function isValidBotDir(dir) {
@@ -100,7 +106,35 @@ function createBotManager(app, getWin) {
   let online = false;
   let pollTimer = null;
   let refreshTimers = [];
+  let dirWatcher = null;
+  let watchDebounce = null;
   let busy = false;
+
+  function stopWatchDir() {
+    if (watchDebounce) { clearTimeout(watchDebounce); watchDebounce = null; }
+    if (dirWatcher) {
+      try { dirWatcher.close(); } catch {}
+      dirWatcher = null;
+    }
+  }
+
+  // 监听机器人目录里的频道缓存和权限文件，Discord 改名增删频道时一秒内刷新画面。
+  function startWatchDir() {
+    stopWatchDir();
+    if (!isValidBotDir(botDir)) return;
+    try {
+      dirWatcher = fs.watch(botDir, (_event, filename) => {
+        const name = String(filename || '').toLowerCase();
+        if (name && name !== 'channels-cache.json' && name !== 'channel-rules.json') return;
+        if (watchDebounce) clearTimeout(watchDebounce);
+        watchDebounce = setTimeout(() => {
+          watchDebounce = null;
+          emit();
+        }, 200);
+      });
+      dirWatcher.on('error', () => {});
+    } catch {}
+  }
 
   function loadConfig() {
     const saved = readJsonSafe(cfgPath(), {});
@@ -358,12 +392,14 @@ function createBotManager(app, getWin) {
     }
     botDir = clean;
     saveConfig();
+    startWatchDir();
     const st = await checkRunning();
     return { ok: true, msg: '', state: st };
   }
 
   function start() {
     loadConfig();
+    startWatchDir();
     checkRunning().catch(() => {});
     pollTimer = setInterval(() => { checkRunning().catch(() => {}); }, POLL_MS);
   }
@@ -371,6 +407,7 @@ function createBotManager(app, getWin) {
   function dispose() {
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = null;
+    stopWatchDir();
     clearFollowupRefreshes();
   }
 
