@@ -141,11 +141,11 @@ html, body {
   box-shadow: inset 1px 1px 0 var(--hi);
 }
 .panel[hidden] { display: none; }
-#net, #manage, #bot {
+#net, #manage {
   height: 82px;
   justify-content: space-between;
 }
-#log, #botCh {
+#log, #bot, #botCh, #botPro {
   min-height: 82px;
   justify-content: space-between;
 }
@@ -254,6 +254,59 @@ html, body {
   gap: 4px;
 }
 
+/* 机器人主页顶栏与两列功能卡片格，满四格后翻页，奇数末项自动拉满两列。 */
+.botStatus {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: bold;
+  color: var(--gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.botStatus.drift { color: var(--sky); }
+#botGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.botTile {
+  height: 36px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 2px 7px !important;
+  text-align: left;
+  min-width: 0;
+}
+.botTile.wide { grid-column: span 2; }
+.btTitle {
+  width: 100%;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.btTitle.gold { color: var(--gold); }
+.btTitle.alert { color: var(--alert); }
+.btSub {
+  width: 100%;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.btSub.sky { color: var(--sky); }
+.btSub.gold { color: var(--gold); }
+.btSub.alert { color: var(--alert); }
+
 /* 机器人频道权限列表，一页四条翻页切换，不出滚动条。 */
 #botChList {
   flex: 1;
@@ -286,6 +339,48 @@ html, body {
 }
 .chMode.sky { color: var(--sky); }
 .chMode.dim { color: var(--dim); }
+
+/* 主动与追问状态页，上面看下次时间，下面一页三条看最近是不发还是出错。 */
+.bpTag {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--gold);
+}
+.bpTag.sky { color: var(--sky); }
+.bpTag.alert { color: var(--alert); }
+.bpTag.dim { color: var(--dim); }
+#bpList {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.bpRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  font-size: 11px;
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+.bpTime {
+  flex: 0 0 auto;
+  color: var(--dim);
+}
+.bpDesc {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bpDesc.gold { color: var(--gold); }
+.bpDesc.sky { color: var(--sky); }
+.bpDesc.alert { color: var(--alert); }
+.cardSub.alert { color: var(--alert); }
 
 /* 底部说明小木条，悬停按钮时显示并盖在旧通知上面，底边对齐左侧收起键。 */
 #tip {

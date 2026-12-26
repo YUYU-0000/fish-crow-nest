@@ -200,6 +200,25 @@ function createBotManager(app, getWin) {
     if (raw && typeof raw === 'object') {
       const fu = raw.followup && typeof raw.followup === 'object' ? raw.followup : null;
       const ev = raw.lastEvent && typeof raw.lastEvent === 'object' ? raw.lastEvent : null;
+      const rawHistory = Array.isArray(raw.history)
+        ? raw.history
+          .filter((item) => item && typeof item === 'object' && item.kind)
+          .slice(-12)
+          .map((item) => ({
+            at: String(item.at || ''),
+            kind: String(item.kind || ''),
+            channelName: String(item.channelName || ''),
+            detail: String(item.detail || ''),
+          }))
+        : [];
+      const history = rawHistory.length
+        ? rawHistory
+        : (ev && ev.kind ? [{
+            at: String(ev.at || ''),
+            kind: String(ev.kind || ''),
+            channelName: String(ev.channelName || ''),
+            detail: String(ev.detail || ''),
+          }] : []);
       return {
         proactiveEnabled: raw.proactiveEnabled !== false,
         pauseMode: String(raw.pauseMode || ''),
@@ -212,6 +231,8 @@ function createBotManager(app, getWin) {
         followupSent: Number((fu && fu.sent) || raw.followupSent) || 0,
         lastEventKind: String((ev && ev.kind) || ''),
         lastEventAt: String((ev && ev.at) || ''),
+        lastEventDetail: String((ev && ev.detail) || ''),
+        history,
       };
     }
     const st = readJsonSafe(path.join(dir, 'state.json'), null);
@@ -229,6 +250,8 @@ function createBotManager(app, getWin) {
       followupSent: 0,
       lastEventKind: '',
       lastEventAt: '',
+      lastEventDetail: '',
+      history: [],
     };
   }
 

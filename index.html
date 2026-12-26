@@ -35,15 +35,15 @@
         </div>
       </div>
       <div id="bot" class="panel" hidden>
-        <div id="botBox" class="cardBox">
-          <div id="botHead" class="cardHead">正在查机器人</div>
-          <div id="botSub" class="cardSub">等待读取本地配置</div>
+        <div id="botBox" class="cfgRow">
+          <span id="botHead" class="botStatus">正在查机器人</span>
+          <button id="bToggle" class="cfgMini">启动</button>
         </div>
+        <div id="botGrid"></div>
         <div class="panelBar">
-          <button id="bToggle">启动</button>
-          <button id="bRestart">重启</button>
-          <button id="bChannels">频道</button>
-          <button id="bPickDir">路径</button>
+          <button id="bPrev">上页</button>
+          <button id="bNext">下页</button>
+          <button id="bRefresh">刷新</button>
         </div>
       </div>
       <div id="botCh" class="panel" hidden>
@@ -53,6 +53,20 @@
           <button id="bcNext">下页</button>
           <button id="bcDef">新频静</button>
           <button id="bcBack">返回</button>
+        </div>
+      </div>
+      <div id="botPro" class="panel" hidden>
+        <div id="bpHeadRow" class="cfgRow">
+          <span class="cfgLab">下次</span>
+          <span id="bpNext" class="cfgVal">等待预约</span>
+          <span id="bpBadge" class="bpTag">正常</span>
+        </div>
+        <div id="bpList"></div>
+        <div class="panelBar">
+          <button id="bpPrev">上页</button>
+          <button id="bpNextPg">下页</button>
+          <button id="bpRefresh">刷新</button>
+          <button id="bpBack">返回</button>
         </div>
       </div>
       <div id="net" class="panel" hidden>
