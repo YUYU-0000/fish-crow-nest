@@ -278,9 +278,42 @@ function createBotManager(app, getWin) {
       };
     };
     const history = Array.isArray(raw.history)
-      ? raw.history.map(normEntry).filter(Boolean).slice(-15)
+      ? raw.history.map(normEntry).filter(Boolean).slice(-30)
       : [];
     const lastTurn = normEntry(raw.lastTurn) || history[history.length - 1] || null;
+
+    const ov = raw.overall && typeof raw.overall === 'object' ? raw.overall : null;
+    let overallTurns = 0;
+    let overallInput = 0;
+    let overallCacheRead = 0;
+    let overallOutput = 0;
+    let overallThinking = 0;
+    let overallTotal = 0;
+    let overallAvgHitPct = 0;
+    if (ov) {
+      overallTurns = Math.max(0, Number(ov.turns) || 0);
+      overallInput = Math.max(0, Number(ov.inputTokens) || 0);
+      overallCacheRead = Math.max(0, Number(ov.cacheReadTokens) || 0);
+      overallOutput = Math.max(0, Number(ov.outputTokens) || 0);
+      overallThinking = Math.max(0, Number(ov.thinkingTokens) || 0);
+      overallTotal = Math.max(0, Number(ov.totalTokens) || 0);
+      const denom = overallCacheRead > overallInput ? overallInput + overallCacheRead : overallInput;
+      overallAvgHitPct = Number.isFinite(Number(ov.avgHitPct))
+        ? Math.max(0, Math.min(100, Math.round(Number(ov.avgHitPct))))
+        : (denom > 0 ? Math.min(100, Math.round((overallCacheRead / denom) * 100)) : 0);
+    } else {
+      for (const h of history) {
+        overallTurns++;
+        overallInput += h.inputTokens;
+        overallCacheRead += h.cacheReadTokens;
+        overallOutput += h.outputTokens;
+        overallThinking += h.thinkingTokens;
+        overallTotal += h.totalTokens;
+      }
+      const denom = overallCacheRead > overallInput ? overallInput + overallCacheRead : overallInput;
+      overallAvgHitPct = denom > 0 ? Math.min(100, Math.round((overallCacheRead / denom) * 100)) : 0;
+    }
+
     return {
       windowTurns: Math.max(0, Number(win.turns) || 0),
       avgHitPct: Math.max(0, Math.min(100, Math.round(Number(win.avgHitPct) || 0))),
@@ -289,6 +322,13 @@ function createBotManager(app, getWin) {
       windowOutput: Math.max(0, Number(win.outputTokens) || 0),
       windowThinking: Math.max(0, Number(win.thinkingTokens) || 0),
       windowTotal: Math.max(0, Number(win.totalTokens) || 0),
+      overallTurns,
+      overallAvgHitPct,
+      overallInput,
+      overallCacheRead,
+      overallOutput,
+      overallThinking,
+      overallTotal,
       lastTurn,
       history,
     };

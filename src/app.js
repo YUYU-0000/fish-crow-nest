@@ -707,21 +707,28 @@
 
   function botUsageHeadTip(st) {
     const u = st && st.usage;
-    if (!u || !u.windowTurns) return '当前对话窗口还没记到用量，在 Discord 发一条消息后就会出现。';
-    return `本窗已聊 ${u.windowTurns} 轮，累计输入 ${fmtTokens(u.windowInput)}，缓存命中 ${fmtTokens(u.windowCacheRead)}，输出 ${fmtTokens(u.windowOutput)}，思考 ${fmtTokens(u.windowThinking)}。`;
+    if (!u || (!u.windowTurns && !u.overallTurns)) {
+      return '还没记到用量，在 Discord 发一条消息后就会记下缓存命中和消耗。';
+    }
+    const winPart = u.windowTurns
+      ? `本窗 ${u.windowTurns} 轮均命中 ${u.avgHitPct}%，累计 ${fmtTokens(u.windowTotal)}，`
+      : '';
+    return `${winPart}全部历史 ${u.overallTurns} 轮总均命中 ${u.overallAvgHitPct}%，总输入 ${fmtTokens(u.overallInput)}，总命中 ${fmtTokens(u.overallCacheRead)}，总耗 ${fmtTokens(u.overallTotal)}。`;
   }
 
   function renderBotUsage() {
     const u = lastBot && lastBot.usage;
-    if (!u || !u.windowTurns) {
+    if (!u || (!u.windowTurns && !u.overallTurns)) {
       buSummary.textContent = '等待新对话记录';
       buAvg.className = 'bpTag dim';
       buAvg.textContent = '--';
     } else {
-      buSummary.textContent = `${u.windowTurns}轮 累计 ${fmtTokens(u.windowTotal)}`;
-      const cls = usageHitClass(u.avgHitPct, u.windowTurns <= 1);
+      buSummary.textContent = u.windowTurns
+        ? `本窗${u.avgHitPct}%  总均${u.overallAvgHitPct}%`
+        : `总均${u.overallAvgHitPct}%  共${u.overallTurns}轮`;
+      const cls = usageHitClass(u.overallAvgHitPct, u.overallTurns <= 1);
       buAvg.className = 'bpTag' + (cls ? ` ${cls}` : ' dim');
-      buAvg.textContent = `均${u.avgHitPct}%`;
+      buAvg.textContent = `耗${fmtTokens(u.windowTurns ? u.windowTotal : u.overallTotal)}`;
     }
 
     const hist = u && Array.isArray(u.history) ? [...u.history].reverse() : [];
@@ -771,9 +778,9 @@
       ? '先选目录'
       : lt
         ? (lt.isNewWindow && lt.hitPct < 20
-            ? `首轮  耗${fmtTokens(lt.totalTokens)}`
-            : `命中${lt.hitPct}%  耗${fmtTokens(lt.totalTokens)}`)
-        : '等待新对话';
+            ? `首轮  总均${u.overallAvgHitPct}%`
+            : `上轮${lt.hitPct}% 总均${u.overallAvgHitPct}%`)
+        : (u && u.overallTurns ? `总均${u.overallAvgHitPct}%` : '等待新对话');
 
     const list = [
       {
