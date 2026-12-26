@@ -210,6 +210,8 @@ ipcMain.handle('bot:setChannel', (_e, id, name, mode) =>
   (botManager ? botManager.setChannelMode(id, name, mode) : { ok: false, msg: '还没初始化' }));
 ipcMain.handle('bot:setDefault', (_e, mode) =>
   (botManager ? botManager.setDefaultMode(mode) : { ok: false, msg: '还没初始化' }));
+ipcMain.handle('bot:setSchedule', (_e, patch) =>
+  (botManager ? botManager.setScheduleSwitch(patch || {}) : { ok: false, msg: '还没初始化' }));
 ipcMain.handle('bot:pickDir', async () => {
   if (!win || win.isDestroyed() || !botManager) return { ok: false, msg: '' };
   const r = await dialog.showOpenDialog(win, {

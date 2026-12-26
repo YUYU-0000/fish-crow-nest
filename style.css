@@ -231,6 +231,10 @@ html, body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.cfgVal.gold { color: var(--gold); }
+.cfgVal.sky { color: var(--sky); }
+.cfgVal.alert { color: var(--alert); }
+.cfgVal.dim { color: var(--dim); }
 .cfgIn {
   flex: 1;
   min-width: 0;

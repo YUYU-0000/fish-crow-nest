@@ -34,5 +34,6 @@ contextBridge.exposeInMainWorld('desk', {
   botRestart: () => ipcRenderer.invoke('bot:restart'),
   botSetChannel: (id, name, mode) => ipcRenderer.invoke('bot:setChannel', id, name, mode),
   botSetDefault: (mode) => ipcRenderer.invoke('bot:setDefault', mode),
+  botSetSchedule: (patch) => ipcRenderer.invoke('bot:setSchedule', patch),
   botPickDir: () => ipcRenderer.invoke('bot:pickDir'),
 });

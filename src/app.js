@@ -223,7 +223,15 @@
       case 'bPrev': return '看上一页机器人功能模块。';
       case 'bNext': return '看下一页机器人功能模块。';
       case 'bRefresh': return '立刻重查一次机器人运行状态和记录。';
-      case 'bpHeadRow': return '这里显示排着的下次追问或主动检查时间，右边看状态。';
+      case 'bpNext': return botProNextTip(lastBot);
+      case 'bpTogPro':
+        return lastBot && lastBot.schedule && lastBot.schedule.proactiveEnabled === false
+          ? '长静默主动发消息现在关着，点一下打开，不影响聊天短追问。'
+          : '亮金色时开启长静默主动发消息，点一下关掉，和 Discord 里的 /主动 同步。';
+      case 'bpTogFu':
+        return lastBot && lastBot.schedule && lastBot.schedule.followupEnabled === false
+          ? '聊天短追问现在关着，点一下打开，不影响长静默主动发消息。'
+          : '亮金色时开启聊天短追问，点一下关掉，不影响长静默主动发消息。';
       case 'bpPrev': return '看上一页触发记录。';
       case 'bpNextPg': return '看下一页触发记录。';
       case 'bpRefresh': return '立刻刷新一次追问和主动记录。';
@@ -296,7 +304,7 @@
       'bNet', 'bLog', 'bBot', 'bManage', 'bFold',
       'botBox', 'bToggle', 'bPrev', 'bNext', 'bRefresh',
       'bcPrev', 'bcNext', 'bcDef', 'bcBack',
-      'bpHeadRow', 'bpPrev', 'bpNextPg', 'bpRefresh', 'bpBack',
+      'bpNext', 'bpTogPro', 'bpTogFu', 'bpPrev', 'bpNextPg', 'bpRefresh', 'bpBack',
       'buHeadRow', 'buPrev', 'buNext', 'buRefresh', 'buBack',
       'nRefresh', 'nLaunch', 'nKill', 'nCfg',
       'cRowExe', 'cPick', 'cRowPort', 'cPort', 'cLock', 'cAuto', 'cGuard', 'cMode', 'cAuth', 'cBack', 'cSave',
@@ -440,7 +448,8 @@
   const bcDef = document.getElementById('bcDef');
   const bcBack = document.getElementById('bcBack');
   const bpNext = document.getElementById('bpNext');
-  const bpBadge = document.getElementById('bpBadge');
+  const bpTogPro = document.getElementById('bpTogPro');
+  const bpTogFu = document.getElementById('bpTogFu');
   const bpList = document.getElementById('bpList');
   const bpPrev = document.getElementById('bpPrev');
   const bpNextPg = document.getElementById('bpNextPg');
@@ -574,13 +583,18 @@
       const prefix = sc.lastEventKind === 'followup-error' ? '追问出错' : '主动出错';
       return { text: sc.lastEventDetail ? `${prefix} ${sc.lastEventDetail}` : prefix, dim: false, alert: true };
     }
+    const fuOn = sc.followupEnabled !== false;
+    const proOn = sc.proactiveEnabled !== false;
     const fuMs = sc.followupFireAt ? Date.parse(sc.followupFireAt) : NaN;
-    if (Number.isFinite(fuMs) && fuMs > now - 15000) {
+    if (fuOn && Number.isFinite(fuMs) && fuMs > now - 15000) {
       const tag = sc.followupSource === 'manual' ? '自主追问' : '下次追问';
       return { text: `${tag} ${fmtClock(sc.followupFireAt)}`, dim: false, alert: false };
     }
-    if (!sc.proactiveEnabled) {
-      return { text: '主动发消息已关', dim: true, alert: false };
+    if (!proOn && !fuOn) {
+      return { text: '主动和追问已关', dim: true, alert: false };
+    }
+    if (!proOn) {
+      return { text: '主动已关 仅开追问', dim: true, alert: false };
     }
     if (sc.pauseMode === 'until-reply') {
       return { text: '主动暂停 等回复', dim: true, alert: false };
@@ -608,7 +622,15 @@
     if (sc.proactiveSent >= 2) {
       return { text: `已主动 ${sc.proactiveSent} 次 等回复`, dim: true, alert: false };
     }
-    return { text: '等待对话后预约', dim: true, alert: false };
+    return { text: fuOn ? '等待对话后预约' : '追问已关 仅开主动', dim: true, alert: false };
+  }
+
+  function botProNextTip(st) {
+    const sc = st && st.schedule;
+    if (!st || !st.configured) return '还没绑定本地机器人目录，选好目录就能开关主动和追问。';
+    const proOn = !sc || sc.proactiveEnabled !== false;
+    const fuOn = !sc || sc.followupEnabled !== false;
+    return `长静默主动目前${proOn ? '开着' : '关着'}，聊天短追问目前${fuOn ? '开着' : '关着'}，点右边两个按钮可分别开关。`;
   }
 
   function formatProactiveEvent(ev) {
@@ -628,52 +650,56 @@
     const st = lastBot;
     const sc = st && st.schedule;
     const now = Date.now();
+    const configured = !!(st && st.configured);
+    const proOn = !sc || sc.proactiveEnabled !== false;
+    const fuOn = !sc || sc.followupEnabled !== false;
+
+    bpTogPro.disabled = !configured;
+    bpTogFu.disabled = !configured;
+    bpTogPro.classList.toggle('on', configured && proOn);
+    bpTogFu.classList.toggle('on', configured && fuOn);
 
     if (!st || !st.running || !sc) {
-      bpNext.textContent = st && st.configured ? '机器人停着' : '未绑定目录';
-      bpBadge.className = 'bpTag dim';
-      bpBadge.textContent = '停机';
+      bpNext.textContent = configured ? '机器人停着' : '未绑定目录';
+      bpNext.className = 'cfgVal dim';
     } else {
       const fuMs = sc.followupFireAt ? Date.parse(sc.followupFireAt) : NaN;
       const prMs = sc.proactiveNextAt ? Date.parse(sc.proactiveNextAt) : NaN;
       const lastErr = sc.lastEventKind === 'followup-error' || sc.lastEventKind === 'proactive-error';
+      const evMs = sc.lastEventAt ? Date.parse(sc.lastEventAt) : NaN;
+      const recentErr = lastErr && Number.isFinite(evMs) && now - evMs < 30 * 60000;
       if (sc.activeCheck === 'followup' || sc.activeCheck === 'proactive') {
         bpNext.textContent = sc.activeCheck === 'followup' ? '正在检查追问' : '正在主动检查';
-        bpBadge.className = 'bpTag sky';
-        bpBadge.textContent = '检查';
-      } else if (Number.isFinite(fuMs) && fuMs > now - 15000) {
+        bpNext.className = 'cfgVal sky';
+      } else if (fuOn && Number.isFinite(fuMs) && fuMs > now - 15000) {
         const tag = sc.followupSource === 'manual' ? '自主追问' : '短追问';
         bpNext.textContent = `${fmtClock(sc.followupFireAt)} ${tag}`;
-        bpBadge.className = 'bpTag' + (lastErr ? ' alert' : '');
-        bpBadge.textContent = lastErr ? '有错' : '排期';
-      } else if (!sc.proactiveEnabled) {
-        bpNext.textContent = '主动发消息已关';
-        bpBadge.className = 'bpTag dim';
-        bpBadge.textContent = '已关';
+        bpNext.className = 'cfgVal' + (recentErr ? ' alert' : ' gold');
+      } else if (!proOn && !fuOn) {
+        bpNext.textContent = '主动和追问都关着';
+        bpNext.className = 'cfgVal dim';
+      } else if (!proOn) {
+        bpNext.textContent = '主动已关  追问开着';
+        bpNext.className = 'cfgVal dim';
       } else if (sc.pauseMode === 'until-reply') {
-        bpNext.textContent = '等回复后再排';
-        bpBadge.className = 'bpTag sky';
-        bpBadge.textContent = '暂停';
+        bpNext.textContent = '暂停  等回复后再排';
+        bpNext.className = 'cfgVal sky';
       } else if (
         (sc.pauseMode === 'until-time' || sc.pauseMode === 'until-reset') &&
         sc.pausedUntil &&
         Date.parse(sc.pausedUntil) > now
       ) {
         bpNext.textContent = `暂停至 ${fmtClock(sc.pausedUntil)}`;
-        bpBadge.className = 'bpTag sky';
-        bpBadge.textContent = '暂停';
+        bpNext.className = 'cfgVal sky';
       } else if (Number.isFinite(prMs) && prMs > now - 15000) {
         bpNext.textContent = `${fmtClock(sc.proactiveNextAt)} 主动检查`;
-        bpBadge.className = 'bpTag' + (lastErr ? ' alert' : '');
-        bpBadge.textContent = lastErr ? '有错' : '正常';
+        bpNext.className = 'cfgVal' + (recentErr ? ' alert' : ' gold');
       } else if (sc.proactiveSent >= 2) {
-        bpNext.textContent = `已发 ${sc.proactiveSent} 次等回复`;
-        bpBadge.className = 'bpTag dim';
-        bpBadge.textContent = '满次';
+        bpNext.textContent = `已主动 ${sc.proactiveSent} 次等回复`;
+        bpNext.className = 'cfgVal dim';
       } else {
-        bpNext.textContent = '等待对话后预约';
-        bpBadge.className = 'bpTag dim';
-        bpBadge.textContent = '待机';
+        bpNext.textContent = fuOn ? '等待对话后预约' : '追问已关  主动开着';
+        bpNext.className = 'cfgVal dim';
       }
     }
 
@@ -919,17 +945,21 @@
     if (!st.running || !sc) return `机器人目前停着，${chSummary}`;
 
     const now = Date.now();
+    const proOn = sc.proactiveEnabled !== false;
+    const fuOn = sc.followupEnabled !== false;
     const fuMs = sc.followupFireAt ? Date.parse(sc.followupFireAt) : NaN;
-    if (Number.isFinite(fuMs) && fuMs > now - 15000) {
+    if (fuOn && Number.isFinite(fuMs) && fuMs > now - 15000) {
       const kind = sc.followupSource === 'manual' ? '自主追发' : '短静默检查';
       const where = sc.followupChannel ? `#${sc.followupChannel} ` : '';
       return `排着 ${where}${kind}，到点判断是否开口，已追 ${sc.followupSent} 次。${chSummary}`;
     }
     const prMs = sc.proactiveNextAt ? Date.parse(sc.proactiveNextAt) : NaN;
-    if (sc.proactiveEnabled && Number.isFinite(prMs) && prMs > now - 15000) {
+    if (proOn && Number.isFinite(prMs) && prMs > now - 15000) {
       return `排着长静默主动检查，到点看要不要开口，已主动未回 ${sc.proactiveSent} 次。${chSummary}`;
     }
-    if (!sc.proactiveEnabled) return `主动发消息现在关着，${chSummary}`;
+    if (!proOn && !fuOn) return `主动发消息和短追问现在都关着，${chSummary}`;
+    if (!proOn) return `长静默主动关着，聊天短追问开着，${chSummary}`;
+    if (!fuOn) return `聊天短追问关着，长静默主动开着，${chSummary}`;
     if (sc.pauseMode) return `主动检查暂时收着等条件恢复，${chSummary}`;
     return `等有新对话就会自动排下次检查时间，${chSummary}`;
   }
@@ -1392,6 +1422,22 @@
       if (r.state) renderBotState(r.state);
     };
 
+    bpTogPro.onclick = async () => {
+      if (!desk.botSetSchedule || !lastBot || !lastBot.configured) return;
+      const cur = !lastBot.schedule || lastBot.schedule.proactiveEnabled !== false;
+      const r = await desk.botSetSchedule({ proactiveEnabled: !cur });
+      if (!r.ok && r.msg) showNote(`${r.msg}，点这里关掉。`);
+      if (r.state) renderBotState(r.state);
+    };
+
+    bpTogFu.onclick = async () => {
+      if (!desk.botSetSchedule || !lastBot || !lastBot.configured) return;
+      const cur = !lastBot.schedule || lastBot.schedule.followupEnabled !== false;
+      const r = await desk.botSetSchedule({ followupEnabled: !cur });
+      if (!r.ok && r.msg) showNote(`${r.msg}，点这里关掉。`);
+      if (r.state) renderBotState(r.state);
+    };
+
     if (desk.getSidebar) {
       desk.getSidebar().then((open) => {
         Nest.room.setCabinet(open, true);
@@ -1412,11 +1458,22 @@
         { id: '3', name: 'quiet', special: '', mode: 'ignore' },
       ],
       counts: { reply: 1, mention: 1, ignore: 1, special: 0 },
+      schedule: { proactiveEnabled: true, followupEnabled: true, history: [] },
     });
     bcDef.onclick = () => {
       if (!lastBot) return;
       const cur = lastBot.defaultMode || 'ignore';
       lastBot.defaultMode = cur === 'ignore' ? 'mention' : cur === 'mention' ? 'reply' : 'ignore';
+      renderBotState(lastBot);
+    };
+    bpTogPro.onclick = () => {
+      if (!lastBot || !lastBot.schedule) return;
+      lastBot.schedule.proactiveEnabled = !lastBot.schedule.proactiveEnabled;
+      renderBotState(lastBot);
+    };
+    bpTogFu.onclick = () => {
+      if (!lastBot || !lastBot.schedule) return;
+      lastBot.schedule.followupEnabled = !lastBot.schedule.followupEnabled;
       renderBotState(lastBot);
     };
     bManage.onclick = () => {

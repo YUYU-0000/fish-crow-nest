@@ -148,6 +148,7 @@ function createBotManager(app, getWin) {
           name &&
           name !== 'channels-cache.json' &&
           name !== 'channel-rules.json' &&
+          name !== 'schedule-config.json' &&
           name !== 'schedule-status.json' &&
           name !== 'usage-stats.json'
         ) return;
@@ -215,10 +216,29 @@ function createBotManager(app, getWin) {
     };
   }
 
+  function readScheduleSwitches(dir, statusRaw = null, stateRaw = null) {
+    const cfg = readJsonSafe(path.join(dir, 'schedule-config.json'), null);
+    const stPro = stateRaw && stateRaw.proactive && typeof stateRaw.proactive === 'object' ? stateRaw.proactive : null;
+    const proactiveEnabled =
+      cfg && typeof cfg.proactiveEnabled === 'boolean'
+        ? cfg.proactiveEnabled
+        : (statusRaw && typeof statusRaw.proactiveEnabled === 'boolean'
+            ? statusRaw.proactiveEnabled
+            : (stPro && typeof stPro.enabled === 'boolean' ? stPro.enabled : true));
+    const followupEnabled =
+      cfg && typeof cfg.followupEnabled === 'boolean'
+        ? cfg.followupEnabled
+        : (statusRaw && typeof statusRaw.followupEnabled === 'boolean'
+            ? statusRaw.followupEnabled
+            : true);
+    return { proactiveEnabled, followupEnabled };
+  }
+
   function resolveSchedule(dir) {
     if (!dir) return null;
     const raw = readJsonSafe(path.join(dir, 'schedule-status.json'), null);
     if (raw && typeof raw === 'object') {
+      const sw = readScheduleSwitches(dir, raw, null);
       const fu = raw.followup && typeof raw.followup === 'object' ? raw.followup : null;
       const ev = raw.lastEvent && typeof raw.lastEvent === 'object' ? raw.lastEvent : null;
       const rawHistory = Array.isArray(raw.history)
@@ -241,13 +261,14 @@ function createBotManager(app, getWin) {
             detail: String(ev.detail || ''),
           }] : []);
       return {
-        proactiveEnabled: raw.proactiveEnabled !== false,
+        proactiveEnabled: sw.proactiveEnabled,
+        followupEnabled: sw.followupEnabled,
         pauseMode: String(raw.pauseMode || ''),
         pausedUntil: String(raw.pausedUntil || ''),
-        proactiveNextAt: String(raw.proactiveNextAt || ''),
+        proactiveNextAt: sw.proactiveEnabled ? String(raw.proactiveNextAt || '') : '',
         proactiveSent: Number(raw.proactiveSent) || 0,
         activeCheck: String(raw.activeCheck || ''),
-        followupFireAt: String((fu && fu.fireAt) || ''),
+        followupFireAt: sw.followupEnabled ? String((fu && fu.fireAt) || '') : '',
         followupSource: String((fu && fu.source) || ''),
         followupChannel: String((fu && fu.channelName) || ''),
         followupSent: Number((fu && fu.sent) || raw.followupSent) || 0,
@@ -259,13 +280,14 @@ function createBotManager(app, getWin) {
     }
     const st = readJsonSafe(path.join(dir, 'state.json'), null);
     const p = st && st.proactive && typeof st.proactive === 'object' ? st.proactive : null;
-    if (!p) return null;
+    const sw = readScheduleSwitches(dir, null, st);
     return {
-      proactiveEnabled: p.enabled !== false,
-      pauseMode: String(p.pauseMode || ''),
-      pausedUntil: String(p.pausedUntil || ''),
-      proactiveNextAt: String(p.nextCheckAt || ''),
-      proactiveSent: Number(p.consecutiveSent) || 0,
+      proactiveEnabled: sw.proactiveEnabled,
+      followupEnabled: sw.followupEnabled,
+      pauseMode: String((p && p.pauseMode) || ''),
+      pausedUntil: String((p && p.pausedUntil) || ''),
+      proactiveNextAt: sw.proactiveEnabled ? String((p && p.nextCheckAt) || '') : '',
+      proactiveSent: Number(p && p.consecutiveSent) || 0,
       activeCheck: '',
       followupFireAt: '',
       followupSource: '',
@@ -565,6 +587,27 @@ function createBotManager(app, getWin) {
     }
   }
 
+  function setScheduleSwitch(patch) {
+    if (!isValidBotDir(botDir)) return { ok: false, msg: '先选好机器人目录', state: snapshot() };
+    const statusRaw = readJsonSafe(path.join(botDir, 'schedule-status.json'), null);
+    const stateRaw = statusRaw ? null : readJsonSafe(path.join(botDir, 'state.json'), null);
+    const cur = readScheduleSwitches(botDir, statusRaw, stateRaw);
+    const next = {
+      proactiveEnabled:
+        patch && typeof patch.proactiveEnabled === 'boolean' ? patch.proactiveEnabled : cur.proactiveEnabled,
+      followupEnabled:
+        patch && typeof patch.followupEnabled === 'boolean' ? patch.followupEnabled : cur.followupEnabled,
+      updatedAt: new Date().toISOString(),
+    };
+    try {
+      writeJsonAtomic(path.join(botDir, 'schedule-config.json'), next);
+      emit();
+      return { ok: true, msg: '', state: snapshot() };
+    } catch {
+      return { ok: false, msg: '写入开关失败', state: snapshot() };
+    }
+  }
+
   async function setBotDir(dir) {
     const clean = normalizeBotDir(dir);
     if (!isValidBotDir(clean)) {
@@ -601,6 +644,7 @@ function createBotManager(app, getWin) {
     restartBot,
     setChannelMode,
     setDefaultMode,
+    setScheduleSwitch,
     setBotDir,
   };
 }
