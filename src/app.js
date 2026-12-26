@@ -198,6 +198,7 @@
   const bot = document.getElementById('bot');
   const botCh = document.getElementById('botCh');
   const botPro = document.getElementById('botPro');
+  const botUse = document.getElementById('botUse');
   const net = document.getElementById('net');
   const netCfg = document.getElementById('netCfg');
   const log = document.getElementById('log');
@@ -227,6 +228,11 @@
       case 'bpNextPg': return '看下一页触发记录。';
       case 'bpRefresh': return '立刻刷新一次追问和主动记录。';
       case 'bpBack': return '退回机器人主页。';
+      case 'buHeadRow': return botUsageHeadTip(lastBot);
+      case 'buPrev': return '看上一页缓存与消耗记录。';
+      case 'buNext': return '看下一页缓存与消耗记录。';
+      case 'buRefresh': return '立刻刷新一次缓存和 token 记录。';
+      case 'buBack': return '退回机器人主页。';
       case 'bcPrev': return '看上一页频道。';
       case 'bcNext': return '看下一页频道。';
       case 'bcDef':
@@ -288,6 +294,7 @@
       'botBox', 'bToggle', 'bPrev', 'bNext', 'bRefresh',
       'bcPrev', 'bcNext', 'bcDef', 'bcBack',
       'bpHeadRow', 'bpPrev', 'bpNextPg', 'bpRefresh', 'bpBack',
+      'buHeadRow', 'buPrev', 'buNext', 'buRefresh', 'buBack',
       'nRefresh', 'nLaunch', 'nKill', 'nCfg',
       'cRowExe', 'cPick', 'cRowPort', 'cPort', 'cLock', 'cAuto', 'cGuard', 'cMode', 'cAuth', 'cBack', 'cSave',
       'pPin', 'pAuto', 'pUpdate', 'pQuit',
@@ -303,11 +310,11 @@
   }
   bindTips();
 
-  const panels = [manage, bot, botCh, botPro, net, netCfg, log];
+  const panels = [manage, bot, botCh, botPro, botUse, net, netCfg, log];
   function syncBarActive() {
     bNet.classList.toggle('on', !net.hidden || !netCfg.hidden);
     bLog.classList.toggle('on', !log.hidden);
-    bBot.classList.toggle('on', !bot.hidden || !botCh.hidden || !botPro.hidden);
+    bBot.classList.toggle('on', !bot.hidden || !botCh.hidden || !botPro.hidden || !botUse.hidden);
     bManage.classList.toggle('on', !manage.hidden);
   }
   function closePanels(except = null) {
@@ -428,14 +435,23 @@
   const bpNextPg = document.getElementById('bpNextPg');
   const bpRefresh = document.getElementById('bpRefresh');
   const bpBack = document.getElementById('bpBack');
+  const buSummary = document.getElementById('buSummary');
+  const buAvg = document.getElementById('buAvg');
+  const buList = document.getElementById('buList');
+  const buPrev = document.getElementById('buPrev');
+  const buNext = document.getElementById('buNext');
+  const buRefresh = document.getElementById('buRefresh');
+  const buBack = document.getElementById('buBack');
 
   const MOD_PER_PAGE = 4;
   const CH_PER_PAGE = 4;
   const BP_PER_PAGE = 3;
+  const BU_PER_PAGE = 3;
   let lastBot = null;
   let modPage = 0;
   let chPage = 0;
   let bpPage = 0;
+  let buPage = 0;
   let botBusyRestart = false;
 
   function modeBadgeInfo(ch) {
@@ -674,13 +690,92 @@
     if (r.state) renderBotState(r.state);
   }
 
+  function fmtTokens(n) {
+    const v = Math.max(0, Number(n) || 0);
+    if (v >= 1000000) return `${(v / 1000000).toFixed(1)}m`;
+    if (v >= 10000) return `${(v / 1000).toFixed(0)}k`;
+    if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;
+    return String(Math.round(v));
+  }
+
+  function usageHitClass(hitPct, isNewWindow) {
+    if (isNewWindow && hitPct < 20) return '';
+    if (hitPct >= 60) return 'gold';
+    if (hitPct >= 20) return 'sky';
+    return 'alert';
+  }
+
+  function botUsageHeadTip(st) {
+    const u = st && st.usage;
+    if (!u || !u.windowTurns) return '当前对话窗口还没记到用量，在 Discord 发一条消息后就会出现。';
+    return `本窗已聊 ${u.windowTurns} 轮，累计输入 ${fmtTokens(u.windowInput)}，缓存命中 ${fmtTokens(u.windowCacheRead)}，输出 ${fmtTokens(u.windowOutput)}，思考 ${fmtTokens(u.windowThinking)}。`;
+  }
+
+  function renderBotUsage() {
+    const u = lastBot && lastBot.usage;
+    if (!u || !u.windowTurns) {
+      buSummary.textContent = '等待新对话记录';
+      buAvg.className = 'bpTag dim';
+      buAvg.textContent = '--';
+    } else {
+      buSummary.textContent = `${u.windowTurns}轮 累计 ${fmtTokens(u.windowTotal)}`;
+      const cls = usageHitClass(u.avgHitPct, u.windowTurns <= 1);
+      buAvg.className = 'bpTag' + (cls ? ` ${cls}` : ' dim');
+      buAvg.textContent = `均${u.avgHitPct}%`;
+    }
+
+    const hist = u && Array.isArray(u.history) ? [...u.history].reverse() : [];
+    const pages = Math.max(1, Math.ceil(hist.length / BU_PER_PAGE));
+    buPage = Math.min(buPage, pages - 1);
+    if (!hist.length) {
+      buList.replaceChildren(
+        Object.assign(document.createElement('div'), {
+          className: 'logRow empty',
+          textContent: '在 Discord 聊一句后，这里会记下每轮缓存命中和 token 消耗',
+        }),
+      );
+    } else {
+      const slice = hist.slice(buPage * BU_PER_PAGE, (buPage + 1) * BU_PER_PAGE);
+      buList.replaceChildren(...slice.map((ev) => {
+        const row = document.createElement('div');
+        row.className = 'bpRow';
+        const tm = document.createElement('span');
+        tm.className = 'bpTime';
+        tm.textContent = fmtClock(ev.at) || '--:--';
+        const desc = document.createElement('span');
+        const cls = usageHitClass(ev.hitPct, ev.isNewWindow);
+        desc.className = 'bpDesc' + (cls ? ` ${cls}` : '');
+        const hitText = ev.isNewWindow && ev.hitPct < 20 ? '首轮建缓存' : `命中${ev.hitPct}%`;
+        desc.textContent = `${ev.kind} ${hitText}  耗${fmtTokens(ev.totalTokens)}`;
+        const detailTip = `${ev.kind}${ev.channelName ? ` #${ev.channelName}` : ''}，输入 ${fmtTokens(ev.inputTokens)}，命中 ${fmtTokens(ev.cacheReadTokens)}，输出 ${fmtTokens(ev.outputTokens)}，思考 ${fmtTokens(ev.thinkingTokens)}，总耗 ${fmtTokens(ev.totalTokens)}。`;
+        row.addEventListener('mouseenter', () => { customTip = detailTip; refreshTip(); });
+        row.addEventListener('mouseleave', () => { if (customTip === detailTip) { customTip = ''; refreshTip(); } });
+        row.append(tm, desc);
+        return row;
+      }));
+    }
+    buPrev.disabled = buPage === 0;
+    buNext.disabled = buPage >= pages - 1;
+  }
+
   // 功能卡片列表按四格一页排开，后续新增功能往这里续加即可，单页奇数项自动拉满两列。
   function buildBotModules(st) {
     const cfg = !!(st && st.configured);
     const c = (st && st.counts) || { reply: 0, mention: 0, ignore: 0 };
     const sched = formatScheduleLine(st);
     const schedSubCls = sched.alert ? 'alert' : sched.dim ? '' : 'sky';
-    return [
+    const u = st && st.usage;
+    const lt = u && u.lastTurn;
+    const hitCls = lt ? usageHitClass(lt.hitPct, lt.isNewWindow) : '';
+    const useSub = !cfg
+      ? '先选目录'
+      : lt
+        ? (lt.isNewWindow && lt.hitPct < 20
+            ? `首轮  耗${fmtTokens(lt.totalTokens)}`
+            : `命中${lt.hitPct}%  耗${fmtTokens(lt.totalTokens)}`)
+        : '等待新对话';
+
+    const list = [
       {
         title: '频道权限',
         sub: cfg ? `对话${c.reply} 仅@${c.mention}` : '先选目录',
@@ -700,6 +795,15 @@
         click: openBotProactive,
       },
       {
+        title: '缓存消耗',
+        sub: useSub,
+        titleCls: hitCls === 'alert' ? 'alert' : lt ? 'gold' : '',
+        subCls: hitCls,
+        disabled: !cfg,
+        tip: '看每轮消息的真实缓存命中率和 token 消耗，掉缓存会变红提醒。',
+        click: openBotUsage,
+      },
+      {
         title: botBusyRestart ? '正在重启' : '重启服务',
         sub: botBusyRestart ? '稍等几秒上线' : '不丢聊天缓存',
         titleCls: '',
@@ -708,16 +812,19 @@
         tip: '把机器人关了再重新拉起来，不会重开聊天窗口也不丢缓存。',
         click: doBotRestart,
       },
-      {
-        title: '本机目录',
-        sub: (st && st.dirLabel) || '点这里选档',
-        titleCls: cfg ? '' : 'gold',
+    ];
+    if (!cfg) {
+      list.unshift({
+        title: '选择目录',
+        sub: '自动未找到，点此选档',
+        titleCls: 'gold',
         subCls: '',
         disabled: false,
-        tip: '重选本机机器人文件夹，路径只保存在你电脑本地不进仓库。',
+        tip: '没自动找到本机机器人文件夹，点这里手动选一下。',
         click: doBotPickDir,
-      },
-    ];
+      });
+    }
+    return list;
   }
 
   function renderBotGrid() {
@@ -791,11 +898,12 @@
     renderBotGrid();
     if (!botCh.hidden) renderBotChannels();
     if (!botPro.hidden) renderBotProactive();
+    if (!botUse.hidden) renderBotUsage();
     refreshTip();
   }
 
   function openBot() {
-    if (!bot.hidden && botCh.hidden && botPro.hidden) { closePanels(); return; }
+    if (!bot.hidden && botCh.hidden && botPro.hidden && botUse.hidden) { closePanels(); return; }
     closePanels(bot);
     bot.hidden = false;
     renderBotGrid();
@@ -821,6 +929,15 @@
     if (desk && desk.getBotState) desk.getBotState().then(renderBotState).catch(() => {});
   }
 
+  function openBotUsage() {
+    buPage = 0;
+    closePanels(botUse);
+    botUse.hidden = false;
+    renderBotUsage();
+    syncBarActive();
+    if (desk && desk.getBotState) desk.getBotState().then(renderBotState).catch(() => {});
+  }
+
   bBot.onclick = openBot;
   bPrev.onclick = () => { modPage--; renderBotGrid(); };
   bNext.onclick = () => { modPage++; renderBotGrid(); };
@@ -830,13 +947,20 @@
   };
   bcBack.onclick = () => { closePanels(bot); bot.hidden = false; renderBotGrid(); syncBarActive(); };
   bpBack.onclick = () => { closePanels(bot); bot.hidden = false; renderBotGrid(); syncBarActive(); };
+  buBack.onclick = () => { closePanels(bot); bot.hidden = false; renderBotGrid(); syncBarActive(); };
   bcPrev.onclick = () => { chPage--; renderBotChannels(); };
   bcNext.onclick = () => { chPage++; renderBotChannels(); };
   bpPrev.onclick = () => { bpPage--; renderBotProactive(); };
   bpNextPg.onclick = () => { bpPage++; renderBotProactive(); };
+  buPrev.onclick = () => { buPage--; renderBotUsage(); };
+  buNext.onclick = () => { buPage++; renderBotUsage(); };
   bpRefresh.onclick = () => {
     if (desk && desk.botRefresh) desk.botRefresh().then(renderBotState).catch(() => {});
     else renderBotProactive();
+  };
+  buRefresh.onclick = () => {
+    if (desk && desk.botRefresh) desk.botRefresh().then(renderBotState).catch(() => {});
+    else renderBotUsage();
   };
 
   // 网络卡片和配置界面。

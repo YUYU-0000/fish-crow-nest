@@ -118,7 +118,7 @@ function createBotManager(app, getWin) {
     }
   }
 
-  // 监听机器人目录里的频道缓存，权限文件和下次发消息状态，变化时一秒内刷新画面。
+  // 监听机器人目录里的频道缓存，权限，下次发消息和缓存消耗文件，变化时一秒内刷新画面。
   function startWatchDir() {
     stopWatchDir();
     if (!isValidBotDir(botDir)) return;
@@ -129,7 +129,8 @@ function createBotManager(app, getWin) {
           name &&
           name !== 'channels-cache.json' &&
           name !== 'channel-rules.json' &&
-          name !== 'schedule-status.json'
+          name !== 'schedule-status.json' &&
+          name !== 'usage-stats.json'
         ) return;
         if (watchDebounce) clearTimeout(watchDebounce);
         watchDebounce = setTimeout(() => {
@@ -255,10 +256,49 @@ function createBotManager(app, getWin) {
     };
   }
 
+  function resolveUsage(dir) {
+    if (!dir) return null;
+    const raw = readJsonSafe(path.join(dir, 'usage-stats.json'), null);
+    if (!raw || typeof raw !== 'object') return null;
+    const win = raw.window && typeof raw.window === 'object' ? raw.window : {};
+    const normEntry = (item) => {
+      if (!item || typeof item !== 'object') return null;
+      return {
+        at: String(item.at || ''),
+        kind: String(item.kind || '日常'),
+        channelName: String(item.channelName || ''),
+        model: String(item.model || ''),
+        inputTokens: Math.max(0, Number(item.inputTokens) || 0),
+        cacheReadTokens: Math.max(0, Number(item.cacheReadTokens) || 0),
+        outputTokens: Math.max(0, Number(item.outputTokens) || 0),
+        thinkingTokens: Math.max(0, Number(item.thinkingTokens) || 0),
+        totalTokens: Math.max(0, Number(item.totalTokens) || 0),
+        hitPct: Math.max(0, Math.min(100, Math.round(Number(item.hitPct) || 0))),
+        isNewWindow: Boolean(item.isNewWindow),
+      };
+    };
+    const history = Array.isArray(raw.history)
+      ? raw.history.map(normEntry).filter(Boolean).slice(-15)
+      : [];
+    const lastTurn = normEntry(raw.lastTurn) || history[history.length - 1] || null;
+    return {
+      windowTurns: Math.max(0, Number(win.turns) || 0),
+      avgHitPct: Math.max(0, Math.min(100, Math.round(Number(win.avgHitPct) || 0))),
+      windowInput: Math.max(0, Number(win.inputTokens) || 0),
+      windowCacheRead: Math.max(0, Number(win.cacheReadTokens) || 0),
+      windowOutput: Math.max(0, Number(win.outputTokens) || 0),
+      windowThinking: Math.max(0, Number(win.thinkingTokens) || 0),
+      windowTotal: Math.max(0, Number(win.totalTokens) || 0),
+      lastTurn,
+      history,
+    };
+  }
+
   function snapshot() {
     const configured = isValidBotDir(botDir);
     const info = configured ? resolveChannels(botDir) : { botTag: '', guildName: '', defaultMode: 'ignore', channels: [] };
     const schedule = configured ? resolveSchedule(botDir) : null;
+    const usage = configured ? resolveUsage(botDir) : null;
     const counts = { reply: 0, mention: 0, ignore: 0, special: 0 };
     for (const ch of info.channels) {
       if (ch.mode === 'reply') counts.reply++;
@@ -278,6 +318,7 @@ function createBotManager(app, getWin) {
       channels: info.channels,
       counts,
       schedule,
+      usage,
     };
   }
 
