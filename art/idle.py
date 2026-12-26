@@ -18,15 +18,15 @@ def bubble(im,x,y,big):
 def anger(im,x,y):
     for (dx,dy) in [(1,0),(0,1),(3,0),(4,1),(0,3),(1,4),(4,3),(3,4)]: dot(im,x+dx,y+dy,'#E0524A')
 def idle(n,t,im):
-    if n==0:   # 理毛
+    if n==0:   # 理毛。
         lean=10*math.sin(t*3) if (0.4<t<1.4 or 1.8<t<2.8) else 0
         put(im,CR,55,FL,False,True,lean=lean,shadow=FL)
         if lean>6: dot(im,60,FL-9-(t*20)%4,'#59638C'); dot(im,62,FL-6,'#3A4266')
-    elif n==1: # 看窗外 (turns toward window, stretches up)
+    elif n==1: # 看窗外，转身往窗边抬头看。
         up=-0.15 if 0.6<t<2.4 else 0
         hop=math.sin(((t-1.2)/0.3)*math.pi)*3 if 1.2<t<1.5 else 0
         put(im,CR,50,FL-hop,False,True,sq=up,shadow=FL)
-    elif n==2: # 醒来伸懒腰
+    elif n==2: # 醒来伸懒腰。
         if t<0.8: s=CR_shut; sq=0.12+0.03*math.sin(t*4); fs=FI_shut
         elif t<1.6: s=CR_wings_shut; sq=-0.22*math.sin(min(1,(t-0.8)/0.4)*math.pi/2); fs=FI_shut
         else: s=CR; sq=0.25*math.exp(-(t-1.6)*5)*math.cos((t-1.6)*15); fs=FI
@@ -34,7 +34,7 @@ def idle(n,t,im):
         put(im,fs,72,FL+1,False,False,sq=sq,shadow=FL+1)
         if 1.6<t<2.4:
             for k in range(3): dot(im,50+(k-1)*7,FL-20-(t-1.6)*6,'#FFE27A'); dot(im,72+(k-1)*6,FL-14-(t-1.6)*6,'#FFE27A')
-    elif n==3: # 点乌鸦
+    elif n==3: # 点乌鸦。
         cx_=56
         clicked=t>0.8
         lean=-10 if 0.9<t<2.2 else 0
@@ -42,7 +42,7 @@ def idle(n,t,im):
         put(im,CR,cx_,FL,False,True,lean=lean,sq=sq,shadow=FL)
         if t<1.4: cursor(im,cx_-1,FL-16+round(max(0,0.8-t)*10))
         if t>1.0: heart(im,cx_-2,FL-22-(t-1.0)*5,max(0,1-(t-1.0)/1.6))
-    elif n==4: # 点小鱼: 吐泡泡转一圈
+    elif n==4: # 点小鱼，吐泡泡转一圈。
         fx=60
         spin=1.0<t<1.6
         face=False if not spin else (int((t-1.0)*10)%2==0)
@@ -54,7 +54,7 @@ def idle(n,t,im):
             for k in range(3):
                 ph=t-1.7-k*0.25
                 if ph>0: bubble(im,fx-9-ph*2,FL-6-ph*12,k==1)
-    elif n==5: # 连点: 烦了扭头走
+    elif n==5: # 连点，烦了扭头走。
         cx_=56
         pokes=[0.5,0.9,1.3,1.7]
         sq=0

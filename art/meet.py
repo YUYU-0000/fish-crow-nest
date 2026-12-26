@@ -48,7 +48,7 @@ def tint(im,box):
 FL=78  # floor y for feet
 def crow_walk_pose(t): ph=t*2*math.pi*1.6; return math.sin(ph)*7, (1 if math.sin(ph*2)>0 else 0)
 def scene(n,t,im):
-    if n==0:   # 蹭蹭
+    if n==0:   # 蹭蹭。
         k=min(1,t/1.2); cxp=44+10*k; fxp=78-10*k
         lean,bob=crow_walk_pose(t) if k<1 else (0,0)
         fy,_=hopy(t,0.35,5) if k<1 else (0,0)
@@ -56,12 +56,12 @@ def scene(n,t,im):
         put(im,CR,cxp+nz,FL-bob,True,True,lean=lean if k<1 else nz*3,shadow=FL)
         put(im,FI,fxp-nz,FL+1-fy,False,False,sq=(0.06*math.sin(t*8) if k>=1 else 0),shadow=FL+1)
         if t>1.5: heart(im,60,FL-22-(t-1.5)*4,max(0,1-(t-1.5)/1.5))
-    elif n==1: # 跟屁虫
+    elif n==1: # 跟屁虫。
         cxp=24+t*22; lean,bob=crow_walk_pose(t)
         put(im,CR,cxp,FL-bob,True,True,lean=lean,shadow=FL)
         fxp=cxp-17; fy,_=hopy(t,0.4,5)
         put(im,FI,fxp,FL+1-fy,True,False,shadow=FL+1)
-    elif n==2: # 贴贴
+    elif n==2: # 贴贴。
         k=min(1,t/1.0); cxp=40+14*k; fxp=82-14*k
         sit=min(1,max(0,(t-1.1)/0.3))
         lean,bob=crow_walk_pose(t) if k<1 else (0,0)
@@ -69,7 +69,7 @@ def scene(n,t,im):
         put(im,cs,cxp+1*sit,FL-bob,True,True,lean=lean if k<1 else 0,sq=0.1*sit+0.03*math.sin(t*2.2)*sit,shadow=FL)
         put(im,fs,fxp-1*sit,FL+1,False,False,sq=0.1*sit+0.03*math.sin(t*2.2)*sit,shadow=FL+1)
         if t>1.8: heart(im,60,FL-20-(t-1.8)*4,max(0,1-(t-1.8)/1.2))
-    elif n==3: # 逗弄
+    elif n==3: # 逗弄。
         peck=1.0<t<1.25
         put(im,CR_peck if peck else CR,52+(2 if peck else 0),FL,True,True,shadow=FL)
         if t<1.2: fx=70; fy=0; sq=0
@@ -77,7 +77,7 @@ def scene(n,t,im):
         elif t<2.3: k=(t-1.7)/0.6; fx=78-8*k; fy=math.sin(k*math.pi)*6; sq=0.12*math.sin(k*math.pi*2)
         else: fx=70; fy=0; sq=0.15*math.exp(-(t-2.3)*5)*math.cos((t-2.3)*15)
         put(im,FI,fx,FL+1-fy,False,False,sq=sq,shadow=FL+1)
-    elif n==4: # 追着玩 around rug (62,80)
+    elif n==4: # 围着地毯追着玩。
         a=t*2.2
         fx=62+math.cos(a)*24; fyy=81+math.sin(a)*4
         cx_=62+math.cos(a-0.75)*24; cyy=81+math.sin(a-0.75)*4
@@ -85,7 +85,7 @@ def scene(n,t,im):
         hy,_=hopy(t,0.3,5); lean,bob=crow_walk_pose(t*1.6)
         ents=[(fyy,lambda: put(im,FI,fx,fyy-hy,fr,False,shadow=round(fyy))),(cyy,lambda: put(im,CR,cx_,cyy-bob,cr,True,lean=lean,shadow=round(cyy)))]
         for _,f in sorted(ents,key=lambda e:e[0]): f()
-    elif n==5: # 打招呼
+    elif n==5: # 打招呼。
         h=0;sq=0
         if 0.8<t<1.3: k=(t-0.8)/0.5; h=math.sin(k*math.pi)*9; sq=-0.15*math.sin(k*math.pi)
         elif t>=1.3: sq=0.3*math.exp(-(t-1.3)*5)*math.cos((t-1.3)*15)
@@ -93,13 +93,13 @@ def scene(n,t,im):
         elif t>=2.4: sq=0.3*math.exp(-(t-2.4)*5)*math.cos((t-2.4)*15)
         put(im,CR,52,FL-h,True,True,sq=sq,shadow=FL)
         put(im,FI,70,FL+1-h,False,False,sq=sq,shadow=FL+1)
-    elif n==6: # 缸沿看鱼
+    elif n==6: # 缸沿看鱼。
         fx=bx+math.sin(t*1.6)*2.5; fy=by+6+math.sin(t*3.1)*1.2
         put(im,FI,fx,fy,math.cos(t*1.6)<0,False); tint(im,(round(fx)-9,round(fy)-12,round(fx)+9,round(fy)+1))
         tilt=6*math.sin(t*1.3) if t>0.6 else 0
         put(im,CR,bx+5,by-r+2,False,True,lean=-8+tilt*0)
         if 1.2<t<1.5 or 2.2<t<2.5: put(im,CR,bx+5,by-r+2,False,True,lean=-14)
-    elif n==7: # 下雨看窗
+    elif n==7: # 下雨看窗。
         fx=bx+math.sin(t*1.2)*2; put(im,FI,fx,by+6,True,False); tint(im,(round(fx)-9,by-6,round(fx)+9,by+7))
         put(im,CR,40,44,False,True)
 def rain(im,t):

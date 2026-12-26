@@ -68,7 +68,7 @@
     }
   };
 
-  // 鼠标点选和拎起
+  // 鼠标点选和拎起。
   const spot = (s) => (s.state === 'hidden' ? { x: 98, y: 54 } : { x: s.x + 1, y: s.y + 1 });
   api.handle = {
     hit(x, y) {
@@ -120,7 +120,7 @@
     }
   };
 
-  // 乌鸦捡起来藏进窝或者翻出来看
+  // 乌鸦捡起来藏进窝或者翻出来看。
   function pickUp(c, then) {
     if (busy()) return c.idle();
     if (!S() || S().state !== 'floor') spawn();
@@ -173,7 +173,7 @@
     ], { nest: true }, sit(1.5));
   }
 
-  // 小鱼在地上拱着玩，乌鸦闲着会过来叼走
+  // 小鱼在地上拱着玩，乌鸦闲着会走去叼走。
   api.nudge = (f) => {
     const s = S();
     const dir = s.x < 60 ? 1 : -1;
@@ -213,7 +213,7 @@
     });
   };
 
-  // 小鱼偷偷把亮片翻出来，看乌鸦找一会儿再拱还给他
+  // 小鱼偷偷把亮片翻出来，看乌鸦找一会儿再拱还给他。
   api.sneak = (f) => {
     f.face = f.nest.face;
     seq(f, [
@@ -264,7 +264,7 @@
     ], { nest: true }, sit(2));
   }
 
-  // 乌鸦把亮片送给小鱼，小鱼叼进鱼缸沉到缸底
+  // 乌鸦把亮片送给小鱼，小鱼叼进鱼缸沉到缸底。
   api.gift = (c) => {
     const f = Nest.fish;
     const bring = () => {

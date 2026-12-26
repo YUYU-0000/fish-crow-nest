@@ -3,7 +3,7 @@
 (() => {
   const { rnd, chance, other } = Nest;
 
-  // 清醒值从零到一百，十五以下睡，四十五以下半醒，七十以下醒透困眼，七十以上精神
+  // 清醒值从零到一百，十五以下睡，四十五以下半醒，七十以下醒透困眼，七十以上精神。
   const SLEEP_LINE = 15, HALF_LINE = 45, BRIGHT_LINE = 70;
   const FAST = 0.5, SLOW = 0.07;
   const LAMP_ON = 0.6;
@@ -72,7 +72,7 @@
     });
   };
 
-  // 被丢进水里时乌鸦一下醒透带火，小鱼被凉水激醒
+  // 被丢进水里时乌鸦一下醒透带火，小鱼被凉水激醒。
   alert.splash = (c) => {
     if (!bedtime(c)) return;
     if (c.night.pulled) {
@@ -110,7 +110,7 @@
 
   Nest.alert = alert;
 
-  // 作息按中午算起的分钟计数，晚上九点是五百四十，早上六点是一千零八十
+  // 作息按中午算起的分钟计数，晚上九点是五百四十，早上六点是一千零八十。
   const BED = [540, 780];
   const CROW_WAKE = [1080, 1150];
   const FISH_WAKE = [1110, 1200];
@@ -127,7 +127,7 @@
 
   const noonMin = () => (Nest.minutes() - 720 + 1440) % 1440;
 
-  // 存今晚和昨晚醒过几次，还有白天被丢的分
+  // 存今晚和昨晚醒过几次，还有白天被丢的分。
   const SAVE_KEY = 'nest.life';
   const store = (() => { try { return window.localStorage; } catch { return null; } })();
   const saved = (() => { try { return JSON.parse(store && store.getItem(SAVE_KEY)) || {}; } catch { return {}; } })();
@@ -262,7 +262,7 @@
     }
   };
 
-  // 发呆完按顺序挑一件事做
+  // 发呆完按顺序挑一件事做。
   life.decide = (c) => {
     if (c.night.pulled) { c.night.pulled = false; Nest.wake.afterPull(c); return true; }
     if (life.sleepy(c)) { toBed(c); return true; }
@@ -280,7 +280,7 @@
     Nest.chores.beforeBed(c, () => c.goToBed());
   }
 
-  // 小鱼睡在窝里时，乌鸦偶尔过去看一眼，晚上顺手盖被子
+  // 小鱼睡在窝里时，乌鸦偶尔过去看一眼，晚上顺手盖被子。
   function watchOver(c) {
     const o = other(c);
     if (c !== Nest.crow || !o.inBed()) return false;
@@ -312,6 +312,6 @@
   }
 
   Nest.life = life;
-  // 清醒值模块就绪后再建两只，这样初始就能领到今晚的小本子
+  // 清醒值模块就绪后再建两只，这样初始就能领到今晚的小本子。
   Nest.spawnCreatures();
 })();

@@ -13,7 +13,7 @@
 }
 * { box-sizing: border-box; }
 
-/* 透明固定尺寸容器：左侧二十九像素给滑槽，右侧二百九十六像素锁死小屋不抖动 */
+/* 固定大小的透明窗口容器，左侧二十九像素留给滑槽，右侧二百九十六像素放住小屋本体，展开不抖动。 */
 html, body {
   margin: 0;
   width: 100%;
@@ -32,7 +32,7 @@ html, body {
   background: transparent;
 }
 
-/* 左侧细木条工具栏滑槽，收起时平滑藏进小屋左侧木框后 */
+/* 左侧细木条工具栏滑槽，收起时平滑藏进小屋左侧木框后面。 */
 #barWrap {
   position: absolute;
   left: 0;
@@ -101,7 +101,7 @@ html, body {
   image-rendering: pixelated;
 }
 
-/* 小屋本体永远锁死在右侧原位，侧栏开合时纹丝不动 */
+/* 小屋本体固定在右侧原位，左侧栏开合时不动。 */
 #stage {
   position: absolute;
   right: 0;
@@ -125,7 +125,7 @@ html, body {
 #room.edge { cursor: move; }
 #room.point { cursor: pointer; }
 
-/* 工具栏展开的统一木头卡片（顶边与左栏云朵键齐平，底边与小木屋键齐平） */
+/* 工具栏展开的木头卡片，顶边对齐左上云朵键，底边对齐小木屋键。 */
 .panel {
   position: absolute;
   z-index: 15;
@@ -202,7 +202,7 @@ html, body {
 }
 .panelBar button { flex: 1; }
 
-/* 网络本地配置卡片 */
+/* 网络本地配置卡片。 */
 .cfgRows {
   display: flex;
   flex-direction: column;
@@ -254,7 +254,7 @@ html, body {
   gap: 4px;
 }
 
-/* 底部说明小木条，悬停按钮时显示，盖在旧通知上不被遮挡，底边与左栏收起键齐平 */
+/* 底部说明小木条，悬停按钮时显示并盖在旧通知上面，底边对齐左侧收起键。 */
 #tip {
   position: absolute;
   z-index: 28;
@@ -270,7 +270,7 @@ html, body {
 }
 #tip[hidden] { display: none; }
 
-/* 底部提示小纸条，底边与左栏收起键齐平，点一下关掉 */
+/* 底部提示小纸条，底边对齐左侧收起键，点一下关掉。 */
 #note {
   position: absolute;
   z-index: 25;
@@ -291,7 +291,7 @@ html, body {
 #note::-webkit-scrollbar-thumb { background: var(--hi); border: 2px solid var(--wood); }
 #note::-webkit-scrollbar-button { display: none; }
 
-/* 记录纸条列表，一页三条翻页看，不出滚动条 */
+/* 记录纸条列表，一页三条翻页看，不出滚动条。 */
 #logList { flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .logRow {
   display: flex;

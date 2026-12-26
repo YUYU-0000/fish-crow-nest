@@ -1,6 +1,6 @@
-# 饿值用的图：乌鸦扭头、一颗浆果、花生碎屑
-# 在原图上改格子：乌鸦朝右，鱼朝左；坐标是 (列, 行)
-# 运行：python feed.py，出 preview/feed_keys.png
+# 饿值用的图，包含乌鸦扭头，一颗浆果和花生碎屑。
+# 在原图上改格子，乌鸦朝右，小鱼朝左，坐标按列和行排。
+# 运行 python feed.py 生成 preview/feed_keys.png。
 import os
 from PIL import Image, ImageDraw, ImageFont
 exec(open('walk.py').read().split('def draw')[0])
@@ -27,22 +27,22 @@ def spr(g, cols):
     return im
 
 
-# ---------- 乌鸦扭头不吃 ----------
+# 乌鸦扭头不吃。
 PREEN = ['.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
 
 
 def crow_turn_away():
     g = grid(PREEN)
-    put(g, [(4, 3), (5, 3)], 'B'); put(g, [(4, 4), (5, 4)], 'K')       # 闭眼
-    put(g, [(6, 5)], 'P')                                              # 脸红
+    put(g, [(4, 3), (5, 3)], 'B'); put(g, [(4, 4), (5, 4)], 'K')       # 闭眼。
+    put(g, [(6, 5)], 'P')                                              # 脸红。
     return g
 
 
-# ---------- 浆果 ----------
+# 浆果。
 BERRY = ['.g', 'xH', 'yx']
 BC = {'g': '#5E8A4E', 'x': '#B5524A', 'y': '#8E3E38', 'H': '#F2B8B0'}
 
-# ---------- 花生碎屑 ----------
+# 花生碎屑。
 CRUMB = {'a': '#CDA574', 'b': '#A9824F'}
 
 
@@ -72,7 +72,7 @@ if __name__ == '__main__':
     peck = grid(CBASE, 18); put(peck, [(16, 4), (17, 4)], 'N'); peck = spr(peck, cc)
     fish_im = spr(grid(fish + ['................']), fc)
 
-    def carry(c):                                   # 乌鸦叼着一颗浆果：蒂夹在嘴尖，果子挂在下面
+    def carry(c):                                   # 乌鸦叼着一颗浆果，蒂夹在嘴尖，果子挂在下面。
         c.paste(peck, (3, 19 - peck.height), peck)
         b = new['berry_one']; c.paste(b, (3 + 16, 19 - peck.height + 4), b)
 

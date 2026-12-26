@@ -5,7 +5,7 @@
   const seq = (...a) => Nest.acts.seq(...a);
   const { SURF, FLAKE, NEST_SPOT, items, byId, cx, lidOf, setOpen, push, save } = Nest.propsKit;
 
-  // 拱地上的东西，布盖子有时一路拱进窝里当小毯子
+  // 拱地上的东西，布盖子有时一路拱进窝里当小毯子。
   function fishPlay(f, p) {
     f.claim(p);
     const toNest = p.id === 'berry_lid' && Nest.forced('toNest', () => chance(0.5));
@@ -35,7 +35,7 @@
     round(0);
   }
 
-  // 撞柜门把鱼食罐撞下来，顶开盖子啄着吃
+  // 撞柜门把鱼食罐撞下来，顶开盖子啄着吃。
   function fishEat(f, tries = 0) {
     const jar = byId('fishfood'), lid = lidOf(jar), s = SURF.stand;
     f.claim(jar, lid);

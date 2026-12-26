@@ -3,7 +3,7 @@
 (() => {
   const { rnd, other, roll } = Nest;
 
-  // 按顺序演一串姿势，每步没写的字段沿用上一步
+  // 按顺序演一串姿势，每步没写的字段沿用上一步。
   function seq(c, steps, pose, done) {
     const starts = [];
     let total = 0;
@@ -31,7 +31,7 @@
   const ground = { floor: true };
   const acts = { seq };
 
-  // 窝里被拽动的垫子
+  // 窝里被拽动的垫子。
   Nest.blanket = null;
   const setBlanket = (x0, x1, top) => () => { Nest.blanket = { x0, x1, top }; };
   acts.dropBlanket = (c, any = false) => {
@@ -46,7 +46,7 @@
     ctx.fillStyle = '#F3CFCB'; ctx.fillRect(b.x0, b.top, b.x1 - b.x0, 1);
   };
 
-  // 乌鸦整理窝
+  // 乌鸦整理窝。
   acts.tidy = (c) => {
     const f = c.face = c.nest.face;
     seq(c, [
@@ -70,7 +70,7 @@
     ], inNest, sit(1.5));
   };
 
-  // 小鱼在窝里打滚
+  // 小鱼在窝里打滚。
   acts.roll = (c) => {
     c.face = c.nest.face;
     seq(c, [
@@ -86,7 +86,7 @@
     ], { ...inNest }, sit(1.2));
   };
 
-  // 乌鸦把垫子拽到小鱼身上盖被子
+  // 乌鸦把垫子拽到小鱼身上盖被子。
   const tuckSteps = (f) => {
     const there = f.guard(() => true);
     const pull = (x0, x1, top) => () => { if (there()) setBlanket(x0, x1, top)(); };
@@ -116,7 +116,7 @@
     seq(c, [{ d: 0.5, img: c.drowsyName }, ...tuckSteps(Nest.fish)], inNest, done);
   };
 
-  // 两只一起在窝里挤着坐
+  // 两只一起在窝里挤着坐。
   acts.squeeze = (caller) => {
     const c = Nest.crow, f = Nest.fish;
     if (other(caller).state !== 'sit') return sit(rnd(3, 5))(caller);
@@ -140,7 +140,7 @@
     ], inNest, sit(2));
   };
 
-  // 鱼缸里两只的互动，分护着和逗他两种
+  // 鱼缸里两只的互动，分护着和逗他两种。
   acts.maybeBowlDuo = () => {
     const c = Nest.crow, f = Nest.fish;
     const wet = (x) => x.state === 'swim' || x.state === 'flail';
@@ -198,7 +198,7 @@
     ], water, (w) => { w.wig = 0; w.dunkOut(true); });
   }
 
-  // 进窝以后的随机选择
+  // 进窝以后的随机选择。
   acts.inNestChoice = (c) => {
     if (c.night.pulled) { c.night.pulled = false; return Nest.wake.afterPull(c); }
     if (Nest.life.sleepy(c)) return c.settle();
@@ -236,7 +236,7 @@
     return c.goBounce(2 + Math.floor(Math.random() * 2));
   };
 
-  // 小动作与点击反应，包含理毛，看窗外，伸懒腰和戳一下
+  // 小动作与点击反应，包含理毛，看窗外，伸懒腰和戳一下。
   acts.preen = (c) => {
     const nib = (t, dt, w) => { w.pose.img = Math.floor(t / 0.18) % 2 ? 'crow_preen2' : 'crow_preen'; };
     const round = [
@@ -361,7 +361,7 @@
   acts.tease = tease;
   Nest.acts = acts;
 
-  // 自己调灯和窗帘，睡前关灯，半夜下床开灯，白天拽开窗帘
+  // 自己调灯和窗帘，睡前关灯，半夜下床开灯，白天拽开窗帘。
   const DESK = 43;
   const LAMP_AT = { crow: 68, fish: 69 };
   const CURTAIN_AT = 50;
@@ -434,7 +434,7 @@
 
   Nest.chores = chores;
 
-  // 两只走着碰上的互动，以及乌鸦站缸沿看鱼
+  // 两只走着碰上的互动，以及乌鸦站缸沿看鱼。
   const NEAR = 18, MEET_CHANCE = 0.3, COOL = [35, 70], RIM_CHANCE = 0.4;
   const meet = { coolUntil: 10, wasNear: false, rimFor: null };
   const heart = (x, y) => Nest.fx.heart(x, y);

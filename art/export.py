@@ -1,12 +1,12 @@
-# 导出程序用的图到 ../assets/
-# 用法：在 art/ 里运行 python export.py
+# 导出程序用的成品图到 assets 目录。
+# 在 art 目录里运行 python export.py。
 import os
 from PIL import Image
 
 OUT = os.path.join('..', 'assets')
 os.makedirs(OUT, exist_ok=True)
 
-# ---------- 房间：时间段 x 窗帘 x 台灯 ----------
+# 房间底图，按时间段，窗帘和台灯组合导出。
 G = None
 for time in ['deep', 'dawn', 'morning', 'day', 'dusk', 'night']:
     for curt in ['open', 'closed']:
@@ -33,8 +33,8 @@ def spr(rows, cols):
     return im
 
 
-# ---------- 乌鸦慢走（旋转摇摆） ----------
-# 身子放大旋转再缩回，脚另贴
+# 乌鸦慢走倾斜摇摆图集。
+# 身子放大旋转再缩回，脚另贴。
 LEAN_DEG = 3.5
 F_BOTH = '......N..N......'; F_L = '......N.........'; F_R = '.........N......'
 
@@ -51,7 +51,7 @@ def walk_lean(lean, feet, body=None):
     return out
 
 
-# 图集：一行 5 个倾斜（-2..2），三行脚（双脚/左/右）；朝右是原始方向
+# 图集一行五个倾斜档，三行分别对应双脚，左脚和右脚，朝右是原始方向。
 def walk_sheet(name, body=None):
     leans = [-2, -1, 0, 1, 2]
     feets = [F_BOTH, F_L, F_R]
@@ -68,13 +68,13 @@ def walk_sheet(name, body=None):
 print('crow cell', *walk_sheet('crow_walk'))
 
 
-# ---------- 走路、丢出去的整张图 ----------
+# 走路和丢出去的整张图。
 spr(crow + [F_BOTH], cc).save(os.path.join(OUT, 'crow.png'))
 spr(G['fish'], G['fc']).save(os.path.join(OUT, 'fish.png'))
 
 
-# ---------- 拎起来的 10 种状态，一格 32x32 ----------
-# 格子里身子顶在 y=6，横向居中；抖动、翻转、弹簧在程序里做
+# 拎起来的十种状态，每格三十二像素见方。
+# 格子里身子顶在第六行并横向居中，抖动，翻转和弹簧都在程序里算。
 H_ = {}
 exec(open('held_anim.py').read().split('states=')[0], H_)
 
@@ -90,7 +90,7 @@ def cell_transparent(Grid, cols, dx=0, dy=0, extra=None):
 
 
 H_['cellh'] = cell_transparent
-# 每种状态一圈要几帧（各自动画的循环长度）
+# 每种状态循环一圈的帧数。
 HELD = {'crow': [('st_c1', 40), ('st_c2', 12), ('st_c3', 4), ('st_c4', 12), ('st_c5', 4)],
         'fish': [('st_f1', 4), ('st_f2', 6), ('st_f3', 12), ('st_f4', 8), ('st_f5', 12)]}
 for who, states in HELD.items():
@@ -102,7 +102,7 @@ for who, states in HELD.items():
     sheet.save(os.path.join(OUT, f'held_{who}.png'))
 
 
-# ---------- 睡觉闭眼（sleep.py 定稿） ----------
+# 睡觉闭眼表情。
 def edit(rows, pts):
     g = [list(r) for r in rows]
     for (x, y, ch) in pts:
@@ -114,8 +114,8 @@ spr(edit(crow + [F_BOTH], [(10, 3, 'B'), (11, 3, 'B'), (10, 4, 'K'), (11, 4, 'K'
 spr(edit(G['fish'], [(4, 3, 'O'), (5, 3, 'O'), (4, 4, 'K'), (5, 4, 'K')]), G['fc']).save(os.path.join(OUT, 'fish_shut.png'))
 
 
-# ---------- 窝里、鱼缸里动作的表情和姿势 ----------
-# 都在原图上改格子：乌鸦朝右，鱼朝左；坐标是 (列, 行)
+# 窝里和鱼缸里动作的表情和姿势。
+# 都在原图上改格子，乌鸦朝右，小鱼朝左，坐标按列和行排。
 CBASE = crow + [F_BOTH]
 FBASE = G['fish']
 CC2 = dict(cc, R='#E0524A', E='#F07A8E', S='#FFF6C8')
@@ -140,62 +140,62 @@ def save(g, cols, name):
 def crow_eye(g, kind, ox=0, oy=0):
     E_ = [(10, 3), (11, 3), (10, 4), (11, 4)]
     e = [(x + ox, y + oy) for x, y in E_]
-    if kind == 'happy':          # 眯成 ^，脸红
+    if kind == 'happy':          # 眯眼弯起，脸红。
         put(g, e, 'B'); put(g, [(10 + ox, 4 + oy), (11 + ox, 3 + oy), (12 + ox, 4 + oy)], 'K')
         put(g, [(10 + ox, 5 + oy), (11 + ox, 5 + oy)], 'P')
-    elif kind == 'soft':         # 半垂着眼，脸红：嘴上不说
+    elif kind == 'soft':         # 半垂着眼，脸红，嘴上不说。
         put(g, e[:2], 'B'); put(g, e[2:], 'K'); put(g, [(10 + ox, 5 + oy), (11 + ox, 5 + oy)], 'P')
-    elif kind == 'angry':        # 眯眼瞪人，眉毛往下压
+    elif kind == 'angry':        # 眯眼瞪人，眉毛往下压。
         put(g, e[:2], 'B'); put(g, e[2:], 'K'); put(g, [(9 + ox, 2 + oy), (10 + ox, 2 + oy), (11 + ox, 3 + oy)], 'K')
-    elif kind == 'sparkle':      # 眼睛亮起来：两个亮点
+    elif kind == 'sparkle':      # 眼睛亮起来，带两个亮点。
         put(g, [e[0], e[3]], 'W'); put(g, [e[1], e[2]], 'K')
 
 
-# 乌鸦：站着的几种表情
+# 乌鸦站着的几种表情。
 for kind in ['happy', 'soft', 'angry']:
     g = grid(CBASE); crow_eye(g, kind); save(g, CC2, f'crow_{kind}')
 
-# 乌鸦探身：头往前下压一格，宽 18（身子中间仍是第 8 列）
+# 乌鸦探身，头往前下压一格，宽十八像素，身子中间仍在第八列。
 def crow_lean(open_beak=False, eye=None, shine=False):
     orig = grid(CBASE, 18)
     g = [r[:] for r in orig]
-    for y in range(7): g[y] = ['.'] * 18              # 先把头和脖子整个擦掉
-    for y in range(7):                               # 再往右下挪一格画回去
+    for y in range(7): g[y] = ['.'] * 18              # 先把头和脖子擦掉。
+    for y in range(7):                               # 再往右下挪一格画回去。
         for x in range(17):
             ch = orig[y][x]
             if ch == '.': continue
             ty, tx = y + 1, x + 1
-            if ch == 'o' and ty >= 7 and orig[ty][tx] in 'BD': continue   # 脖子接身子那道线不留，免得描边叠两层
+            if ch == 'o' and ty >= 7 and orig[ty][tx] in 'BD': continue   # 脖子接身子那道线不留，免得描边叠两层。
             g[ty][tx] = ch
-    put(g, [(4, 6), (5, 6)], 'o')                   # 背上接一下，不留缺口
+    put(g, [(4, 6), (5, 6)], 'o')                   # 背上接一下，不留缺口。
     if eye: crow_eye(g, eye, 1, 1)
-    put(g, [(16, 5)], 'N')                          # 嘴尖伸出去一点
-    if open_beak:                                    # 张嘴：上嘴翘，下嘴往下
+    put(g, [(16, 5)], 'N')                          # 嘴尖伸出去一点。
+    if open_beak:                                    # 叼物开口，上嘴翘，下嘴往下。
         put(g, [(15, 5), (16, 5)], 'N'); put(g, [(14, 6)], 'N'); put(g, [(15, 6), (16, 6)], '.'); put(g, [(15, 7)], 'N')
     return g
 
 save(crow_lean(), CC2, 'crow_lean')
 save(crow_lean(True), CC2, 'crow_lean_open')
 
-# 叼东西：嘴尖伸长，另有一张眼睛发亮的
+# 叼东西姿势，嘴尖伸长，另配一张眼睛发亮的。
 g = grid(CBASE, 18); put(g, [(16, 4), (17, 4)], 'N'); save(g, CC2, 'crow_peck')
 g = grid(CBASE, 18); put(g, [(16, 4), (17, 4)], 'N'); crow_eye(g, 'sparkle'); save(g, CC2, 'crow_peck_sparkle')
 
-# 鱼：眯眼脸红、咧嘴坏笑、肚皮朝上
+# 小鱼眯眼脸红，咧嘴笑和肚皮朝上表情。
 def fish_happy(g, oy=0):
     put(g, [(4, 3 + oy), (5, 3 + oy), (4, 4 + oy), (5, 4 + oy)], 'O')
     put(g, [(4, 4 + oy), (5, 3 + oy), (6, 4 + oy)], 'K')
 
 g = grid(FBASE); fish_happy(g); put(g, [(2, 6), (3, 6), (7, 6)], 'E'); save(g, FC2, 'fish_happy')
 g = grid(FBASE); fish_happy(g); put(g, [(1, 5)], 'K'); put(g, [(0, 6)], 'o'); save(g, FC2, 'fish_grin')
-g = grid(FBASE[::-1])                                 # 上下翻过来，肚皮朝上
+g = grid(FBASE[::-1])                                 # 上下翻转，肚皮朝上。
 put(g, [(4, 6), (5, 6), (4, 7), (5, 7)], 'O'); put(g, [(4, 7), (5, 7)], 'K'); put(g, [(3, 6)], 'K')
 put(g, [(2, 4), (3, 4), (7, 4)], 'E')
 save(g, FC2, 'fish_belly')
 
 
-# ---------- 小动作和点击反应 ----------
-# 理毛转头三帧、伸懒腰张翅膀、点一下歪头（-10 度，8 倍放大转完缩回）
+# 小动作和点击反应。
+# 包含理毛转头三帧，伸懒腰张翅膀，以及点一下歪头十度放大旋转再缩回。
 PREEN = ['.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
 PREEN2 = ['................', '.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
 MID = ['.......oooo.....', '......oBBBBo....', '.....oBBHBBBo...', '.....oBKKBBBo...', '.....oBBBBBBo...', '.....oBNNBBBo...', '...oBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
@@ -209,45 +209,45 @@ for (x, y, ch) in [(1, 8, 'o'), (2, 7, 'o'), (2, 8, 'D'), (3, 7, 'D'), (3, 8, 'D
 wings_shut = [r[:] for r in wings]
 for (x, y, ch) in [(12, 3, 'B'), (13, 3, 'B'), (12, 4, 'K'), (13, 4, 'K')]:
     wings_shut[y][x] = ch
-spr([''.join(r) for r in wings_shut], cc).save(os.path.join(OUT, 'crow_wings_shut.png'))   # 宽 20，身子中间第 10 列
+spr([''.join(r) for r in wings_shut], cc).save(os.path.join(OUT, 'crow_wings_shut.png'))   # 宽二十像素，身子中间在第十列。
 
 c0 = spr(CBASE, cc)
 up = c0.resize((c0.width * 8, c0.height * 8), Image.NEAREST).rotate(-10, resample=Image.NEAREST, center=(c0.width * 4, c0.height * 8 - 8))
 up.resize(c0.size, Image.NEAREST).save(os.path.join(OUT, 'crow_tilt.png'))
 
 
-# ---------- 亮片相关的表情 ----------
+# 亮片相关的表情。
 def fish_eye_clear(g):
     put(g, [(4, 3), (5, 3), (4, 4), (5, 4)], 'O')
 
-g = grid(FBASE); fish_eye_clear(g)                       # 使劲拱：眼睛挤成 >，腮帮子鼓
+g = grid(FBASE); fish_eye_clear(g)                       # 使劲拱，眼睛挤弯，腮帮子鼓起。
 put(g, [(4, 3), (5, 4), (4, 5)], 'K'); put(g, [(6, 6), (7, 6)], 'E'); save(g, FC2, 'fish_push')
-g = grid(FBASE); fish_eye_clear(g)                       # 愣住：眼睛缩成竖着的小黑点，张小嘴
+g = grid(FBASE); fish_eye_clear(g)                       # 愣住，眼睛缩成竖着的小黑点。
 put(g, [(5, 3), (5, 4)], 'K'); put(g, [(1, 5)], 'K'); save(g, FC2, 'fish_stunned')
-g = grid(FBASE); fish_eye_clear(g)                       # 偷偷的：两格宽的一条线，眯着眼抿嘴偷笑，脸红
+g = grid(FBASE); fish_eye_clear(g)                       # 偷偷笑，眼睛眯成两格短线，脸红。
 put(g, [(4, 4), (5, 4)], 'K'); put(g, [(1, 6)], 'K'); put(g, [(6, 6), (7, 6)], 'E'); save(g, FC2, 'fish_sly')
-g = grid(FBASE); fish_eye_clear(g)  # 哭两张：< 眼和 > 眼
+g = grid(FBASE); fish_eye_clear(g)  # 哭脸两张，分左右朝向。
 put(g, [(5, 3), (4, 4), (5, 5)], 'K'); put(g, [(6, 5), (6, 6)], 'L'); put(g, [(6, 7)], 'l')
 save(g, dict(FC2, L='#8CCBE6', l='#C8ECF8'), 'fish_cry')
 g = grid(FBASE); fish_eye_clear(g)
 put(g, [(4, 3), (5, 4), (4, 5)], 'K'); put(g, [(6, 5), (6, 6)], 'L'); put(g, [(6, 7)], 'l')
 save(g, dict(FC2, L='#8CCBE6', l='#C8ECF8'), 'fish_cry_back')
-g = grid(FBASE)                                          # 收到礼物：眼睛亮晶晶，脸红，张嘴
+g = grid(FBASE)                                          # 收到礼物，眼睛亮晶晶，脸红。
 put(g, [(4, 3), (5, 4)], 'W'); put(g, [(5, 3), (4, 4)], 'K'); put(g, [(2, 6), (6, 6), (7, 6)], 'E'); put(g, [(1, 5)], 'K')
 save(g, FC2, 'fish_delight')
 
-# 纳闷：歪着头（同点一下时那个 -10 度），眼睛照常，头上冒问号
+# 纳闷表情，歪着头十度，眼睛照常，配合头上冒问号。
 c0 = spr(CBASE, CC2)
 up = c0.resize((c0.width * 8, c0.height * 8), Image.NEAREST).rotate(-10, resample=Image.NEAREST, center=(c0.width * 4, c0.height * 8 - 8))
 up.resize(c0.size, Image.NEAREST).save(os.path.join(OUT, 'crow_puzzled.png'))
-g = grid(CBASE)                                          # 干看着：眼皮耷拉，眼珠往下
+g = grid(CBASE)                                          # 干看着，眼皮耷拉，眼珠往下。
 put(g, [(10, 3), (11, 3), (10, 4)], 'B'); put(g, [(11, 4)], 'K'); put(g, [(9, 3), (10, 3), (11, 3), (12, 3)], 'o'); save(g, CC2, 'crow_sulk')
-g = crow_lean(open_beak=True)                            # 送东西：探身张嘴，背后翅膀翘一点
+g = crow_lean(open_beak=True)                            # 送东西，探身，背后翅膀翘一点。
 put(g, [(1, 6), (2, 6), (0, 7)], 'o'); put(g, [(1, 7), (2, 7), (3, 7)], 'D'); save(g, CC2, 'crow_bow')
 
 
-# ---------- 半夜被吵醒 ----------
-# 困眼、乌鸦埋头、困着走的图集
+# 半夜被吵醒表情。
+# 包含两只困眼，乌鸦埋头和困着慢走的图集。
 W_ = {'__name__': 'wake'}
 exec(open('wake.py').read(), W_)
 for name, im in W_['make']().items():
@@ -255,12 +255,12 @@ for name, im in W_['make']().items():
 walk_sheet('crow_walk_drowsy', W_['crow_drowsy_rows']())
 
 
-# 能拿起来的小物件，导出成代码给灯光模块逐格上色
+# 能拿起来的小物件，导出成代码给灯光模块逐格上色。
 P_ = {'__name__': 'props'}
 exec(open('props.py').read(), P_)
 P_['write_js'](os.path.join('..', 'src', 'props_art.js'))
 
-# 从墙上爱心画框裁出软件图标，导出成 png 和多尺寸 ico
+# 从墙上爱心画框裁出软件图标，导出成 png 和多尺寸 ico。
 frame = Image.new('RGBA', (19, 15), (0, 0, 0, 0))
 fp = frame.load()
 def frect(x0, y0, x1, y1, col):

@@ -2,7 +2,7 @@
 window.Nest = {};
 
 (() => {
-  // 读图，从 assets 目录把房间和两只的图全部加载进来
+  // 读图，从 assets 目录把房间和两只的图全部加载进来。
   const TIMES = ['deep', 'dawn', 'morning', 'day', 'dusk', 'night'];
   const NAMES = [
     'crow_walk', 'crow', 'crow_shut', 'crow_peck', 'crow_peck_sparkle', 'crow_lean', 'crow_lean_open',
@@ -34,7 +34,7 @@ window.Nest = {};
   Nest.img = img;
   Nest.loadAll = () => Promise.all(NAMES.map((n) => loadOne(n)));
 
-  // 随机与定时小工具，预览时可以用 Nest.force 固定走向
+  // 随机与定时小工具，预览时可以用 Nest.force 固定走向。
   Nest.rnd = (a, b) => a + Math.random() * (b - a);
   Nest.chance = (p) => Math.random() < p;
   Nest.other = (c) => (c === Nest.crow ? Nest.fish : Nest.crow);
@@ -48,7 +48,7 @@ window.Nest = {};
     return (opts.find((o) => (r -= o[1]) < 0) || opts[opts.length - 1])[0];
   };
 
-  // 过一会儿再执行，中间有人被拎起就作废
+  // 过一会儿再执行，中间有人被拎起就作废。
   const timers = [];
   Nest.after = (sec, fn, ...owners) => {
     const tasks = owners.map((c) => c.task);
@@ -67,13 +67,13 @@ window.Nest = {};
     }
   };
 
-  // 报错和卡住的记录，存最近三十条给右键记录纸条看
+  // 报错和卡住的记录，存最近三十条给记录纸条看。
   const LOG_KEY = 'nest.log', MAX = 30, STUCK_SEC = 60, SAME_SEC = 60;
   const NAME = { crow: '乌鸦', fish: '小鱼' };
   const DOING = { idle: '发呆', walk: '走路', hop: '蹦着走', act: '做动作', jump: '跳', fall: '往下掉', shake: '甩水' };
   const FINE = ['sleep', 'settle', 'sit', 'held', 'swim', 'flail'];
 
-  // 守在窝边或者半夜醒着打盹都不算卡住
+  // 守在窝边或者半夜醒着打盹都不算卡住。
   const guarding = (c) => c === Nest.crow && Nest.fish.inBed() && Math.abs(c.x - (c.nest.approach - 4)) < 2;
   const dozing = (c) => Nest.alert.awake(c) && (Nest.alert.half(c) || c.inNest());
 
@@ -96,7 +96,7 @@ window.Nest = {};
     save();
   }
 
-  // 只留第一行出错的文件和行号，够定位问题
+  // 只留第一行出错的文件和行号，够定位问题。
   function error(e) {
     const where = String((e && e.stack) || '').split('\n').find((l) => /\.js:\d+/.test(l)) || '';
     const file = (where.match(/([\w.]+\.js):(\d+)/) || []).slice(1).join(' 第 ');

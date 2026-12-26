@@ -2,11 +2,11 @@
 (() => {
   const { rnd, chance } = Nest;
 
-  // 房间天色，窗帘和台灯开关，鱼缸和窝的位置
+  // 房间天色，窗帘和台灯开关，鱼缸和窝的位置。
   const TIME_FADE = 40;
   const CLICK_FADE = 0.25;
 
-  // 深夜零到四点，凌晨四到六点，早晨六到九点，白天九到十六点，傍晚十六到十九点，晚上十九到二十四点
+  // 深夜零到四点，凌晨四到六点，早晨六到九点，白天九到十六点，傍晚十六到十九点，晚上十九到二十四点。
   function timeKey(h) {
     if (h < 4) return 'deep';
     if (h < 6) return 'dawn';
@@ -25,7 +25,7 @@
   Nest.BOWL = { x: 25, y: 39, r: 11 };
   Nest.inBowl = (x, y) => (x - 25) ** 2 + (y - 39) ** 2 <= 10 ** 2 && y > 39 - 6;
 
-  // 窝的前沿每列要盖住的高度，用来遮住窝里两只的下半身
+  // 窝的前沿每列要盖住的高度，用来遮住窝里两只的下半身。
   const BASKET = [];
   for (let x = 88; x < 116; x++) {
     const e = ((x - 101.5) / 13.5) ** 2;
@@ -44,7 +44,7 @@
   };
   const roomName = () => `room_${room.time}_${room.curt}_${room.lamp}`;
 
-  // 鱼缸下推拉小木柜（靠中间对称竖金拉手；拉开时左门滑到右门后，右门原地不动）
+  // 鱼缸下的推拉小木柜，两道竖金拉手靠中间对称排开，拉开时左门滑进右门后面，右门停在原地不动。
   const CABINET_CLOSED_ART = {
     rows: [
       'hhhhhhhhhhvHHHHHHHHHHH',
@@ -75,7 +75,7 @@
       Y: '#FFCF4A', G: '#FFF4C2', y: '#D69B32',
     },
   };
-  // 墙上相框爱心不同网络状态的贴图
+  // 墙上相框爱心不同网络状态的贴图。
   const HEART_ART = {
     drift: {
       rows: [
@@ -122,7 +122,7 @@
       const step = dt / CLICK_FADE;
       room.cabFade = cabGoal > room.cabFade ? Math.min(1, room.cabFade + step) : Math.max(0, room.cabFade - step);
     }
-    // 白天拉着窗帘太久，乌鸦会自己去拽开
+    // 白天拉着窗帘太久，乌鸦会自己去拽开。
     room.darkFor = room.curt === 'closed' && ['morning', 'day', 'dusk'].includes(room.time) ? room.darkFor + dt : 0;
   };
 
@@ -189,7 +189,7 @@
 
   Nest.room = room;
 
-  // 屋里的明暗，按房间同款灯光给小物件逐格上色
+  // 屋里的明暗，按房间同款灯光给小物件逐格上色。
   const AMB = {
     deep: [0.42, 0.45, 0.7], dawn: [0.62, 0.62, 0.8], morning: [1.02, 0.98, 0.96],
     day: [1.08, 1.06, 1.02], dusk: [1, 1, 1], night: [0.5, 0.54, 0.78],
@@ -256,7 +256,7 @@
 
   Nest.light = { lightPx, sprite: litSprite };
 
-  // 屋里自己会动的小东西，包括阳光灰，鱼缸泡泡，热气，灯晕，窗外云鸟流星，窗帘和相框
+  // 屋里自己会动的小东西，包括阳光灰，鱼缸泡泡，热气，灯晕，窗外云鸟流星，窗帘和相框。
   const isNight = () => ['night', 'deep', 'dawn'].includes(room.time);
   const isDay = () => ['morning', 'day', 'dusk'].includes(room.time);
 
@@ -272,7 +272,7 @@
   const glassDot = (ctx, x, y, color) => { if (glass(Math.round(x), Math.round(y))) dot(ctx, x, y, color); };
   const copy = (ctx, bg, sx, sy, dx, dy, w = 1, h = 1) => ctx.drawImage(bg, sx, sy, w, h, dx, dy, w, h);
 
-  // 阳光里的灰
+  // 阳光里的灰。
   const motes = [];
   const beamX = (y) => (y < 62 ? [12 + (y - 44) * 0.1, 38 + (y - 44) * 0.1] : [14 + (y - 62) * 1.1, 40 + (y - 62) * 1.6]);
   const inBeam = (x, y) => { const [a, b] = beamX(y); return x >= a && x <= b; };
@@ -296,7 +296,7 @@
     ctx.globalAlpha = 1;
   }
 
-  // 鱼缸里的泡泡和摆动水草
+  // 鱼缸里的泡泡和摆动水草。
   const bubbles = [];
   let bubbleWait = rnd(1, 3);
   function updateBowl(dt) {
@@ -323,7 +323,7 @@
     for (const b of bubbles) dot(ctx, b.x + Math.round(Math.sin(b.wob) * 0.6), b.y, '#E6F3F6');
   }
 
-  // 杯子冒热气
+  // 杯子冒热气。
   const steam = [];
   let steamWait = 1;
   function updateSteam(dt) {
@@ -347,7 +347,7 @@
     ctx.globalAlpha = 1;
   }
 
-  // 台灯光晕偶尔轻闪
+  // 台灯光晕偶尔轻闪。
   let flicker = 0;
   function updateLamp(dt) {
     flicker = Math.max(0, flicker - dt);
@@ -367,7 +367,7 @@
     ctx.globalAlpha = 1;
   }
 
-  // 窗外的云，小鸟，星星和流星
+  // 窗外的云，小鸟，星星和流星。
   const BAKED = {
     day: [[15, 15], [31, 19]].flatMap(([x, y]) => [
       ...[0, 1, 2, 3, 4, 5].flatMap((dx) => [[x + dx, y], [x + dx, y + 1]]), [x + 1, y - 1], [x + 2, y - 1], [x + 3, y - 1],
@@ -450,7 +450,7 @@
     }
   }
 
-  // 窗帘下摆被风吹晃一下
+  // 窗帘下摆被风吹晃一下。
   let breeze = 0, breezeWait = rnd(15, 40);
   function updateCurtain(dt) {
     breezeWait -= dt;
@@ -465,7 +465,7 @@
     copy(ctx, bg, 39, 40, 39 - push, 40, 6, 6);
   }
 
-  // 墙上爱心相框偶尔闪一下
+  // 墙上爱心相框偶尔闪一下。
   let glint = 0, glintWait = rnd(8, 20);
   function updateFrame(dt) {
     glintWait -= dt;
@@ -496,7 +496,7 @@
     },
   };
 
-  // 小粒子，包括灰，水花，泡泡，水珠，表情符号和泪珠
+  // 小粒子，包括灰，水花，泡泡，水珠，表情符号和泪珠。
   const fxList = [];
   const GLYPH = {
     z: [[0, 0], [1, 0], [2, 0], [1, 1], [0, 2], [1, 2], [2, 2]],

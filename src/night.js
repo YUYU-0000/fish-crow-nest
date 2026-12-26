@@ -10,7 +10,7 @@
   const half = (c) => Nest.alert.half(c);
   const drowsy = (c) => c.drowsyName;
 
-  // 头顶和眼角在画面里的位置，用来冒小表情和泪珠
+  // 头顶和眼角在画面里的位置，用来冒小表情和泪珠。
   const col = (c, k) => c.x + (k - 8) * c.face * c.nativeFace;
   const head = (c) => ({ x: col(c, c === Nest.crow ? 10 : 5) - 1, y: c.y - c.img.height - 4 });
   const backEye = (c) => ({ x: col(c, c === Nest.crow ? 9 : 6), y: c.y - c.img.height + 4 });
@@ -23,7 +23,7 @@
   const hold = (sq) => (t, dt, c) => { c.sq = sq; c.sqv = 0; };
   const bother = (amt) => (c) => { const o = other(c); if (o.asleepInNest() && c.inNest()) wake.disturb(o, amt, c); };
 
-  // 困劲儿的小段动作，包含点头，眨眼，半醒打盹，打哈欠，翻身，埋头和看对方
+  // 困劲儿的小段动作，包含点头，眨眼，半醒打盹，打哈欠，翻身，埋头和看对方。
   const nod = (c, last = false) => [
     { d: rnd(0.8, 1.6), img: drowsy(c) },
     { d: 0.12, img: c.shutName },
@@ -83,7 +83,7 @@
   const leaveBed = (c) => c.jumpTo(c.nest.approach, c.floor, 0.6, 6, () => c.idle(rnd(1, 2)));
   const rest = (c) => c.idle(rnd(0.6, 1.5));
 
-  // 各种醒法
+  // 各种醒法。
   const STARTS = {
     self: (c) => [
       { d: 0.6, img: c.shutName },
@@ -187,7 +187,7 @@
     ], inNest, wake.nestLoop);
   }
 
-  // 留在窝里打盹或者坐着等困
+  // 留在窝里打盹或者坐着等困。
   wake.nestLoop = (c) => {
     if (!Nest.alert.drowsy(c)) return life().sleepy(c) ? wake.fallAsleep(c) : c.outOfNest();
     const mood = c.night.mood;
@@ -237,7 +237,7 @@
     return steps;
   };
 
-  // 下床转转
+  // 下床转转。
   wake.decide = (c) => {
     if (half(c)) return seq(c, dozeHere(c, 1), ground, rest);
     if (!c.night.lightChecked) { c.night.lightChecked = true; return Nest.chores.lightUp(c, rest); }
@@ -280,7 +280,7 @@
     Nest.room.setLamp('off', 0.01);
   };
 
-  // 睡着被吵，包括被灯晃，攒烦，睡地毯，被拽下来和起床气
+  // 睡着被吵，包括被灯晃，攒烦，睡地毯，被拽下来和起床气。
   const RUG = { crow: 27, fish: 37 };
 
   wake.dazzled = (c) => {
@@ -445,7 +445,7 @@
     else wake.disturb(o, 1.5, 'user');
   };
 
-  // 两只都醒透时凑到一块看星星，下缸，看亮片，挤着坐，理毛或者追着玩
+  // 两只都醒透时凑到一块看星星，下缸，看亮片，挤着坐，理毛或者追着玩。
   let togetherAt = 0;
   wake.canGather = (c) => {
     const o = other(c);

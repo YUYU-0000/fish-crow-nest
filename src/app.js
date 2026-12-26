@@ -9,7 +9,7 @@
     return x < EDGE_ZONE || y < EDGE_ZONE || x > r.width - EDGE_ZONE || y > r.height - EDGE_ZONE;
   };
 
-  // 工具栏像素图标矩阵（9x9 扁平奶油风格，贴合细木条宽度）
+  // 工具栏九乘九奶油风像素图标，贴合细木条宽度。
   const ICONS = {
     bNet: {
       rows: [
@@ -81,7 +81,7 @@
   }
   paintBarIcons();
 
-  // 屋里的鼠标，点中重叠物体时挑中心最近的
+  // 屋里的鼠标，点中重叠物体时挑中心最近的。
   const hand = { x: 0, y: 0, holding: null, trail: [], press: null, pending: null };
   const HOLD_SEC = 0.25, HOLD_MOVE = 2, MAX_V = 260;
   const HOLD = { x0: 10, x1: 110, y0: 3, y1: 66 };
@@ -169,10 +169,10 @@
   cvs.addEventListener('pointercancel', endHand);
   Nest.hand = hand;
 
-  // 屏蔽默认右键菜单，所有入口收归左侧工具栏与墙上爱心
+  // 屏蔽默认右键菜单，全部入口收进左侧工具栏和墙上爱心。
   window.addEventListener('contextmenu', (ev) => ev.preventDefault());
 
-  // 工具栏和统一木头卡片控制
+  // 工具栏和统一木头卡片控制。
   const bar = document.getElementById('bar');
   const bNet = document.getElementById('bNet');
   const bLog = document.getElementById('bLog');
@@ -278,7 +278,7 @@
     }
   }
 
-  // 左侧工具栏与鱼缸下推拉小木柜联动（纯 GPU 位移滑出，小屋纹丝不动）
+  // 左侧工具栏与鱼缸下推拉小木柜联动滑出，小屋停在原位不动。
   const desk = window.desk;
   const BAR_W = 31;
   let sidebarOpen = false;
@@ -312,7 +312,7 @@
     applySidebar(false, true, false);
   };
 
-  // 记录纸条，一页三条翻页看
+  // 记录纸条，一页三条翻页看。
   const logList = document.getElementById('logList');
   const [prev, next, copy, clear] = ['logPrev', 'logNext', 'logCopy', 'logClear'].map((id) => document.getElementById(id));
   const PER_PAGE = 3;
@@ -357,7 +357,7 @@
   document.getElementById('logClose').onclick = () => closePanels();
   bLog.onclick = openLog;
 
-  // 网络卡片和配置界面
+  // 网络卡片和配置界面。
   const netHead = document.getElementById('netHead');
   const netSub = document.getElementById('netSub');
   const nRefresh = document.getElementById('nRefresh');
@@ -495,7 +495,7 @@
     renderCfgDraft();
   };
 
-  // 点击面板外部收起当前弹窗
+  // 点击面板外部收起当前弹窗。
   window.addEventListener('pointerdown', (ev) => {
     const openPanel = panels.find((p) => !p.hidden);
     if (!openPanel || openPanel.contains(ev.target) || bar.contains(ev.target)) return;
@@ -503,7 +503,7 @@
     closePanels();
   }, true);
 
-  // 桌面窗口界面，包括贴边拖窗口，统一小屋管理卡片，网络控制和自动更新
+  // 桌面窗口界面，包括贴边拖窗口，小屋管理卡片，网络控制和自动更新。
   const mHead = document.getElementById('mHead');
   const mSub = document.getElementById('mSub');
   const pPin = document.getElementById('pPin');
@@ -625,7 +625,7 @@
       setTimeout(() => { pUpdate.textContent = '更新'; pUpdate.disabled = false; }, 3000);
     };
 
-    // 网络按钮动作
+    // 网络按钮动作。
     nRefresh.onclick = async () => {
       if (!desk.netRefresh || nRefresh.disabled) return;
       nRefresh.disabled = true;
@@ -712,7 +712,7 @@
     };
   }
 
-  // 主循环，每帧先算再画，预览模式由外部逐帧推进
+  // 主循环，每帧先算再画，预览模式由外部逐帧推进。
   const params = new URLSearchParams(location.search);
   Nest.minutes = () => {
     if (!params.has('hour')) { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }

@@ -4,7 +4,7 @@
   const ART = Nest.PROP_ART;
   const kit = {};
 
-  // 能放东西的台面高度和左右边界
+  // 能放东西的台面高度和左右边界。
   const SURF = {
     shelf: { y: 31, x0: 69, x1: 89 },
     desk: { y: 43, x0: 47, x1: 83 },
@@ -44,7 +44,7 @@
     jar.h = art(jar).rows.length;
   }
 
-  // 读写摆放和乌鸦喜好
+  // 读写摆放和乌鸦喜好。
   const store = (() => { try { return window.localStorage; } catch { return null; } })();
   const mind = { taste: SHELF_IDS.slice().sort(() => Math.random() - 0.5), tasteDay: null, insisted: 0, lastCrowLayout: null };
 
@@ -70,7 +70,7 @@
       p.on = q.on; p.x = q.x; p.y = SURF[q.on].y;
       if (LID[p.id]) setOpen(p, !!q.open);
     }
-    // 盖子和罐子的开关状态对齐，避免读档后脱节
+    // 盖子和罐子的开关状态对齐，避免读档后脱节。
     for (const [jarId, lidId] of Object.entries(LID)) setOpen(byId(jarId), byId(lidId).on !== 'jar');
     if (Array.isArray(s.taste) && s.taste.length === SHELF_IDS.length && SHELF_IDS.every((id) => s.taste.includes(id))) {
       mind.taste = s.taste;
@@ -80,7 +80,7 @@
     mind.lastCrowLayout = s.lastCrowLayout || null;
   })();
 
-  // 台面排布，叠住了往最近空位让一让
+  // 台面排布，叠住了往最近空位让一让。
   const on = (where) => items.filter((p) => p.on === where).sort((a, b) => a.x - b.x);
   const overlaps = (p, x, list) => list.some((q) => q !== p && x < q.x + q.w + 1 && q.x < x + p.w + 1);
   function fitX(p, where, x) {
@@ -92,7 +92,7 @@
     return x;
   }
 
-  // 下落，落定和滑动
+  // 下落，落定和滑动。
   function capIfOnJar(lid) {
     const jar = jarOf(lid);
     if (!jar.open || !free(jar) || Math.abs(cx(lid) - cx(jar)) > 3 || Math.abs(lid.y - (jar.y - jar.h)) > 2) return false;
@@ -163,7 +163,7 @@
   }
   const push = (p, dist) => { p.slide = dist * 7; p.hop = 0.12; };
 
-  // 叼着和拿着时的跟随晃动
+  // 叼着和拿着时的跟随晃动。
   const release = (p) => { if (p.by) p.by.carrying = null; p.by = null; };
   const drop = (p) => { release(p); Object.assign(p, { on: 'fall', vx: 0, vy: 0, lift: 0 }); };
   const beak = (c) => {
@@ -181,7 +181,7 @@
   }
   const still = (p) => { p.ox = p.ovx = p.oy = p.ovy = 0; p.ax = null; };
 
-  // 撒鱼食和拿着罐子在缸上晃
+  // 撒鱼食和拿着罐子在缸上晃。
   const B = () => Nest.BOWL;
   const overBowl = (x, y) => Math.abs(x - B().x) <= B().r - 2 && y < B().y - B().r + 4;
   function sprinkle(x, y, n) {
@@ -222,7 +222,7 @@
     sprinkle(cx(p), p.y - p.h, 3);
   }
 
-  // 每帧更新与绘制
+  // 每帧更新与绘制。
   const api = {};
   let liftT = 0;
   api.update = (dt) => {
@@ -266,7 +266,7 @@
     }
   };
 
-  // 鼠标点中与拿起，只打断正在弄这一样的那只
+  // 鼠标点中与拿起，只打断正在弄这一样的那只。
   const HIT_W = 7, HIT_H = 9;
   const hitBox = (p) => {
     const px = Math.max(1, (HIT_W - p.w) / 2), py = Math.max(1, (HIT_H - p.h) / 2);

@@ -3,14 +3,14 @@
   const W = 120;
   const { rnd } = Nest;
 
-  // 蹦一下每一帧的横向缩放，纵向缩放和离地高度
+  // 蹦一下每一帧的横向缩放，纵向缩放和离地高度。
   const HOP = [[1.2, 0.8, 0], [0.9, 1.15, 3], [1, 1, 7], [0.92, 1.1, 4], [1.25, 0.75, 0], [1.05, 0.95, 0]];
   const HELD_TICK = 6 / 32;
   const GRAV = 260;
   const X_MIN = 8, X_MAX = W - 8;
   const WATER = 'rgba(111,178,204,0.28)';
 
-  // 泡在水里时借这块小画布盖一层水色
+  // 泡在水里时借这块小画布盖一层水色。
   const tmp = document.createElement('canvas');
   tmp.width = tmp.height = 48;
   const tctx = tmp.getContext('2d');
@@ -33,7 +33,7 @@
 
     setState(s) { this.state = s; this.t = 0; this.wig = 0; }
 
-    // 记下正在弄哪几样东西，只有那几样被拿走时才打断
+    // 记下正在弄哪几样东西，只有那几样被拿走时才打断。
     claim(...props) {
       const list = props.filter(Boolean);
       this.busy = list.length ? list : null;
@@ -42,7 +42,7 @@
       return Array.isArray(this.busy) && this.busy.includes(p);
     }
 
-    // 手头弄的东西被拿走时作废旧安排，松嘴冒问号
+    // 手头弄的东西被拿走时作废旧安排，松嘴冒问号。
     interrupt() {
       if (!['idle', 'walk', 'hop', 'jump', 'act'].includes(this.state)) return;
       this.task++;
@@ -55,7 +55,7 @@
       else this.idle(Nest.rnd(0.8, 1.5));
     }
 
-    // 包一层保护，中间被拎起过就不再执行
+    // 包一层保护，中间被拎起过就不再执行。
     guard(fn) {
       const task = this.task;
       const g = (...a) => (this.task === task ? fn(...a) : undefined);
@@ -76,7 +76,7 @@
       this.wait = wait ?? rnd(this.restMin, this.restMax);
     }
 
-    // 拿主意和窝里的活动
+    // 拿主意和窝里的活动。
     think() {
       if (!Nest.life.decide(this)) this.wander();
     }
@@ -108,7 +108,7 @@
       if (this.t > this.sitFor) this.outOfNest();
     }
 
-    // 地上走和蹦
+    // 地上走和蹦。
     goTo(tx, then = null) {
       if (!Number.isFinite(tx)) return this.idle();
       this.tx = tx;
@@ -124,7 +124,7 @@
       if (next) next(); else this.idle();
     }
 
-    // 困着时步子慢，蹦得矮，换困眼
+    // 困着时步子慢，蹦得矮，换困眼。
     dozy() { return this.night.pulled || Nest.alert.dozy(this); }
     pace() { return this.dozy() ? 0.55 : 1; }
     hopStep() { return this.hop.step / this.pace(); }
@@ -138,7 +138,7 @@
       if (this.hopLift() === 0) this.arrive();
     }
 
-    // 跳到某个落点，进出鱼缸和上下窝都走这里
+    // 跳到某个落点，进出鱼缸和上下窝都走这里。
     jumpTo(tx, ty, dur, h, then, toNest = false) {
       const fromNest = this.inNest();
       this.setState('jump');
@@ -157,7 +157,7 @@
       j.then();
     }
 
-    // 被拎起和丢出去
+    // 被拎起和丢出去。
     pickUp() {
       this.task++;
       this.setState('held');
@@ -212,7 +212,7 @@
       }
     }
 
-    // 编排好的小段动作，演完没交代下一步就回去发呆
+    // 编排好的小段动作，演完没交代下一步就回去发呆。
     play(a) {
       this.setState('act');
       this.act = a;
@@ -241,7 +241,7 @@
       });
     }
 
-    // 缸沿和鱼缸里
+    // 缸沿和鱼缸里。
     onRim(then) {
       const b = Nest.BOWL;
       this.goTo(44, () => this.jumpTo(b.x + 5, b.y - b.r + 3, 0.5, 12, then));
@@ -304,7 +304,7 @@
       }
     }
 
-    // 睡窝和醒来
+    // 睡窝和醒来。
     settle() {
       this.setState('settle');
       this.face = this.nest.face;
@@ -340,7 +340,7 @@
       return this.state === 'jump' && this.jump.toNest && (this.jump.fromNest || this.t > this.jump.dur * 0.55);
     }
 
-    // 每帧更新
+    // 每帧更新。
     update(dt) {
       if (this.state !== 'sleep') this.updateSquash(dt);
       switch (this.state) {
@@ -367,7 +367,7 @@
       if (Math.abs(this.sq) < 0.004 && Math.abs(this.sqv) < 0.05) this.sq = this.sqv = 0;
     }
 
-    // 鼠标点中范围
+    // 鼠标点中范围。
     get img() {
       if (this.state === 'act' && this.pose.img) return Nest.img[this.pose.img];
       if (this.state === 'sleep') return Nest.img[this.sleepImg || this.shutName];
@@ -386,7 +386,7 @@
     }
     center() { const b = this.box(); return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; }
 
-    // 绘制身体和影子
+    // 绘制身体和影子。
     onFloor() {
       if (this.state === 'act') return !!this.pose.floor;
       if (this.state === 'sleep') return !!this.floorBed;
@@ -465,7 +465,7 @@
     drawGait(ctx) { this.drawBody(ctx, 0, 1, 1); }
   }
 
-  // 乌鸦，近处摇摆慢走，远处双脚蹦着赶路
+  // 乌鸦，近处摇摆慢走，远处双脚蹦着赶路。
   const CROW_LEAN = [-2, -1, 0, 1, 2, 1, 0, -1];
   const CROW_FEET = [0, 1, 1, 0, 0, 2, 2, 0];
   const CROW_LIFT = [0, 1, 1, 0, 0, 1, 1, 0];
@@ -493,7 +493,7 @@
     }
   }
 
-  // 小鱼，一路蹦着走，偶尔跳进鱼缸游一会儿
+  // 小鱼，一路蹦着走，偶尔跳进鱼缸游一会儿。
   const SWIM_CHANCE = 0.2;
   class Fish extends Creature {
     wander() {

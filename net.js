@@ -35,7 +35,7 @@ function parseProxyAddr(raw) {
   const s = String(raw || '').trim();
   if (!s) return null;
   if (/^\d{2,5}$/.test(s)) return { host: '127.0.0.1', port: Number(s) };
-  // 兼容系统代理格式 http=host:port;https=host:port
+  // 系统代理写成多协议拼接格式时，拆出真正的代理地址。
   let pick = s;
   if (s.includes('=')) {
     const parts = s.split(';').map((x) => x.trim()).filter(Boolean);
@@ -79,7 +79,7 @@ function newestMtime(dir) {
   }
 }
 
-// 运行时自动搜寻本机常见的 v2rayN 安装位置，不在代码里写死个人路径
+// 启动时自动查找本机常见的 v2rayN 安装位置，不在代码里写死个人路径。
 function detectProxyExe() {
   if (process.platform !== 'win32') return '';
   const env = process.env;
@@ -123,7 +123,7 @@ function collectFiles(dir, matchRe, maxDepth, out, depth = 0) {
   }
 }
 
-// 自动发现精准拦截目标（Antigravity 及其语言服务、agy CLI、Discord、Chrome、Edge）
+// 自动查找精准拦截目标，包含 Antigravity，agy，Discord，Chrome 和 Edge。
 function detectTargets(customTargets = []) {
   const found = new Set();
   const addIf = (p) => { if (p && fs.existsSync(p)) found.add(p); };
@@ -161,7 +161,7 @@ function detectTargets(customTargets = []) {
   return [...found];
 }
 
-// 找出代理目录里的主程序与内核，全局断网时放行它们
+// 找出代理目录里的主程序与内核，全局断网时放行它们。
 function detectProxyAllowList(proxyExe) {
   const allow = new Set();
   const addIf = (p) => { if (p && fs.existsSync(p)) allow.add(p); };
@@ -192,7 +192,7 @@ function checkTcpPort(host, port, timeoutMs = 1500) {
   });
 }
 
-// 严格只走本地 HTTP 代理隧道请求轻量 IP 归属接口，绝不回落直连
+// 只经本地代理隧道查出口地区，绝不退回直连。
 function httpsGetViaProxy(proxyHost, proxyPort, targetHost, targetPath, timeoutMs = 6000) {
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -281,7 +281,7 @@ async function fetchExitGeo(proxyHost, proxyPort) {
   return { ok: false };
 }
 
-// 写入本机防漏防火墙脚本（用系统原生 HNetCfg.FwPolicy2 COM 毫秒级生效，无 BOM 输出 state.json）
+// 写入本机防漏防火墙脚本，调用系统原生防火墙接口即时生效，输出状态文件不带文件头标记。
 const APPLY_PS1 = `$ErrorActionPreference = 'Stop'
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $cmdPath = Join-Path $dir 'cmd.json'
@@ -385,7 +385,7 @@ try {
 function createNetGuard(app, getWin) {
   const userData = () => app.getPath('userData');
   const cfgPath = () => path.join(userData(), 'net.json');
-  // 防漏脚本放在纯英文目录，避开 Windows PowerShell 与计划任务读中文目录乱码
+  // 防漏脚本放进纯英文目录，避开系统计划任务读中文路径出乱码。
   const guardDir = () => {
     const local = process.platform === 'win32' && process.env.LOCALAPPDATA;
     return local ? path.join(local, 'fish-crow-nest-guard') : path.join(userData(), 'guard');
@@ -599,7 +599,7 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
 
       if (!portOk) {
         state.failStreak++;
-        // 首次断连立刻复测一次，避开节点切线一两秒的抖动
+        // 首次断连立刻复测一次，避开节点切线一两秒的抖动。
         if (state.failStreak === 1 && addr) {
           await new Promise((r) => setTimeout(r, 1200));
           const retryOk = await checkTcpPort(addr.host, addr.port);
@@ -638,7 +638,7 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
             cfg.autoLockedOnce = true;
             saveCfg(cfg);
           }
-          // 代理确认恢复连通后，自动解除由掉线触发的防漏拦截
+          // 代理确认恢复连通后，自动解除掉线触发的防漏拦截。
           if (state.blocked && state.autoBlocked && !state.manualBlock && state.guardInstalled) {
             const res = await applyFirewall('unblock', false);
             if (res.ok) state.autoBlocked = false;

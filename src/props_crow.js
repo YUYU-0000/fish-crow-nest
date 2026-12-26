@@ -8,7 +8,7 @@
     setOpen, on, overlaps, fitX, push, release, drop, still, sprinkle, save,
   } = Nest.propsKit;
 
-  // 架子摆法与桌上移动
+  // 架子摆法与桌上移动。
   const shelfSet = () => on('shelf').filter((p) => SHELF_IDS.includes(p.id));
   const layoutKey = () => shelfSet().map((p) => `${p.id}@${Math.round(p.x)}`).join();
   const shelfItems = () => SHELF_IDS.map(byId);
@@ -55,7 +55,7 @@
     return atDesk(c) ? offDesk(c, (w) => w.goTo(SURF.stand.x1 + 14, up)) : c.goTo(SURF.stand.x1 + 14, up);
   }
 
-  // 叼起，放下，推过去，以及架子整理
+  // 叼起，放下，推过去，以及架子整理。
   const holdingProp = (c, p) => p.on === 'carried' && p.by === c;
   const pickSteps = (p, c) => [
     { d: 0.12, kick: 1.6 },
@@ -168,7 +168,7 @@
     ], deskPose, (w) => offDesk(w));
   }
 
-  // 开盖与盖盖，动作执行时重新核对罐子和盖子的当下位置
+  // 开盖与盖盖，动作执行时重新核对罐子和盖子的当下位置。
   function openJar(c, jar, then) {
     const lid = lidOf(jar);
     if (jar.open || lid.on !== 'jar' || !free(jar)) return then(c);
@@ -261,7 +261,7 @@
     if (holding) go(c); else grab(c, lid, go);
   }
 
-  // 吃零食，往缸里撒鱼食，以及小鱼哭时过去哄
+  // 吃零食，往缸里撒鱼食，以及小鱼哭时过去哄。
   function snack(c) {
     const jars = items.filter((p) => LID[p.id] && free(p));
     if (!jars.length) return false;
@@ -361,7 +361,7 @@
     return true;
   }
 
-  // 找不见的盖子，有时钻进窝里翻出来
+  // 找不见的盖子，有时钻进窝里翻出来。
   function searchLid(c, jar) {
     const lid = lidOf(jar), f = Nest.fish;
     c.claim(jar, lid);
@@ -398,7 +398,7 @@
     ], { nest: true }, (w) => w.outOfNest(() => closeJar(w, jarOf(lid), backDown))));
   }
 
-  // 发呆时决定要不要收拾，盖盖，喂鱼，找盖子或者吃零食
+  // 发呆时决定要不要收拾，盖盖，喂鱼，找盖子或者吃零食。
   function newDay() {
     const d = new Date(Date.now() - 12 * 3600 * 1000).toDateString();
     if (d === mind.tasteDay) return;

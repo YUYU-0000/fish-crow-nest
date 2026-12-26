@@ -1,6 +1,6 @@
-# 被吵醒用的图：两只的困眼、乌鸦埋头
-# 在原图上改格子：乌鸦朝右，鱼朝左；坐标是 (列, 行)
-# 运行：python wake.py，出 preview/wake_keys.png（平时、睡着放在前面对照）
+# 被吵醒用的图，包含两只的困眼和乌鸦埋头。
+# 在原图上改格子，乌鸦朝右，小鱼朝左，坐标按列和行排。
+# 运行 python wake.py 生成 preview/wake_keys.png，前面放平时和睡着对照。
 import os
 from PIL import Image, ImageDraw, ImageFont
 exec(open('walk.py').read().split('def draw')[0])
@@ -8,8 +8,8 @@ exec(open('walk.py').read().split('def draw')[0])
 F_BOTH = '......N..N......'
 CBASE = crow + [F_BOTH]
 FBASE = fish
-CE = [(10, 3), (11, 3), (10, 4), (11, 4)]   # 乌鸦眼睛 2x2：平时 白黑 / 黑黑，前面是第 11 列
-FE = [(4, 3), (5, 3), (4, 4), (5, 4)]       # 小鱼眼睛 2x2：平时 白黑 / 黑黑，前面是第 4 列
+CE = [(10, 3), (11, 3), (10, 4), (11, 4)]   # 乌鸦眼睛二乘二，平时上白黑下黑黑，前面在第 11 列。
+FE = [(4, 3), (5, 3), (4, 4), (5, 4)]       # 小鱼眼睛二乘二，平时上白黑下黑黑，前面在第 4 列。
 
 
 def grid(rows):
@@ -30,15 +30,15 @@ def spr(g, cols):
     return im
 
 
-def crow_drowsy(g):     # 睡着那条线上面，只在眼珠正前面露出一格：眼皮抬起一条缝
+def crow_drowsy(g):     # 睡着那条线上面只在眼珠正前面露出一格，眼皮抬起一条缝。
     put(g, CE[:1], 'B'); put(g, CE[1:], 'K')
 
 
-def fish_drowsy(g):     # 眼皮盖住一半，缝里留着平时那颗白亮点
+def fish_drowsy(g):     # 眼皮盖住一半，缝里留着平时那颗白亮点。
     put(g, [(4, 3)], 'W'); put(g, [(5, 3)], 'O'); put(g, [(4, 4), (5, 4)], 'K')
 
 
-def crow_drowsy_rows():  # 乌鸦原图（不带脚）换成困眼，导出困着慢走的图集用
+def crow_drowsy_rows():  # 不带脚的乌鸦原图换成困眼，用来导出困着慢走的图集。
     g = grid(crow); crow_drowsy(g)
     return [''.join(r) for r in g]
 
@@ -51,7 +51,7 @@ def fish_shut(g):
     put(g, FE[:2], 'O'); put(g, FE[2:], 'K')
 
 
-# 理毛转头那张再往下埋一格，闭眼
+# 理毛转头那张再往下埋一格，闭眼。
 PREEN2 = ['................', '.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
 
 
