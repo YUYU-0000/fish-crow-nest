@@ -1,9 +1,10 @@
-// 主程序，负责固定尺寸透明窗口防抖动，记住位置与侧栏状态，置顶，开机自启，本地代理看护和自动更新。
+// 主程序，负责固定尺寸透明窗口防抖动，记住位置与侧栏状态，置顶，开机自启，本地代理看护，本地机器人管理和自动更新。
 const { app, BrowserWindow, ipcMain, screen, powerMonitor, clipboard, dialog } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
 const { createNetGuard } = require('./net');
+const { createBotManager } = require('./bot');
 
 const APP_ID = 'com.fishcrownest.app';
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
@@ -18,6 +19,7 @@ let win = null;
 let sidebarOpen = false;
 let ignoreMouse = false;
 let netGuard = null;
+let botManager = null;
 
 // 记住窗口上次放在哪，是否置顶和工具栏开合。
 const prefsFile = () => path.join(app.getPath('userData'), 'window.json');
@@ -198,6 +200,26 @@ ipcMain.handle('net:pickExe', async () => {
   return r.canceled || !r.filePaths.length ? '' : r.filePaths[0];
 });
 
+// 本地 Discord 机器人状态，启停和频道权限接口。
+ipcMain.handle('bot:state', () => (botManager ? botManager.snapshot() : null));
+ipcMain.handle('bot:refresh', () => (botManager ? botManager.checkRunning() : null));
+ipcMain.handle('bot:start', () => (botManager ? botManager.startBot() : { ok: false, msg: '还没初始化' }));
+ipcMain.handle('bot:stop', () => (botManager ? botManager.stopBot() : { ok: false, msg: '还没初始化' }));
+ipcMain.handle('bot:restart', () => (botManager ? botManager.restartBot() : { ok: false, msg: '还没初始化' }));
+ipcMain.handle('bot:setChannel', (_e, id, name, mode) =>
+  (botManager ? botManager.setChannelMode(id, name, mode) : { ok: false, msg: '还没初始化' }));
+ipcMain.handle('bot:setDefault', (_e, mode) =>
+  (botManager ? botManager.setDefaultMode(mode) : { ok: false, msg: '还没初始化' }));
+ipcMain.handle('bot:pickDir', async () => {
+  if (!win || win.isDestroyed() || !botManager) return { ok: false, msg: '' };
+  const r = await dialog.showOpenDialog(win, {
+    title: '选择机器人目录',
+    properties: ['openDirectory'],
+  });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true, state: botManager.snapshot() };
+  return botManager.setBotDir(r.filePaths[0]);
+});
+
 // 开机自启。
 const login = () => (app.isPackaged ? { path: process.execPath } : { path: process.execPath, args: [__dirname] });
 function setAutoStart(on) {
@@ -266,15 +288,20 @@ ipcMain.handle('app:update', () => {
 const UPDATED = '--updated';
 function start() {
   app.on('second-instance', () => { if (win) { reveal(true); win.focus(); } });
-  app.on('before-quit', () => { if (netGuard) netGuard.dispose(); });
+  app.on('before-quit', () => {
+    if (netGuard) netGuard.dispose();
+    if (botManager) botManager.dispose();
+  });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(() => {
     setupUpdater();
     syncAutoStart();
     netGuard = createNetGuard(app, () => win);
+    botManager = createBotManager(app, () => win);
     createWindow();
     watchScreen();
     netGuard.start().catch(() => {});
+    botManager.start();
   });
 }
 function claim(triesLeft) {

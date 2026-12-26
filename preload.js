@@ -26,4 +26,13 @@ contextBridge.exposeInMainWorld('desk', {
   netSaveConfig: (cfg) => ipcRenderer.invoke('net:saveConfig', cfg),
   netPickExe: () => ipcRenderer.invoke('net:pickExe'),
   netInstallGuard: () => ipcRenderer.invoke('net:installGuard'),
+  getBotState: () => ipcRenderer.invoke('bot:state'),
+  onBotState: (fn) => ipcRenderer.on('bot:state', (_e, s) => fn(s)),
+  botRefresh: () => ipcRenderer.invoke('bot:refresh'),
+  botStart: () => ipcRenderer.invoke('bot:start'),
+  botStop: () => ipcRenderer.invoke('bot:stop'),
+  botRestart: () => ipcRenderer.invoke('bot:restart'),
+  botSetChannel: (id, name, mode) => ipcRenderer.invoke('bot:setChannel', id, name, mode),
+  botSetDefault: (mode) => ipcRenderer.invoke('bot:setDefault', mode),
+  botPickDir: () => ipcRenderer.invoke('bot:pickDir'),
 });

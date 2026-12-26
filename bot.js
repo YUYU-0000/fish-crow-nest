@@ -1,0 +1,391 @@
+// 本地 Discord 机器人状态检测，启停控制与频道权限读写，所有目录路径只存本机配置不进仓库。
+const fs = require('fs');
+const path = require('path');
+const { execFile, spawn } = require('child_process');
+
+const VALID_MODES = new Set(['reply', 'mention', 'ignore', 'story', 'meme']);
+const VALID_DEFAULTS = new Set(['ignore', 'mention', 'reply']);
+const POLL_MS = 15000;
+
+function runPs(script, envExtra = {}, timeout = 10000) {
+  return new Promise((resolve) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', script],
+      {
+        windowsHide: true,
+        timeout,
+        env: { ...process.env, ...envExtra },
+      },
+      (err, stdout, stderr) => {
+        resolve({
+          ok: !err,
+          stdout: String(stdout || '').trim(),
+          stderr: String(stderr || '').trim(),
+        });
+      },
+    );
+  });
+}
+
+function readJsonSafe(filePath, fallback = null) {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonAtomic(filePath, data) {
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const tmp = `${filePath}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  fs.renameSync(tmp, filePath);
+}
+
+function isValidBotDir(dir) {
+  if (!dir) return false;
+  try {
+    return (
+      fs.existsSync(path.join(dir, 'src', 'service.mjs')) ||
+      fs.existsSync(path.join(dir, 'src', 'index.mjs'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+// 首次打开时在桌面一层目录内自动寻找本机机器人目录，不写死任何个人路径。
+function detectBotDir() {
+  if (process.platform !== 'win32') return '';
+  const desktop = process.env.USERPROFILE && path.join(process.env.USERPROFILE, 'Desktop');
+  if (!desktop || !fs.existsSync(desktop)) return '';
+  const direct = path.join(desktop, 'discord-bot');
+  if (isValidBotDir(direct) && fs.existsSync(path.join(direct, 'config.local.json'))) return direct;
+  try {
+    for (const ent of fs.readdirSync(desktop, { withFileTypes: true })) {
+      if (!ent.isDirectory()) continue;
+      const cand = path.join(desktop, ent.name, 'discord-bot');
+      if (isValidBotDir(cand) && fs.existsSync(path.join(cand, 'config.local.json'))) {
+        return cand;
+      }
+    }
+  } catch {}
+  return '';
+}
+
+function normalizeRules(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const defaultMode = VALID_DEFAULTS.has(src.defaultMode) ? src.defaultMode : 'ignore';
+  const byId = {};
+  if (src.byId && typeof src.byId === 'object') {
+    for (const [k, v] of Object.entries(src.byId)) {
+      if (k && VALID_MODES.has(v)) byId[k] = v;
+    }
+  }
+  const byName = {};
+  if (src.byName && typeof src.byName === 'object') {
+    for (const [k, v] of Object.entries(src.byName)) {
+      if (k && VALID_MODES.has(v)) byName[k] = v;
+    }
+  }
+  return { defaultMode, byId, byName };
+}
+
+function createBotManager(app, getWin) {
+  const cfgPath = () => path.join(app.getPath('userData'), 'bot.json');
+  let botDir = '';
+  let running = false;
+  let online = false;
+  let pollTimer = null;
+  let refreshTimers = [];
+  let busy = false;
+
+  function loadConfig() {
+    const saved = readJsonSafe(cfgPath(), {});
+    if (saved && saved.botDir && isValidBotDir(saved.botDir)) {
+      botDir = saved.botDir;
+      return;
+    }
+    const found = detectBotDir();
+    if (found) {
+      botDir = found;
+      saveConfig();
+    }
+  }
+
+  function saveConfig() {
+    try {
+      writeJsonAtomic(cfgPath(), { botDir });
+    } catch {}
+  }
+
+  function resolveChannels(dir) {
+    if (!dir) return { botTag: '', guildName: '', defaultMode: 'ignore', channels: [] };
+    const rules = normalizeRules(readJsonSafe(path.join(dir, 'channel-rules.json'), {}));
+    const cache = readJsonSafe(path.join(dir, 'channels-cache.json'), null);
+    const list = [];
+
+    if (cache && Array.isArray(cache.channels) && cache.channels.length) {
+      for (const ch of cache.channels) {
+        const id = String(ch.id || '').trim();
+        const name = String(ch.name || '').trim();
+        if (!id && !name) continue;
+        const special = ch.special === 'story' || ch.special === 'meme' ? ch.special : '';
+        const mode =
+          (id && rules.byId[id]) ||
+          (name && rules.byName[name]) ||
+          special ||
+          rules.defaultMode;
+        list.push({ id, name, special, mode });
+      }
+    } else {
+      for (const [name, mode] of Object.entries(rules.byName)) {
+        const special = mode === 'story' || mode === 'meme' ? mode : '';
+        list.push({ id: '', name, special, mode });
+      }
+    }
+
+    return {
+      botTag: String((cache && cache.botTag) || ''),
+      guildName: String((cache && cache.guildName) || ''),
+      defaultMode: rules.defaultMode,
+      channels: list,
+    };
+  }
+
+  function snapshot() {
+    const configured = isValidBotDir(botDir);
+    const info = configured ? resolveChannels(botDir) : { botTag: '', guildName: '', defaultMode: 'ignore', channels: [] };
+    const counts = { reply: 0, mention: 0, ignore: 0, special: 0 };
+    for (const ch of info.channels) {
+      if (ch.mode === 'reply') counts.reply++;
+      else if (ch.mode === 'mention') counts.mention++;
+      else if (ch.mode === 'ignore') counts.ignore++;
+      else counts.special++;
+    }
+    return {
+      configured,
+      botDir,
+      dirLabel: botDir ? path.basename(path.dirname(botDir)) + '/' + path.basename(botDir) : '',
+      running: configured && running,
+      online: configured && online,
+      botTag: info.botTag,
+      guildName: info.guildName,
+      defaultMode: info.defaultMode,
+      channels: info.channels,
+      counts,
+    };
+  }
+
+  function emit() {
+    const win = getWin && getWin();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('bot:state', snapshot());
+    }
+  }
+
+  async function checkRunning() {
+    if (!isValidBotDir(botDir) || process.platform !== 'win32') {
+      running = false;
+      online = false;
+      return snapshot();
+    }
+    const script = [
+      '$d = $env:BOT_DIR_MATCH.ToLower()',
+      '$procs = Get-CimInstance Win32_Process -Filter "Name=\'node.exe\'" -ErrorAction SilentlyContinue',
+      '$svc = 0; $idx = 0',
+      'foreach ($p in $procs) {',
+      '  $cmd = [string]$p.CommandLine',
+      '  if (-not $cmd) { continue }',
+      '  $low = $cmd.ToLower()',
+      '  if ($low.Contains($d)) {',
+      '    if ($low.Contains("service.mjs")) { $svc = 1 }',
+      '    if ($low.Contains("index.mjs")) { $idx = 1 }',
+      '  }',
+      '}',
+      'Write-Output "$svc,$idx"',
+    ].join('; ');
+    const r = await runPs(script, { BOT_DIR_MATCH: botDir });
+    if (r.ok && r.stdout) {
+      const [s, i] = r.stdout.split(',');
+      running = s === '1' || i === '1';
+      online = i === '1';
+    }
+    emit();
+    return snapshot();
+  }
+
+  function clearFollowupRefreshes() {
+    for (const t of refreshTimers) clearTimeout(t);
+    refreshTimers = [];
+  }
+
+  function scheduleStartupChecks() {
+    clearFollowupRefreshes();
+    for (const ms of [1800, 5500, 11000]) {
+      refreshTimers.push(setTimeout(() => { checkRunning().catch(() => {}); }, ms));
+    }
+  }
+
+  async function stopBot() {
+    if (!isValidBotDir(botDir)) return { ok: false, msg: '先选好机器人目录', state: snapshot() };
+    if (busy) return { ok: false, msg: '正在切状态，稍等一下', state: snapshot() };
+    busy = true;
+    clearFollowupRefreshes();
+    try {
+      if (process.platform === 'win32') {
+        const script = [
+          '$d = $env:BOT_DIR_MATCH.ToLower()',
+          'Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.State -eq "Running" } | ForEach-Object {',
+          '  $hit = $false',
+          '  foreach ($a in $_.Actions) {',
+          '    $txt = (([string]$a.Execute) + " " + ([string]$a.Arguments) + " " + ([string]$a.WorkingDirectory)).ToLower()',
+          '    if ($txt.Contains($d)) { $hit = $true }',
+          '  }',
+          '  if ($hit) { Stop-ScheduledTask -TaskName $_.TaskName -ErrorAction SilentlyContinue }',
+          '}',
+          '$procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue',
+          'foreach ($p in $procs) {',
+          '  $cmd = [string]$p.CommandLine',
+          '  if (-not $cmd) { continue }',
+          '  $low = $cmd.ToLower()',
+          '  if ($low.Contains($d) -and ($low.Contains("service.mjs") -or $low.Contains("index.mjs") -or $low.Contains("keepalive.ps1"))) {',
+          '    Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue',
+          '  }',
+          '}',
+        ].join('; ');
+        await runPs(script, { BOT_DIR_MATCH: botDir });
+      }
+      await new Promise((r) => setTimeout(r, 450));
+      const st = await checkRunning();
+      return { ok: !st.running, msg: st.running ? '还没停干净，再试一次' : '', state: st };
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function startBot() {
+    if (!isValidBotDir(botDir)) return { ok: false, msg: '先选好机器人目录', state: snapshot() };
+    if (busy) return { ok: false, msg: '正在切状态，稍等一下', state: snapshot() };
+    busy = true;
+    try {
+      const cur = await checkRunning();
+      if (cur.running) return { ok: true, msg: '', state: cur };
+      const vbsPath = path.join(botDir, 'start-hidden.vbs');
+      if (process.platform === 'win32' && fs.existsSync(vbsPath)) {
+        const child = spawn('wscript.exe', ['//B', vbsPath], {
+          cwd: botDir,
+          detached: true,
+          windowsHide: true,
+          stdio: 'ignore',
+        });
+        child.unref();
+      } else {
+        const entry = fs.existsSync(path.join(botDir, 'src', 'service.mjs'))
+          ? path.join(botDir, 'src', 'service.mjs')
+          : path.join(botDir, 'src', 'index.mjs');
+        const child = spawn('node', [entry], {
+          cwd: botDir,
+          detached: true,
+          windowsHide: true,
+          stdio: 'ignore',
+        });
+        child.unref();
+      }
+      await new Promise((r) => setTimeout(r, 1200));
+      const st = await checkRunning();
+      scheduleStartupChecks();
+      return { ok: true, msg: '', state: st };
+    } catch {
+      return { ok: false, msg: '启动没成功，检查目录是否正确', state: snapshot() };
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function restartBot() {
+    if (!isValidBotDir(botDir)) return { ok: false, msg: '先选好机器人目录', state: snapshot() };
+    const stopped = await stopBot();
+    if (!stopped.ok && stopped.state && stopped.state.running) return stopped;
+    return startBot();
+  }
+
+  function setChannelMode(channelId, channelName, mode) {
+    if (!isValidBotDir(botDir)) return { ok: false, msg: '先选好机器人目录', state: snapshot() };
+    if (!VALID_MODES.has(mode)) return { ok: false, msg: '无效模式', state: snapshot() };
+    const rulesPath = path.join(botDir, 'channel-rules.json');
+    const rules = normalizeRules(readJsonSafe(rulesPath, {}));
+    const id = String(channelId || '').trim();
+    const name = String(channelName || '').trim();
+    if (id) {
+      rules.byId[id] = mode;
+      if (name && rules.byName[name]) delete rules.byName[name];
+    } else if (name) {
+      rules.byName[name] = mode;
+    } else {
+      return { ok: false, msg: '缺少频道标识', state: snapshot() };
+    }
+    try {
+      writeJsonAtomic(rulesPath, rules);
+      emit();
+      return { ok: true, msg: '', state: snapshot() };
+    } catch {
+      return { ok: false, msg: '写入规则失败', state: snapshot() };
+    }
+  }
+
+  function setDefaultMode(mode) {
+    if (!isValidBotDir(botDir)) return { ok: false, msg: '先选好机器人目录', state: snapshot() };
+    if (!VALID_DEFAULTS.has(mode)) return { ok: false, msg: '无效默认模式', state: snapshot() };
+    const rulesPath = path.join(botDir, 'channel-rules.json');
+    const rules = normalizeRules(readJsonSafe(rulesPath, {}));
+    rules.defaultMode = mode;
+    try {
+      writeJsonAtomic(rulesPath, rules);
+      emit();
+      return { ok: true, msg: '', state: snapshot() };
+    } catch {
+      return { ok: false, msg: '写入规则失败', state: snapshot() };
+    }
+  }
+
+  async function setBotDir(dir) {
+    const clean = String(dir || '').trim();
+    if (!isValidBotDir(clean)) {
+      return { ok: false, msg: '这个文件夹里没找到机器人程序', state: snapshot() };
+    }
+    botDir = clean;
+    saveConfig();
+    const st = await checkRunning();
+    return { ok: true, msg: '', state: st };
+  }
+
+  function start() {
+    loadConfig();
+    checkRunning().catch(() => {});
+    pollTimer = setInterval(() => { checkRunning().catch(() => {}); }, POLL_MS);
+  }
+
+  function dispose() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = null;
+    clearFollowupRefreshes();
+  }
+
+  return {
+    start,
+    dispose,
+    snapshot,
+    checkRunning,
+    startBot,
+    stopBot,
+    restartBot,
+    setChannelMode,
+    setDefaultMode,
+    setBotDir,
+  };
+}
+
+module.exports = { createBotManager };

@@ -39,6 +39,20 @@
       ],
       pal: { o: '#2a1a10', F: '#f6e7d2', S: '#ffcf4a' },
     },
+    bBot: {
+      rows: [
+        '.........',
+        '.......o.',
+        '..oooooSo',
+        '..oFFFoSo',
+        '..oFFFSoo',
+        'oooSSSooo',
+        'oFFFFFFFo',
+        '.ooooooo.',
+        '.........',
+      ],
+      pal: { o: '#2a1a10', F: '#f6e7d2', S: '#ffcf4a' },
+    },
     bManage: {
       rows: [
         '....o....',
@@ -176,10 +190,13 @@
   const bar = document.getElementById('bar');
   const bNet = document.getElementById('bNet');
   const bLog = document.getElementById('bLog');
+  const bBot = document.getElementById('bBot');
   const bManage = document.getElementById('bManage');
   const bFold = document.getElementById('bFold');
 
   const manage = document.getElementById('manage');
+  const bot = document.getElementById('bot');
+  const botCh = document.getElementById('botCh');
   const net = document.getElementById('net');
   const netCfg = document.getElementById('netCfg');
   const log = document.getElementById('log');
@@ -192,8 +209,25 @@
     switch (id) {
       case 'bNet': return '看梯子连没连上、现在在哪个国家，也能防断网。';
       case 'bLog': return '看小窝记下的小毛病，空的就是两只好好的。';
+      case 'bBot': return '管本地 Discord 机器人开关和各频道回复权限。';
       case 'bManage': return '管小窝的置顶、开机自启、查更新和退出。';
       case 'bFold': return '把左边木条收起来，鱼缸下的小柜子也会合上。';
+      case 'bToggle':
+        return lastBot && lastBot.running
+          ? '把正在跑的机器人停掉，不占后台也不再回复。'
+          : '在后台拉起机器人，稍等几秒就会上线。';
+      case 'bRestart': return '把机器人关了再重新拉起来。';
+      case 'bChannels': return '看服务器里的文字频道，点按钮即时切回复权限。';
+      case 'bPickDir': return '重选本机机器人文件夹，路径只存你电脑本地。';
+      case 'bcPrev': return '看上一页频道。';
+      case 'bcNext': return '看下一页频道。';
+      case 'bcDef':
+        return lastBot && lastBot.defaultMode === 'mention'
+          ? '新开的未设置频道默认仅@才回，点这里切换默认规则。'
+          : lastBot && lastBot.defaultMode === 'reply'
+            ? '新开的未设置频道默认直接回复，点这里切换默认规则。'
+            : '新开的未设置频道默认不响应，点这里切换默认规则。';
+      case 'bcBack': return '退回机器人总开关页面。';
       case 'nRefresh': return '立刻重查一次梯子连没连上、现在在哪个国家。';
       case 'nLaunch': return '梯子没开的时候，点一下我帮你把它打开。';
       case 'nKill':
@@ -237,7 +271,9 @@
   }
   function bindTips() {
     const ids = [
-      'bNet', 'bLog', 'bManage', 'bFold',
+      'bNet', 'bLog', 'bBot', 'bManage', 'bFold',
+      'bToggle', 'bRestart', 'bChannels', 'bPickDir',
+      'bcPrev', 'bcNext', 'bcDef', 'bcBack',
       'nRefresh', 'nLaunch', 'nKill', 'nCfg',
       'cRowExe', 'cPick', 'cRowPort', 'cPort', 'cLock', 'cAuto', 'cGuard', 'cMode', 'cAuth', 'cBack', 'cSave',
       'pPin', 'pAuto', 'pUpdate', 'pQuit',
@@ -253,10 +289,11 @@
   }
   bindTips();
 
-  const panels = [manage, net, netCfg, log];
+  const panels = [manage, bot, botCh, net, netCfg, log];
   function syncBarActive() {
     bNet.classList.toggle('on', !net.hidden || !netCfg.hidden);
     bLog.classList.toggle('on', !log.hidden);
+    bBot.classList.toggle('on', !bot.hidden || !botCh.hidden);
     bManage.classList.toggle('on', !manage.hidden);
   }
   function closePanels(except = null) {
@@ -356,6 +393,143 @@
   };
   document.getElementById('logClose').onclick = () => closePanels();
   bLog.onclick = openLog;
+
+  // 本地 Discord 机器人管理卡片与频道权限列表。
+  const botHead = document.getElementById('botHead');
+  const botSub = document.getElementById('botSub');
+  const bToggle = document.getElementById('bToggle');
+  const bRestart = document.getElementById('bRestart');
+  const bChannels = document.getElementById('bChannels');
+  const bPickDir = document.getElementById('bPickDir');
+  const botChList = document.getElementById('botChList');
+  const bcPrev = document.getElementById('bcPrev');
+  const bcNext = document.getElementById('bcNext');
+  const bcDef = document.getElementById('bcDef');
+  const bcBack = document.getElementById('bcBack');
+
+  const CH_PER_PAGE = 4;
+  let lastBot = null;
+  let chPage = 0;
+
+  function modeBadgeInfo(ch) {
+    if (ch.mode === 'reply') return { label: '对话', cls: 'on' };
+    if (ch.mode === 'mention') return { label: '仅@', cls: 'sky' };
+    if (ch.mode === 'story') return { label: '故事', cls: 'on' };
+    if (ch.mode === 'meme') return { label: '收图', cls: 'on' };
+    return { label: '不响', cls: 'dim' };
+  }
+
+  function nextModeFor(ch) {
+    if (ch.special === 'story' || ch.special === 'meme') {
+      return ch.mode === 'ignore' ? ch.special : 'ignore';
+    }
+    if (ch.mode === 'reply') return 'mention';
+    if (ch.mode === 'mention') return 'ignore';
+    return 'reply';
+  }
+
+  function renderBotChannels() {
+    const all = (lastBot && lastBot.channels) || [];
+    const pages = Math.max(1, Math.ceil(all.length / CH_PER_PAGE));
+    chPage = Math.min(chPage, pages - 1);
+    if (!all.length) {
+      botChList.replaceChildren(
+        Object.assign(document.createElement('div'), {
+          className: 'logRow empty',
+          textContent: lastBot && lastBot.configured ? '还没读到频道，先启动机器人一次' : '先点路径选好本地机器人目录',
+        }),
+      );
+    } else {
+      const slice = all.slice(chPage * CH_PER_PAGE, (chPage + 1) * CH_PER_PAGE);
+      botChList.replaceChildren(...slice.map((ch) => {
+        const row = document.createElement('div');
+        row.className = 'chRow';
+        const name = document.createElement('span');
+        name.className = 'chName';
+        name.textContent = `#${ch.name}`;
+        const btn = document.createElement('button');
+        const info = modeBadgeInfo(ch);
+        btn.className = `chMode ${info.cls}`;
+        btn.textContent = info.label;
+        btn.onclick = async () => {
+          const nextMode = nextModeFor(ch);
+          if (desk && desk.botSetChannel) {
+            const r = await desk.botSetChannel(ch.id, ch.name, nextMode);
+            if (!r.ok) showNote(`${r.msg || '切换没成功'}，点这里关掉。`);
+            if (r.state) renderBotState(r.state);
+          } else {
+            ch.mode = nextMode;
+            renderBotState(lastBot);
+          }
+        };
+        row.append(name, btn);
+        return row;
+      }));
+    }
+    bcPrev.disabled = chPage === 0;
+    bcNext.disabled = chPage >= pages - 1;
+    const defMode = (lastBot && lastBot.defaultMode) || 'ignore';
+    bcDef.textContent = defMode === 'mention' ? '新频@' : defMode === 'reply' ? '新频回' : '新频静';
+    bcDef.classList.toggle('on', defMode !== 'ignore');
+  }
+
+  function renderBotState(st) {
+    if (!st) return;
+    lastBot = st;
+    if (!st.configured) {
+      botHead.className = 'cardHead drift';
+      botHead.textContent = '未绑定机器人';
+      botSub.className = 'cardSub dim';
+      botSub.textContent = '点路径选本机机器人目录';
+      bToggle.textContent = '启动';
+      bToggle.classList.remove('on', 'warn');
+      bToggle.disabled = true;
+      bRestart.disabled = true;
+      bChannels.disabled = true;
+    } else {
+      botHead.className = 'cardHead' + (st.running ? '' : ' drift');
+      botHead.textContent = st.running
+        ? (st.botTag ? `运行中  ${st.botTag}` : '机器人运行中')
+        : '机器人已停止';
+      botSub.className = 'cardSub' + (st.running ? '' : ' dim');
+      const c = st.counts || { reply: 0, mention: 0, ignore: 0 };
+      botSub.textContent = `对话 ${c.reply}  仅@ ${c.mention}  不响 ${c.ignore}`;
+      bToggle.disabled = false;
+      bToggle.textContent = st.running ? '停止' : '启动';
+      bToggle.classList.toggle('warn', !!st.running);
+      bToggle.classList.toggle('on', !st.running);
+      bRestart.disabled = false;
+      bChannels.disabled = false;
+    }
+    if (!botCh.hidden) renderBotChannels();
+    refreshTip();
+  }
+
+  function openBot() {
+    if (!bot.hidden && botCh.hidden) { closePanels(); return; }
+    closePanels(bot);
+    bot.hidden = false;
+    syncBarActive();
+    if (desk && desk.botRefresh) desk.botRefresh().then(renderBotState).catch(() => {});
+  }
+
+  function openBotChannels() {
+    chPage = 0;
+    closePanels(botCh);
+    botCh.hidden = false;
+    renderBotChannels();
+    syncBarActive();
+  }
+
+  bBot.onclick = openBot;
+  bChannels.onclick = openBotChannels;
+  bcBack.onclick = () => {
+    closePanels(bot);
+    bot.hidden = false;
+    syncBarActive();
+  };
+  bcPrev.onclick = () => { chPage--; renderBotChannels(); };
+  bcNext.onclick = () => { chPage++; renderBotChannels(); };
 
   // 网络卡片和配置界面。
   const netHead = document.getElementById('netHead');
@@ -695,6 +869,55 @@
     };
 
     if (desk.onNetState) desk.onNetState(renderNetState);
+    if (desk.onBotState) desk.onBotState(renderBotState);
+
+    // 机器人开关，重启，选目录和默认新频道规则动作。
+    bToggle.onclick = async () => {
+      if (bToggle.disabled) return;
+      bToggle.disabled = true;
+      const stopping = !!(lastBot && lastBot.running);
+      bToggle.textContent = stopping ? '停着' : '起着';
+      try {
+        const r = stopping ? await desk.botStop() : await desk.botStart();
+        if (!r.ok && r.msg) showNote(`${r.msg}，点这里关掉。`);
+        if (r.state) renderBotState(r.state);
+      } finally {
+        bToggle.disabled = false;
+        if (lastBot) renderBotState(lastBot);
+      }
+    };
+
+    bRestart.onclick = async () => {
+      if (!desk.botRestart || bRestart.disabled) return;
+      bRestart.disabled = true;
+      bRestart.textContent = '重起';
+      try {
+        const r = await desk.botRestart();
+        if (!r.ok && r.msg) showNote(`${r.msg}，点这里关掉。`);
+        if (r.state) renderBotState(r.state);
+      } finally {
+        bRestart.textContent = '重启';
+        bRestart.disabled = false;
+      }
+    };
+
+    bPickDir.onclick = async () => {
+      if (!desk.botPickDir) return;
+      const r = await desk.botPickDir();
+      if (!r || r.canceled) return;
+      if (!r.ok && r.msg) showNote(`${r.msg}，点这里关掉。`);
+      if (r.state) renderBotState(r.state);
+    };
+
+    bcDef.onclick = async () => {
+      if (!desk.botSetDefault || !lastBot) return;
+      const cur = lastBot.defaultMode || 'ignore';
+      const next = cur === 'ignore' ? 'mention' : cur === 'mention' ? 'reply' : 'ignore';
+      const r = await desk.botSetDefault(next);
+      if (!r.ok && r.msg) showNote(`${r.msg}，点这里关掉。`);
+      if (r.state) renderBotState(r.state);
+    };
+
     if (desk.getSidebar) {
       desk.getSidebar().then((open) => {
         Nest.room.setCabinet(open, true);
@@ -702,7 +925,26 @@
       }).catch(() => {});
     }
     if (desk.getNetState) desk.getNetState().then(renderNetState).catch(() => {});
+    if (desk.getBotState) desk.getBotState().then(renderBotState).catch(() => {});
   } else {
+    renderBotState({
+      configured: true,
+      running: true,
+      botTag: 'demo#0001',
+      defaultMode: 'ignore',
+      channels: [
+        { id: '1', name: 'chat', special: '', mode: 'reply' },
+        { id: '2', name: 'notes', special: '', mode: 'mention' },
+        { id: '3', name: 'quiet', special: '', mode: 'ignore' },
+      ],
+      counts: { reply: 1, mention: 1, ignore: 1, special: 0 },
+    });
+    bcDef.onclick = () => {
+      if (!lastBot) return;
+      const cur = lastBot.defaultMode || 'ignore';
+      lastBot.defaultMode = cur === 'ignore' ? 'mention' : cur === 'mention' ? 'reply' : 'ignore';
+      renderBotState(lastBot);
+    };
     bManage.onclick = () => {
       if (!manage.hidden) { closePanels(); return; }
       closePanels(manage);

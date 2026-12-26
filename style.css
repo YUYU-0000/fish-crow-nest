@@ -141,11 +141,11 @@ html, body {
   box-shadow: inset 1px 1px 0 var(--hi);
 }
 .panel[hidden] { display: none; }
-#net, #manage {
+#net, #manage, #bot {
   height: 82px;
   justify-content: space-between;
 }
-#log {
+#log, #botCh {
   min-height: 82px;
   justify-content: space-between;
 }
@@ -253,6 +253,39 @@ html, body {
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
 }
+
+/* 机器人频道权限列表，一页四条翻页切换，不出滚动条。 */
+#botChList {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.chRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+.chName {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chMode {
+  flex: 0 0 46px;
+  height: 18px !important;
+  font-size: 11px !important;
+}
+.chMode.sky { color: var(--sky); }
+.chMode.dim { color: var(--dim); }
 
 /* 底部说明小木条，悬停按钮时显示并盖在旧通知上面，底边对齐左侧收起键。 */
 #tip {
