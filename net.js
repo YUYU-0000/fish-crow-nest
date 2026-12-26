@@ -196,10 +196,14 @@ function checkTcpPort(host, port, timeoutMs = 1500) {
 function httpsGetViaProxy(proxyHost, proxyPort, targetHost, targetPath, timeoutMs = 6000) {
   return new Promise((resolve, reject) => {
     let settled = false;
+    let rawSock = null;
+    let tlsSock = null;
     const fail = (err) => {
       if (settled) return;
       settled = true;
       try { req.destroy(); } catch {}
+      try { if (tlsSock) tlsSock.destroy(); } catch {}
+      try { if (rawSock) rawSock.destroy(); } catch {}
       reject(err);
     };
     const timer = setTimeout(() => fail(new Error('timeout')), timeoutMs);
@@ -212,12 +216,13 @@ function httpsGetViaProxy(proxyHost, proxyPort, targetHost, targetPath, timeoutM
     });
     req.once('error', (err) => { clearTimeout(timer); fail(err); });
     req.once('connect', (res, socket) => {
+      rawSock = socket;
       if (res.statusCode !== 200) {
         clearTimeout(timer);
         socket.destroy();
         return fail(new Error(`proxy ${res.statusCode}`));
       }
-      const tlsSock = tls.connect({ socket, servername: targetHost });
+      tlsSock = tls.connect({ socket, servername: targetHost });
       let raw = '';
       tlsSock.once('error', (err) => { clearTimeout(timer); fail(err); });
       tlsSock.once('secureConnect', () => {
@@ -292,11 +297,13 @@ $cmd = $rawCmd | ConvertFrom-Json
 $action = [string]$cmd.action
 $mode = if ($cmd.mode -eq 'global') { 'global' } else { 'targeted' }
 $reqId = [string]$cmd.reqId
+$isAuto = [bool]$cmd.auto
 
 function Write-State([bool]$blocked, [string]$errMsg) {
   $obj = @{
     reqId = $reqId
     blocked = $blocked
+    auto = ($blocked -and $isAuto)
     mode = $mode
     ok = [string]::IsNullOrEmpty($errMsg)
     error = $errMsg
@@ -478,6 +485,13 @@ function createNetGuard(app, getWin) {
     ]);
     const cnt = parseInt((r.stdout || '').trim(), 10);
     if (Number.isFinite(cnt)) state.blocked = cnt > 0;
+    if (state.blocked && saved && typeof saved.auto === 'boolean') {
+      state.autoBlocked = saved.auto;
+      state.manualBlock = !saved.auto;
+    } else if (!state.blocked) {
+      state.autoBlocked = false;
+      state.manualBlock = false;
+    }
   }
 
   async function installGuardTask() {
@@ -502,7 +516,7 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
     return { ok: true, state: snapshot() };
   }
 
-  async function applyFirewall(action, allowUacFallback) {
+  async function applyFirewall(action, allowUacFallback, isAuto = false) {
     if (process.platform !== 'win32') return { ok: false, msg: '只有 Windows 支持防漏拦截' };
     const applyPath = ensureGuardFiles();
     const dir = guardDir();
@@ -510,6 +524,7 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
     const payload = {
       reqId,
       action,
+      auto: !!isAuto,
       mode: cfg.killMode === 'global' ? 'global' : 'targeted',
       targets: detectTargets(cfg.customTargets),
       allowExes: detectProxyAllowList(cfg.proxyExe),
@@ -615,7 +630,7 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
       if (state.failStreak > 0) {
         state.proxyUp = false;
         if (cfg.killSwitch && !state.blocked && state.guardInstalled) {
-          const res = await applyFirewall('block', false);
+          const res = await applyFirewall('block', false, true);
           if (res.ok) state.autoBlocked = true;
         }
         emit();

@@ -571,20 +571,22 @@
     if (!st || !st.running || !sc) return { text: fallback, dim: !st || !st.running };
 
     const now = Date.now();
-    if (sc.activeCheck === 'followup') {
+    const fuOn = sc.followupEnabled !== false;
+    const proOn = sc.proactiveEnabled !== false;
+    if (fuOn && sc.activeCheck === 'followup') {
       return { text: '正在检查追问', dim: false, alert: false };
     }
-    if (sc.activeCheck === 'proactive') {
+    if (proOn && sc.activeCheck === 'proactive') {
       return { text: '正在主动检查', dim: false, alert: false };
     }
-    const lastErr = sc.lastEventKind === 'followup-error' || sc.lastEventKind === 'proactive-error';
+    const lastErr =
+      (fuOn && sc.lastEventKind === 'followup-error') ||
+      (proOn && sc.lastEventKind === 'proactive-error');
     const evMs = sc.lastEventAt ? Date.parse(sc.lastEventAt) : NaN;
     if (lastErr && Number.isFinite(evMs) && now - evMs < 30 * 60000) {
       const prefix = sc.lastEventKind === 'followup-error' ? '追问出错' : '主动出错';
       return { text: sc.lastEventDetail ? `${prefix} ${sc.lastEventDetail}` : prefix, dim: false, alert: true };
     }
-    const fuOn = sc.followupEnabled !== false;
-    const proOn = sc.proactiveEnabled !== false;
     const fuMs = sc.followupFireAt ? Date.parse(sc.followupFireAt) : NaN;
     if (fuOn && Number.isFinite(fuMs) && fuMs > now - 15000) {
       const tag = sc.followupSource === 'manual' ? '自主追问' : '下次追问';
@@ -665,10 +667,12 @@
     } else {
       const fuMs = sc.followupFireAt ? Date.parse(sc.followupFireAt) : NaN;
       const prMs = sc.proactiveNextAt ? Date.parse(sc.proactiveNextAt) : NaN;
-      const lastErr = sc.lastEventKind === 'followup-error' || sc.lastEventKind === 'proactive-error';
+      const lastErr =
+        (fuOn && sc.lastEventKind === 'followup-error') ||
+        (proOn && sc.lastEventKind === 'proactive-error');
       const evMs = sc.lastEventAt ? Date.parse(sc.lastEventAt) : NaN;
       const recentErr = lastErr && Number.isFinite(evMs) && now - evMs < 30 * 60000;
-      if (sc.activeCheck === 'followup' || sc.activeCheck === 'proactive') {
+      if ((fuOn && sc.activeCheck === 'followup') || (proOn && sc.activeCheck === 'proactive')) {
         bpNext.textContent = sc.activeCheck === 'followup' ? '正在检查追问' : '正在主动检查';
         bpNext.className = 'cfgVal sky';
       } else if (fuOn && Number.isFinite(fuMs) && fuMs > now - 15000) {
@@ -873,7 +877,7 @@
         titleCls: sched.alert ? 'alert' : cfg ? 'gold' : '',
         subCls: schedSubCls,
         disabled: !cfg,
-        tip: '看下次追问和主动检查时间，分辨是不发还是出了错。',
+        tip: '分别开关主动发消息和聊天追问，也能看下次时间和最近触发记录。',
         click: openBotProactive,
       },
       {
