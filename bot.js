@@ -28,12 +28,21 @@ function runPs(script, envExtra = {}, timeout = 10000) {
   });
 }
 
+const sleepBuf = typeof SharedArrayBuffer === 'function' ? new Int32Array(new SharedArrayBuffer(4)) : null;
+
 function readJsonSafe(filePath, fallback = null) {
-  try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  } catch {
-    return fallback;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    } catch {
+      if (attempt < 2 && sleepBuf && fs.existsSync(filePath)) {
+        try { Atomics.wait(sleepBuf, 0, 0, 15); } catch {}
+      } else {
+        break;
+      }
+    }
   }
+  return fallback;
 }
 
 function writeJsonAtomic(filePath, data) {
@@ -47,6 +56,16 @@ function writeJsonAtomic(filePath, data) {
   } catch {
     fs.writeFileSync(filePath, text, 'utf8');
     try { fs.unlinkSync(tmp); } catch {}
+  }
+}
+
+function normalizeBotDir(dir) {
+  const clean = String(dir || '').trim();
+  if (!clean) return '';
+  try {
+    return path.resolve(clean).replace(/[\\/]+$/, '');
+  } catch {
+    return clean.replace(/[\\/]+$/, '');
   }
 }
 
@@ -144,11 +163,12 @@ function createBotManager(app, getWin) {
 
   function loadConfig() {
     const saved = readJsonSafe(cfgPath(), {});
-    if (saved && saved.botDir && isValidBotDir(saved.botDir)) {
-      botDir = saved.botDir;
+    const savedDir = normalizeBotDir(saved && saved.botDir);
+    if (savedDir && isValidBotDir(savedDir)) {
+      botDir = savedDir;
       return;
     }
-    const found = detectBotDir();
+    const found = normalizeBotDir(detectBotDir());
     if (found) {
       botDir = found;
       saveConfig();
@@ -226,6 +246,7 @@ function createBotManager(app, getWin) {
         pausedUntil: String(raw.pausedUntil || ''),
         proactiveNextAt: String(raw.proactiveNextAt || ''),
         proactiveSent: Number(raw.proactiveSent) || 0,
+        activeCheck: String(raw.activeCheck || ''),
         followupFireAt: String((fu && fu.fireAt) || ''),
         followupSource: String((fu && fu.source) || ''),
         followupChannel: String((fu && fu.channelName) || ''),
@@ -245,6 +266,7 @@ function createBotManager(app, getWin) {
       pausedUntil: String(p.pausedUntil || ''),
       proactiveNextAt: String(p.nextCheckAt || ''),
       proactiveSent: Number(p.consecutiveSent) || 0,
+      activeCheck: '',
       followupFireAt: '',
       followupSource: '',
       followupChannel: '',
@@ -297,7 +319,7 @@ function createBotManager(app, getWin) {
       overallOutput = Math.max(0, Number(ov.outputTokens) || 0);
       overallThinking = Math.max(0, Number(ov.thinkingTokens) || 0);
       overallTotal = Math.max(0, Number(ov.totalTokens) || 0);
-      const denom = overallCacheRead > overallInput ? overallInput + overallCacheRead : overallInput;
+      const denom = overallInput + overallCacheRead;
       overallAvgHitPct = Number.isFinite(Number(ov.avgHitPct))
         ? Math.max(0, Math.min(100, Math.round(Number(ov.avgHitPct))))
         : (denom > 0 ? Math.min(100, Math.round((overallCacheRead / denom) * 100)) : 0);
@@ -310,7 +332,7 @@ function createBotManager(app, getWin) {
         overallThinking += h.thinkingTokens;
         overallTotal += h.totalTokens;
       }
-      const denom = overallCacheRead > overallInput ? overallInput + overallCacheRead : overallInput;
+      const denom = overallInput + overallCacheRead;
       overallAvgHitPct = denom > 0 ? Math.min(100, Math.round((overallCacheRead / denom) * 100)) : 0;
     }
 
@@ -434,7 +456,16 @@ function createBotManager(app, getWin) {
           '  $cmd = [string]$p.CommandLine',
           '  if (-not $cmd) { continue }',
           '  $low = $cmd.ToLower()',
-          '  if ($low.Contains($d) -and ($low.Contains("service.mjs") -or $low.Contains("index.mjs") -or $low.Contains("keepalive.ps1"))) {',
+          '  if ($low.Contains($d) -and ($low.Contains("service.mjs") -or $low.Contains("start-hidden.vbs"))) {',
+          '    Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue',
+          '  }',
+          '}',
+          '$procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue',
+          'foreach ($p in $procs) {',
+          '  $cmd = [string]$p.CommandLine',
+          '  if (-not $cmd) { continue }',
+          '  $low = $cmd.ToLower()',
+          '  if ($low.Contains($d) -and ($low.Contains("index.mjs") -or $low.Contains("keepalive.ps1"))) {',
           '    Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue',
           '  }',
           '}',
@@ -535,7 +566,7 @@ function createBotManager(app, getWin) {
   }
 
   async function setBotDir(dir) {
-    const clean = String(dir || '').trim();
+    const clean = normalizeBotDir(dir);
     if (!isValidBotDir(clean)) {
       return { ok: false, msg: '这个文件夹里没找到机器人程序', state: snapshot() };
     }

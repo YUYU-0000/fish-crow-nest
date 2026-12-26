@@ -282,6 +282,9 @@
       tip.hidden = false;
       return;
     }
+    if (hoverEl && (hoverEl.disabled || !hoverEl.isConnected || hoverEl.closest('[hidden]'))) {
+      hoverEl = null;
+    }
     if (!hoverEl) { tip.hidden = true; return; }
     const txt = tipTextFor(hoverEl.id);
     if (!txt) { tip.hidden = true; return; }
@@ -311,6 +314,13 @@
   bindTips();
 
   const panels = [manage, bot, botCh, botPro, botUse, net, netCfg, log];
+  for (const p of panels) {
+    p.addEventListener('mouseleave', () => {
+      if (hoverEl && p.contains(hoverEl)) hoverEl = null;
+      if (customTip) customTip = '';
+      refreshTip();
+    });
+  }
   function syncBarActive() {
     bNet.classList.toggle('on', !net.hidden || !netCfg.hidden);
     bLog.classList.toggle('on', !log.hidden);
@@ -392,6 +402,7 @@
     }) : [Object.assign(document.createElement('div'), { className: 'logRow empty', textContent: '没有记录，两只都好好的' })]));
     prev.disabled = page === 0;
     next.disabled = page >= pages - 1;
+    refreshTip();
   }
 
   function openLog() {
@@ -453,6 +464,18 @@
   let bpPage = 0;
   let buPage = 0;
   let botBusyRestart = false;
+  let botBusyToggle = false;
+  let botToggleAction = '';
+
+  botGrid.addEventListener('mouseleave', () => {
+    if (customTip) { customTip = ''; refreshTip(); }
+  });
+  bpList.addEventListener('mouseleave', () => {
+    if (customTip) { customTip = ''; refreshTip(); }
+  });
+  buList.addEventListener('mouseleave', () => {
+    if (customTip) { customTip = ''; refreshTip(); }
+  });
 
   function modeBadgeInfo(ch) {
     if (ch.mode === 'reply') return { label: '对话', cls: 'on' };
@@ -514,6 +537,7 @@
     const defMode = (lastBot && lastBot.defaultMode) || 'ignore';
     bcDef.textContent = defMode === 'mention' ? '新频@' : defMode === 'reply' ? '新频回' : '新频静';
     bcDef.classList.toggle('on', defMode !== 'ignore');
+    refreshTip();
   }
 
   function fmtClock(iso) {
@@ -523,11 +547,12 @@
     const now = new Date();
     const hh = String(d.getHours()).padStart(2, '0');
     const mm = String(d.getMinutes()).padStart(2, '0');
-    const sameDay =
-      d.getFullYear() === now.getFullYear() &&
-      d.getMonth() === now.getMonth() &&
-      d.getDate() === now.getDate();
-    return sameDay ? `${hh}:${mm}` : `明天 ${hh}:${mm}`;
+    const dayStart = (dt) => new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+    const diffDays = Math.round((dayStart(d) - dayStart(now)) / 86400000);
+    if (diffDays === 0) return `${hh}:${mm}`;
+    if (diffDays === 1) return `明天 ${hh}:${mm}`;
+    if (diffDays === -1) return `昨天 ${hh}:${mm}`;
+    return `${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm}`;
   }
 
   function formatScheduleLine(st) {
@@ -537,27 +562,33 @@
     if (!st || !st.running || !sc) return { text: fallback, dim: !st || !st.running };
 
     const now = Date.now();
+    if (sc.activeCheck === 'followup') {
+      return { text: '正在检查追问', dim: false, alert: false };
+    }
+    if (sc.activeCheck === 'proactive') {
+      return { text: '正在主动检查', dim: false, alert: false };
+    }
     const lastErr = sc.lastEventKind === 'followup-error' || sc.lastEventKind === 'proactive-error';
     const evMs = sc.lastEventAt ? Date.parse(sc.lastEventAt) : NaN;
     if (lastErr && Number.isFinite(evMs) && now - evMs < 30 * 60000) {
-      const prefix = sc.lastEventKind === 'followup-error' ? '上次追问出错' : '上次主动出错';
-      return { text: sc.lastEventDetail ? `${prefix}  ${sc.lastEventDetail}` : prefix, dim: false, alert: true };
+      const prefix = sc.lastEventKind === 'followup-error' ? '追问出错' : '主动出错';
+      return { text: sc.lastEventDetail ? `${prefix} ${sc.lastEventDetail}` : prefix, dim: false, alert: true };
     }
     const fuMs = sc.followupFireAt ? Date.parse(sc.followupFireAt) : NaN;
     if (Number.isFinite(fuMs) && fuMs > now - 15000) {
       const tag = sc.followupSource === 'manual' ? '自主追问' : '下次追问';
-      return { text: `${tag}  ${fmtClock(sc.followupFireAt)}`, dim: false, alert: false };
+      return { text: `${tag} ${fmtClock(sc.followupFireAt)}`, dim: false, alert: false };
     }
     if (!sc.proactiveEnabled) {
       return { text: '主动发消息已关', dim: true, alert: false };
     }
     if (sc.pauseMode === 'until-reply') {
-      return { text: '主动暂停中  等回复', dim: true, alert: false };
+      return { text: '主动暂停 等回复', dim: true, alert: false };
     }
     if ((sc.pauseMode === 'until-time' || sc.pauseMode === 'until-reset') && sc.pausedUntil) {
       const pMs = Date.parse(sc.pausedUntil);
       if (Number.isFinite(pMs) && pMs > now) {
-        return { text: `主动暂停至  ${fmtClock(sc.pausedUntil)}`, dim: true, alert: false };
+        return { text: `暂停至 ${fmtClock(sc.pausedUntil)}`, dim: true, alert: false };
       }
     }
     const prMs = sc.proactiveNextAt ? Date.parse(sc.proactiveNextAt) : NaN;
@@ -568,14 +599,14 @@
         now - evMs < 10 * 60000;
       return {
         text: recentSkip
-          ? `刚跳过  下次主动 ${fmtClock(sc.proactiveNextAt)}`
-          : `下次主动  ${fmtClock(sc.proactiveNextAt)}`,
+          ? `刚跳过 下次 ${fmtClock(sc.proactiveNextAt)}`
+          : `下次主动 ${fmtClock(sc.proactiveNextAt)}`,
         dim: false,
         alert: false,
       };
     }
     if (sc.proactiveSent >= 2) {
-      return { text: `已主动发 ${sc.proactiveSent} 次  等回复`, dim: true, alert: false };
+      return { text: `已主动 ${sc.proactiveSent} 次 等回复`, dim: true, alert: false };
     }
     return { text: '等待对话后预约', dim: true, alert: false };
   }
@@ -606,7 +637,11 @@
       const fuMs = sc.followupFireAt ? Date.parse(sc.followupFireAt) : NaN;
       const prMs = sc.proactiveNextAt ? Date.parse(sc.proactiveNextAt) : NaN;
       const lastErr = sc.lastEventKind === 'followup-error' || sc.lastEventKind === 'proactive-error';
-      if (Number.isFinite(fuMs) && fuMs > now - 15000) {
+      if (sc.activeCheck === 'followup' || sc.activeCheck === 'proactive') {
+        bpNext.textContent = sc.activeCheck === 'followup' ? '正在检查追问' : '正在主动检查';
+        bpBadge.className = 'bpTag sky';
+        bpBadge.textContent = '检查';
+      } else if (Number.isFinite(fuMs) && fuMs > now - 15000) {
         const tag = sc.followupSource === 'manual' ? '自主追问' : '短追问';
         bpNext.textContent = `${fmtClock(sc.followupFireAt)} ${tag}`;
         bpBadge.className = 'bpTag' + (lastErr ? ' alert' : '');
@@ -619,7 +654,11 @@
         bpNext.textContent = '等回复后再排';
         bpBadge.className = 'bpTag sky';
         bpBadge.textContent = '暂停';
-      } else if ((sc.pauseMode === 'until-time' || sc.pauseMode === 'until-reset') && sc.pausedUntil) {
+      } else if (
+        (sc.pauseMode === 'until-time' || sc.pauseMode === 'until-reset') &&
+        sc.pausedUntil &&
+        Date.parse(sc.pausedUntil) > now
+      ) {
         bpNext.textContent = `暂停至 ${fmtClock(sc.pausedUntil)}`;
         bpBadge.className = 'bpTag sky';
         bpBadge.textContent = '暂停';
@@ -650,35 +689,42 @@
       );
     } else {
       const slice = hist.slice(bpPage * BP_PER_PAGE, (bpPage + 1) * BP_PER_PAGE);
+      if (customTip && !bpList.matches(':hover')) customTip = '';
       bpList.replaceChildren(...slice.map((ev) => {
         const row = document.createElement('div');
         row.className = 'bpRow';
         const tm = document.createElement('span');
         tm.className = 'bpTime';
-        tm.textContent = fmtClock(ev.at) || '--:--';
+        const clock = fmtClock(ev.at) || '--:--';
+        tm.textContent = clock;
         const info = formatProactiveEvent(ev);
         const desc = document.createElement('span');
         desc.className = `bpDesc ${info.cls}`;
         desc.textContent = info.text;
+        const where = ev.channelName ? ` #${ev.channelName}` : '';
+        const detailTip = `${clock}${where}，${info.text}。`;
+        row.addEventListener('mouseenter', () => { customTip = detailTip; refreshTip(); });
+        row.addEventListener('mouseleave', () => { if (customTip === detailTip) { customTip = ''; refreshTip(); } });
         row.append(tm, desc);
         return row;
       }));
     }
     bpPrev.disabled = bpPage === 0;
     bpNextPg.disabled = bpPage >= pages - 1;
+    refreshTip();
   }
 
   async function doBotRestart() {
-    if (!desk || !desk.botRestart || botBusyRestart) return;
+    if (!desk || !desk.botRestart || botBusyRestart || botBusyToggle) return;
     botBusyRestart = true;
-    renderBotGrid();
+    if (lastBot) renderBotState(lastBot); else renderBotGrid();
     try {
       const r = await desk.botRestart();
       if (!r.ok && r.msg) showNote(`${r.msg}，点这里关掉。`);
       if (r.state) renderBotState(r.state);
     } finally {
       botBusyRestart = false;
-      renderBotGrid();
+      if (lastBot) renderBotState(lastBot); else renderBotGrid();
     }
   }
 
@@ -743,6 +789,7 @@
       );
     } else {
       const slice = hist.slice(buPage * BU_PER_PAGE, (buPage + 1) * BU_PER_PAGE);
+      if (customTip && !buList.matches(':hover')) customTip = '';
       buList.replaceChildren(...slice.map((ev) => {
         const row = document.createElement('div');
         row.className = 'bpRow';
@@ -754,7 +801,8 @@
         desc.className = 'bpDesc' + (cls ? ` ${cls}` : '');
         const hitText = ev.isNewWindow && ev.hitPct < 20 ? '首轮建缓存' : `命中${ev.hitPct}%`;
         desc.textContent = `${ev.kind} ${hitText}  耗${fmtTokens(ev.totalTokens)}`;
-        const detailTip = `${ev.kind}${ev.channelName ? ` #${ev.channelName}` : ''}，输入 ${fmtTokens(ev.inputTokens)}，命中 ${fmtTokens(ev.cacheReadTokens)}，输出 ${fmtTokens(ev.outputTokens)}，思考 ${fmtTokens(ev.thinkingTokens)}，总耗 ${fmtTokens(ev.totalTokens)}。`;
+        const thinkPart = ev.thinkingTokens > 0 ? `，思考 ${fmtTokens(ev.thinkingTokens)}` : '';
+        const detailTip = `${ev.kind}${ev.channelName ? ` #${ev.channelName}` : ''}，输入 ${fmtTokens(ev.inputTokens)}，命中 ${fmtTokens(ev.cacheReadTokens)}，输出 ${fmtTokens(ev.outputTokens)}${thinkPart}，总耗 ${fmtTokens(ev.totalTokens)}。`;
         row.addEventListener('mouseenter', () => { customTip = detailTip; refreshTip(); });
         row.addEventListener('mouseleave', () => { if (customTip === detailTip) { customTip = ''; refreshTip(); } });
         row.append(tm, desc);
@@ -763,6 +811,7 @@
     }
     buPrev.disabled = buPage === 0;
     buNext.disabled = buPage >= pages - 1;
+    refreshTip();
   }
 
   // 功能卡片列表按四格一页排开，后续新增功能往这里续加即可，单页奇数项自动拉满两列。
@@ -815,7 +864,7 @@
         sub: botBusyRestart ? '稍等几秒上线' : '不丢聊天缓存',
         titleCls: '',
         subCls: '',
-        disabled: !cfg || botBusyRestart,
+        disabled: !cfg || botBusyRestart || botBusyToggle,
         tip: '把机器人关了再重新拉起来，不会重开聊天窗口也不丢缓存。',
         click: doBotRestart,
       },
@@ -840,6 +889,7 @@
     modPage = Math.min(modPage, pages - 1);
     const slice = all.slice(modPage * MOD_PER_PAGE, (modPage + 1) * MOD_PER_PAGE);
     const oddLast = slice.length % 2 === 1;
+    if (customTip && !botGrid.matches(':hover')) customTip = '';
     botGrid.replaceChildren(...slice.map((m, idx) => {
       const btn = document.createElement('button');
       btn.className = 'botTile' + (oddLast && idx === slice.length - 1 ? ' wide' : '');
@@ -858,10 +908,11 @@
     }));
     bPrev.disabled = modPage === 0;
     bNext.disabled = modPage >= pages - 1;
+    refreshTip();
   }
 
   function botBoxTip(st) {
-    if (!st || !st.configured) return '还没绑定本机机器人目录，点下面本机目录选好就能用。';
+    if (!st || !st.configured) return '还没绑定本机机器人目录，点下面选择目录选好就能用。';
     const c = st.counts || { reply: 0, mention: 0, ignore: 0 };
     const chSummary = `频道对话 ${c.reply} 个，仅@ ${c.mention} 个，不响 ${c.ignore} 个。`;
     const sc = st.schedule;
@@ -897,10 +948,14 @@
       botHead.textContent = st.running
         ? (st.botTag ? `运行中  ${st.botTag}` : '机器人运行中')
         : '机器人已停止';
-      bToggle.disabled = false;
-      bToggle.textContent = st.running ? '停止' : '启动';
-      bToggle.classList.toggle('warn', !!st.running);
-      bToggle.classList.toggle('on', !st.running);
+      bToggle.disabled = botBusyToggle || botBusyRestart;
+      bToggle.textContent = botBusyToggle
+        ? botToggleAction
+        : botBusyRestart
+          ? '重启'
+          : (st.running ? '停止' : '启动');
+      bToggle.classList.toggle('warn', !botBusyToggle && !botBusyRestart && !!st.running);
+      bToggle.classList.toggle('on', !botBusyToggle && !botBusyRestart && !st.running);
     }
     renderBotGrid();
     if (!botCh.hidden) renderBotChannels();
@@ -1312,16 +1367,18 @@
 
     // 机器人总开关和默认新频道规则动作。
     bToggle.onclick = async () => {
-      if (bToggle.disabled) return;
-      bToggle.disabled = true;
+      if (bToggle.disabled || botBusyToggle || botBusyRestart) return;
       const stopping = !!(lastBot && lastBot.running);
-      bToggle.textContent = stopping ? '停着' : '起着';
+      botBusyToggle = true;
+      botToggleAction = stopping ? '停着' : '起着';
+      if (lastBot) renderBotState(lastBot);
       try {
         const r = stopping ? await desk.botStop() : await desk.botStart();
         if (!r.ok && r.msg) showNote(`${r.msg}，点这里关掉。`);
         if (r.state) renderBotState(r.state);
       } finally {
-        bToggle.disabled = false;
+        botBusyToggle = false;
+        botToggleAction = '';
         if (lastBot) renderBotState(lastBot);
       }
     };

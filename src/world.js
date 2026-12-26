@@ -166,6 +166,39 @@
   const cabBuf = document.createElement('canvas');
   cabBuf.width = 22; cabBuf.height = 5;
   const cabCtx = cabBuf.getContext('2d');
+  const lookBuf = document.createElement('canvas');
+  lookBuf.width = 120; lookBuf.height = 90;
+  const lookCtx = lookBuf.getContext('2d', { alpha: false });
+  const cleanRoomCache = new Map();
+
+  // 开窗底图自带的静态云在首次读取时抹平，避免拉窗帘或换天色渐变时闪出来。
+  function roomImg(name) {
+    const raw = Nest.img[name];
+    if (!raw) return raw;
+    const parts = name.split('_');
+    const time = parts[1], curt = parts[2];
+    const baked = curt === 'open' ? BAKED[time] : null;
+    if (!baked) return raw;
+    let cv = cleanRoomCache.get(name);
+    if (cv) return cv;
+    cv = document.createElement('canvas');
+    cv.width = raw.width; cv.height = raw.height;
+    const c = cv.getContext('2d');
+    c.drawImage(raw, 0, 0);
+    for (const [x, y] of baked) {
+      if (glassAt(x, y)) c.drawImage(raw, 23, y, 1, 1, x, y, 1, 1);
+    }
+    cleanRoomCache.set(name, cv);
+    return cv;
+  }
+
+  function paintRoomLayer(ctx, name) {
+    const img = roomImg(name);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(img, 0, 0);
+    const parts = name.split('_');
+    if (parts[2] === 'open') drawOpenWindow(ctx, img, parts[1]);
+  }
 
   // 小木柜先按单一光影合成开合状态，再跟着房间渐变过渡明暗。
   function drawCabinetForLook(ctx, look, alpha) {
@@ -188,10 +221,13 @@
 
   room.draw = (ctx) => {
     if (room.fade < 1 && room.prev) {
-      ctx.drawImage(Nest.img[room.prev], 0, 0);
+      paintRoomLayer(ctx, room.prev);
+      paintRoomLayer(lookCtx, roomName());
       ctx.globalAlpha = room.fade;
+      ctx.drawImage(lookBuf, 0, 0);
+    } else {
+      paintRoomLayer(ctx, roomName());
     }
-    ctx.drawImage(Nest.img[roomName()], 0, 0);
     const heartArt = HEART_ART[room.heartState];
     for (const [look, alpha] of roomLooks()) {
       drawCabinetForLook(ctx, look, alpha);
@@ -280,8 +316,7 @@
   const isNight = () => ['night', 'deep', 'dawn'].includes(room.time);
   const isDay = () => ['morning', 'day', 'dusk'].includes(room.time);
 
-  function glass(x, y) {
-    if (room.curt !== 'open') return false;
+  function glassAt(x, y) {
     if (x < 10 || x > 39 || y < 10 || y > 28) return false;
     if (x === 24 || x === 25 || y === 24 || y === 25) return false;
     const w = y < 22 ? 8 : Math.max(4, 8 - Math.floor((y - 22) / 6));
@@ -289,7 +324,7 @@
     return (x - 25) ** 2 + (y - 39) ** 2 > 11 * 11;
   }
   const dot = (ctx, x, y, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); };
-  const glassDot = (ctx, x, y, color) => { if (glass(Math.round(x), Math.round(y))) dot(ctx, x, y, color); };
+  const glassDot = (ctx, x, y, color) => { if (glassAt(Math.round(x), Math.round(y))) dot(ctx, x, y, color); };
   const copy = (ctx, bg, sx, sy, dx, dy, w = 1, h = 1) => ctx.drawImage(bg, sx, sy, w, h, dx, dy, w, h);
 
   // 阳光里的灰。
@@ -436,34 +471,33 @@
     }
     if (shoot) { shoot.age += dt; shoot.x += 26 * dt; shoot.y += 13 * dt; if (shoot.age > 0.6) shoot = null; }
   }
-  function drawWindow(ctx, bg) {
-    if (room.curt !== 'open') return;
-    const baked = BAKED[room.time];
-    if (baked) for (const [x, y] of baked) if (glass(x, y)) copy(ctx, bg, 23, y, x, y);
-    const stars = STARS[room.time];
+  function drawOpenWindow(ctx, baseImg, time) {
+    const stars = STARS[time];
     if (stars) {
       stars.forEach(([x, y], i) => {
-        if (Math.sin(Nest.clock * 1.7 + i * 2.3) > 0.85 && glass(x, y)) copy(ctx, bg, x + 1, y, x, y);
+        if (Math.sin(Nest.clock * 1.7 + i * 2.3) > 0.85 && glassAt(x, y)) copy(ctx, baseImg, x + 1, y, x, y);
       });
     }
-    if (shoot) {
+    if (shoot && (time === 'night' || time === 'deep')) {
       for (let k = 0; k < 3; k++) {
         ctx.globalAlpha = (1 - shoot.age / 0.6) * (1 - k * 0.3);
         glassDot(ctx, shoot.x - k * 2, shoot.y - k, '#FFF6D8');
       }
       ctx.globalAlpha = 1;
     }
-    const tones = CLOUD_TONES[room.time];
-    for (const c of clouds) {
-      c.shape.forEach((row, dy) => {
-        for (let dx = 0; dx < row.length; dx++) {
-          if (row[dx] !== '#') continue;
-          const lit = dy === 0 || c.shape[dy - 1][dx] !== '#';
-          glassDot(ctx, c.x + dx, c.y + dy, lit ? tones[0] : dy === c.shape.length - 1 ? tones[2] : tones[1]);
-        }
-      });
+    const tones = CLOUD_TONES[time];
+    if (tones) {
+      for (const c of clouds) {
+        c.shape.forEach((row, dy) => {
+          for (let dx = 0; dx < row.length; dx++) {
+            if (row[dx] !== '#') continue;
+            const lit = dy === 0 || c.shape[dy - 1][dx] !== '#';
+            glassDot(ctx, c.x + dx, c.y + dy, lit ? tones[0] : dy === c.shape.length - 1 ? tones[2] : tones[1]);
+          }
+        });
+      }
     }
-    if (bird) {
+    if (bird && ['morning', 'day', 'dusk'].includes(time)) {
       const up = Math.floor(Nest.clock * 6) % 2;
       const shape = up ? [[0, 0], [1, 1], [2, 0]] : [[0, 1], [1, 1], [2, 1]];
       for (const [dx, dy] of shape) glassDot(ctx, bird.x + dx, bird.y + dy, '#3A3040');
@@ -511,7 +545,7 @@
       updateWindow(dt); updateCurtain(dt); updateFrame(dt);
     },
     draw(ctx, bg) {
-      drawWindow(ctx, bg); drawCurtain(ctx, bg); drawFrame(ctx);
+      drawCurtain(ctx, bg); drawFrame(ctx);
       drawLamp(ctx); drawSteam(ctx); drawBowl(ctx, bg); drawMotes(ctx);
     },
   };
