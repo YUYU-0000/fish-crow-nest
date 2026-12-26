@@ -118,14 +118,19 @@ function createBotManager(app, getWin) {
     }
   }
 
-  // 监听机器人目录里的频道缓存和权限文件，Discord 改名增删频道时一秒内刷新画面。
+  // 监听机器人目录里的频道缓存，权限文件和下次发消息状态，变化时一秒内刷新画面。
   function startWatchDir() {
     stopWatchDir();
     if (!isValidBotDir(botDir)) return;
     try {
       dirWatcher = fs.watch(botDir, (_event, filename) => {
         const name = String(filename || '').toLowerCase();
-        if (name && name !== 'channels-cache.json' && name !== 'channel-rules.json') return;
+        if (
+          name &&
+          name !== 'channels-cache.json' &&
+          name !== 'channel-rules.json' &&
+          name !== 'schedule-status.json'
+        ) return;
         if (watchDebounce) clearTimeout(watchDebounce);
         watchDebounce = setTimeout(() => {
           watchDebounce = null;
@@ -189,9 +194,48 @@ function createBotManager(app, getWin) {
     };
   }
 
+  function resolveSchedule(dir) {
+    if (!dir) return null;
+    const raw = readJsonSafe(path.join(dir, 'schedule-status.json'), null);
+    if (raw && typeof raw === 'object') {
+      const fu = raw.followup && typeof raw.followup === 'object' ? raw.followup : null;
+      const ev = raw.lastEvent && typeof raw.lastEvent === 'object' ? raw.lastEvent : null;
+      return {
+        proactiveEnabled: raw.proactiveEnabled !== false,
+        pauseMode: String(raw.pauseMode || ''),
+        pausedUntil: String(raw.pausedUntil || ''),
+        proactiveNextAt: String(raw.proactiveNextAt || ''),
+        proactiveSent: Number(raw.proactiveSent) || 0,
+        followupFireAt: String((fu && fu.fireAt) || ''),
+        followupSource: String((fu && fu.source) || ''),
+        followupChannel: String((fu && fu.channelName) || ''),
+        followupSent: Number((fu && fu.sent) || raw.followupSent) || 0,
+        lastEventKind: String((ev && ev.kind) || ''),
+        lastEventAt: String((ev && ev.at) || ''),
+      };
+    }
+    const st = readJsonSafe(path.join(dir, 'state.json'), null);
+    const p = st && st.proactive && typeof st.proactive === 'object' ? st.proactive : null;
+    if (!p) return null;
+    return {
+      proactiveEnabled: p.enabled !== false,
+      pauseMode: String(p.pauseMode || ''),
+      pausedUntil: String(p.pausedUntil || ''),
+      proactiveNextAt: String(p.nextCheckAt || ''),
+      proactiveSent: Number(p.consecutiveSent) || 0,
+      followupFireAt: '',
+      followupSource: '',
+      followupChannel: '',
+      followupSent: 0,
+      lastEventKind: '',
+      lastEventAt: '',
+    };
+  }
+
   function snapshot() {
     const configured = isValidBotDir(botDir);
     const info = configured ? resolveChannels(botDir) : { botTag: '', guildName: '', defaultMode: 'ignore', channels: [] };
+    const schedule = configured ? resolveSchedule(botDir) : null;
     const counts = { reply: 0, mention: 0, ignore: 0, special: 0 };
     for (const ch of info.channels) {
       if (ch.mode === 'reply') counts.reply++;
@@ -210,6 +254,7 @@ function createBotManager(app, getWin) {
       defaultMode: info.defaultMode,
       channels: info.channels,
       counts,
+      schedule,
     };
   }
 

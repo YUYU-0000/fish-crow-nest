@@ -209,7 +209,8 @@
     switch (id) {
       case 'bNet': return '看梯子连没连上、现在在哪个国家，也能防断网。';
       case 'bLog': return '看小窝记下的小毛病，空的就是两只好好的。';
-      case 'bBot': return '管本地 Discord 机器人开关和各频道回复权限。';
+      case 'bBot': return '管本地 Discord 机器人开关，看下次追问和主动时间，也能切频道权限。';
+      case 'botBox': return botBoxTip(lastBot);
       case 'bManage': return '管小窝的置顶、开机自启、查更新和退出。';
       case 'bFold': return '把左边木条收起来，鱼缸下的小柜子也会合上。';
       case 'bToggle':
@@ -272,7 +273,7 @@
   function bindTips() {
     const ids = [
       'bNet', 'bLog', 'bBot', 'bManage', 'bFold',
-      'bToggle', 'bRestart', 'bChannels', 'bPickDir',
+      'botBox', 'bToggle', 'bRestart', 'bChannels', 'bPickDir',
       'bcPrev', 'bcNext', 'bcDef', 'bcBack',
       'nRefresh', 'nLaunch', 'nKill', 'nCfg',
       'cRowExe', 'cPick', 'cRowPort', 'cPort', 'cLock', 'cAuto', 'cGuard', 'cMode', 'cAuth', 'cBack', 'cSave',
@@ -473,6 +474,87 @@
     bcDef.classList.toggle('on', defMode !== 'ignore');
   }
 
+  function fmtClock(iso) {
+    const ms = iso ? Date.parse(iso) : NaN;
+    if (!Number.isFinite(ms)) return '';
+    const d = new Date(ms);
+    const now = new Date();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const sameDay =
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate();
+    return sameDay ? `${hh}:${mm}` : `明天 ${hh}:${mm}`;
+  }
+
+  function formatScheduleLine(st) {
+    const c = (st && st.counts) || { reply: 0, mention: 0, ignore: 0 };
+    const fallback = `对话 ${c.reply}  仅@ ${c.mention}  不响 ${c.ignore}`;
+    const sc = st && st.schedule;
+    if (!st || !st.running || !sc) return { text: fallback, dim: !st || !st.running };
+
+    const now = Date.now();
+    const fuMs = sc.followupFireAt ? Date.parse(sc.followupFireAt) : NaN;
+    if (Number.isFinite(fuMs) && fuMs > now - 15000) {
+      const tag = sc.followupSource === 'manual' ? '自主追问' : '下次追问';
+      return { text: `${tag}  ${fmtClock(sc.followupFireAt)}`, dim: false };
+    }
+    if (!sc.proactiveEnabled) {
+      return { text: '主动发消息已关', dim: true };
+    }
+    if (sc.pauseMode === 'until-reply') {
+      return { text: '主动暂停中  等回复', dim: true };
+    }
+    if ((sc.pauseMode === 'until-time' || sc.pauseMode === 'until-reset') && sc.pausedUntil) {
+      const pMs = Date.parse(sc.pausedUntil);
+      if (Number.isFinite(pMs) && pMs > now) {
+        return { text: `主动暂停至  ${fmtClock(sc.pausedUntil)}`, dim: true };
+      }
+    }
+    const prMs = sc.proactiveNextAt ? Date.parse(sc.proactiveNextAt) : NaN;
+    if (Number.isFinite(prMs) && prMs > now - 15000) {
+      const evMs = sc.lastEventAt ? Date.parse(sc.lastEventAt) : NaN;
+      const recentSkip =
+        (sc.lastEventKind === 'proactive-skip' || sc.lastEventKind === 'followup-skip') &&
+        Number.isFinite(evMs) &&
+        now - evMs < 10 * 60000;
+      return {
+        text: recentSkip
+          ? `刚跳过  下次主动 ${fmtClock(sc.proactiveNextAt)}`
+          : `下次主动  ${fmtClock(sc.proactiveNextAt)}`,
+        dim: false,
+      };
+    }
+    if (sc.proactiveSent >= 2) {
+      return { text: `已主动发 ${sc.proactiveSent} 次  等回复`, dim: true };
+    }
+    return { text: '等待对话后预约', dim: true };
+  }
+
+  function botBoxTip(st) {
+    if (!st || !st.configured) return '还没绑定本机机器人目录，点路径选好就能用。';
+    const c = st.counts || { reply: 0, mention: 0, ignore: 0 };
+    const chSummary = `频道对话 ${c.reply} 个，仅@ ${c.mention} 个，不响 ${c.ignore} 个。`;
+    const sc = st.schedule;
+    if (!st.running || !sc) return `机器人目前停着，${chSummary}`;
+
+    const now = Date.now();
+    const fuMs = sc.followupFireAt ? Date.parse(sc.followupFireAt) : NaN;
+    if (Number.isFinite(fuMs) && fuMs > now - 15000) {
+      const kind = sc.followupSource === 'manual' ? '自主追发' : '短静默检查';
+      const where = sc.followupChannel ? `#${sc.followupChannel} ` : '';
+      return `排着 ${where}${kind}，到点判断是否开口，已追 ${sc.followupSent} 次。${chSummary}`;
+    }
+    const prMs = sc.proactiveNextAt ? Date.parse(sc.proactiveNextAt) : NaN;
+    if (sc.proactiveEnabled && Number.isFinite(prMs) && prMs > now - 15000) {
+      return `排着长静默主动检查，到点看要不要开口，已主动未回 ${sc.proactiveSent} 次。${chSummary}`;
+    }
+    if (!sc.proactiveEnabled) return `主动发消息现在关着，${chSummary}`;
+    if (sc.pauseMode) return `主动检查暂时收着等条件恢复，${chSummary}`;
+    return `等有新对话就会自动排下次检查时间，${chSummary}`;
+  }
+
   function renderBotState(st) {
     if (!st) return;
     lastBot = st;
@@ -491,9 +573,9 @@
       botHead.textContent = st.running
         ? (st.botTag ? `运行中  ${st.botTag}` : '机器人运行中')
         : '机器人已停止';
-      botSub.className = 'cardSub' + (st.running ? '' : ' dim');
-      const c = st.counts || { reply: 0, mention: 0, ignore: 0 };
-      botSub.textContent = `对话 ${c.reply}  仅@ ${c.mention}  不响 ${c.ignore}`;
+      const line = formatScheduleLine(st);
+      botSub.className = 'cardSub' + (line.dim ? ' dim' : '');
+      botSub.textContent = line.text;
       bToggle.disabled = false;
       bToggle.textContent = st.running ? '停止' : '启动';
       bToggle.classList.toggle('warn', !!st.running);
