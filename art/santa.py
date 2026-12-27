@@ -123,3 +123,22 @@ def crow_lean_hat(name='crow_lean'):
     im=Image.new('RGBA',(a.width,a.height+4),(0,0,0,0)); im.paste(a,(0,4),a)
     h=spr(['.'+r for r in CHAT],G['cc']); im.paste(h,(0,0),h); return im
 CRlean=crow_lean_hat()
+def nest_cover(im):
+    # 窝的前沿盖住窝里两只的下半身，跟程序里 world.js 一样的范围
+    p=im.load(); q=BG.load()
+    for x in range(88,116):
+        e=((x-101.5)/13.5)**2
+        if e>1: continue
+        top=54+round(e*1.2); bot=64-round(e*1.5)
+        if 94<=x<106: top=min(top,54)
+        for y in range(top,bot+1): p[x,y]=q[x,y]
+FEATHER=[".oo","oHB","oBo","o.."]
+def feather(im,x,y):
+    draw_rows(im,FEATHER,{'o':hx(G['cc']['o']),'H':hx(G['cc']['H']),'B':hx(G['cc']['B'])},x,y)
+def bub(im,x,y,a=1):
+    if a<=0: return
+    p=im.load()
+    for dx,dy in ((0,-1),(-1,0),(1,0),(0,1)):
+        X,Y=round(x)+dx,round(y)+dy
+        if 0<=X<W and 0<=Y<H:
+            r_,g_,b_=p[X,Y]; p[X,Y]=(round(r_+(225-r_)*a),round(g_+(242-g_)*a),round(b_+(252-b_)*a))
