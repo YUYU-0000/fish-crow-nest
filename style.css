@@ -132,8 +132,10 @@ html, body {
   left: 5px;
   right: 5px;
   top: 4px;
+  min-height: 82px;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 4px;
   padding: 4px;
   background: var(--wood-light);
@@ -141,10 +143,6 @@ html, body {
   box-shadow: inset 1px 1px 0 var(--hi);
 }
 .panel[hidden] { display: none; }
-#manage, #log, #bot, #botCh, #botPro, #botUse, #net, #netBoot, #netGuard, #netSetup {
-  min-height: 82px;
-  justify-content: space-between;
-}
 
 .panel button, .panelBar button {
   height: 24px;
@@ -392,4 +390,6 @@ html, body {
   justify-content: center;
   padding: 6px;
   text-align: center;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
