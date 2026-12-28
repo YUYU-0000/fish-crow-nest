@@ -23,15 +23,23 @@
     <main id="stage">
       <canvas id="room" width="120" height="90"></canvas>
       <div id="manage" class="panel" hidden>
-        <div class="cardBox">
-          <div id="mHead" class="cardHead">桌面小窝</div>
-          <div id="mSub" class="cardSub">置顶已开  开机自启已开</div>
+        <div id="mHeadRow" class="cfgRow">
+          <span id="mHead" class="botStatus">桌面小窝</span>
+          <span id="mVer" class="bpTag dim">v0.2.17</span>
+        </div>
+        <div class="tileGrid">
+          <button id="pPin" class="botTile">
+            <span id="pPinT" class="btTitle">窗口置顶</span>
+            <span id="pPinS" class="btSub">已开 浮在最上层</span>
+          </button>
+          <button id="pAuto" class="botTile">
+            <span id="pAutoT" class="btTitle">开机自启</span>
+            <span id="pAutoS" class="btSub">已开 随电脑启动</span>
+          </button>
         </div>
         <div class="panelBar">
-          <button id="pPin">置顶</button>
-          <button id="pAuto">自启</button>
-          <button id="pUpdate">更新</button>
-          <button id="pQuit">退出</button>
+          <button id="pUpdate">检查更新</button>
+          <button id="pQuit">退出小窝</button>
         </div>
       </div>
       <div id="bot" class="panel" hidden>
@@ -169,13 +177,16 @@
       <div id="tip" hidden></div>
       <div id="note" hidden></div>
       <div id="log" class="panel" hidden>
+        <div id="logHeadRow" class="cfgRow">
+          <span class="botStatus">运行记录</span>
+          <span id="logCount" class="bpTag dim">暂无毛病</span>
+        </div>
         <div id="logList"></div>
         <div id="logBar" class="panelBar">
           <button id="logPrev">上页</button>
           <button id="logNext">下页</button>
           <button id="logCopy">复制</button>
           <button id="logClear">清空</button>
-          <button id="logClose">收起</button>
         </div>
       </div>
     </main>

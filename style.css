@@ -141,11 +141,7 @@ html, body {
   box-shadow: inset 1px 1px 0 var(--hi);
 }
 .panel[hidden] { display: none; }
-#manage {
-  height: 82px;
-  justify-content: space-between;
-}
-#log, #bot, #botCh, #botPro, #botUse, #net, #netBoot, #netGuard, #netSetup {
+#manage, #log, #bot, #botCh, #botPro, #botUse, #net, #netBoot, #netGuard, #netSetup {
   min-height: 82px;
   justify-content: space-between;
 }
@@ -165,36 +161,6 @@ html, body {
 .panel button.on { color: var(--gold); }
 .panel button.warn { color: var(--alert); }
 #pQuit:hover, #logClear:hover { background: var(--red); }
-
-.cardBox {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  padding: 3px 8px;
-  background: var(--wood);
-  border: 2px solid var(--line);
-  box-shadow: inset 1px 1px 0 var(--hi);
-}
-.cardHead {
-  font-size: 12px;
-  font-weight: bold;
-  color: var(--gold);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cardHead.drift { color: var(--sky); }
-.cardHead.alert { color: var(--alert); }
-.cardSub {
-  font-size: 11px;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cardSub.dim { color: var(--dim); }
 
 .panelBar {
   display: flex;
@@ -363,7 +329,6 @@ html, body {
 .bpDesc.gold { color: var(--gold); }
 .bpDesc.sky { color: var(--sky); }
 .bpDesc.alert { color: var(--alert); }
-.cardSub.alert { color: var(--alert); }
 
 /* 底部说明小木条，悬停按钮时显示并盖在旧通知上面，底边对齐左侧收起键。 */
 #tip {

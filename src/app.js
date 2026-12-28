@@ -311,10 +311,16 @@
           ? '已经放行好了，以后断网防漏和开机开 TUN 都不会再弹确认框。'
           : '点一下同意一次管理员授权，以后防漏和开机自动开 TUN 都免弹窗。';
       case 'nsBack': return '退回代理主页。';
-      case 'pPin': return '亮金色时小窝一直浮在最上层，不会被别处挡住。';
+      case 'mHeadRow': return '这里看小窝当前版本，也能管置顶，开机自启，查更新和退出。';
+      case 'pPin': return '亮金色时小窝一直浮在最上层，不会被挡住。';
       case 'pAuto': return '亮金色时开机自动打开小窝，不用每次手点。';
-      case 'pUpdate': return '去查有没有新版小窝，有的话自动下完重开。';
+      case 'pUpdate': return '去仓库查有没有新版小窝，有的话自动下完重开。';
       case 'pQuit': return '先把小窝关掉，放心，不会把你电脑网络锁住。';
+      case 'logHeadRow': return '小窝平时记下的报错或卡住记录，空的就是两只好好的。';
+      case 'logPrev': return '看上一页记录。';
+      case 'logNext': return '看下一页记录。';
+      case 'logCopy': return '把这些记录复制到剪贴板，方便发给我排查。';
+      case 'logClear': return '点两下确认清空当前记下的小毛病。';
       default: return '';
     }
   }
@@ -344,7 +350,8 @@
       'nbHeadRow', 'nbAuto', 'nbTun', 'nbBack',
       'ngHeadRow', 'ngSwitch', 'ngMode', 'ngBack',
       'nsExeRow', 'nsPick', 'nsAuth', 'nsBack',
-      'pPin', 'pAuto', 'pUpdate', 'pQuit',
+      'mHeadRow', 'pPin', 'pAuto', 'pUpdate', 'pQuit',
+      'logHeadRow', 'logPrev', 'logNext', 'logCopy', 'logClear',
     ];
     for (const id of ids) {
       const el = document.getElementById(id);
@@ -426,6 +433,7 @@
   };
 
   // 记录纸条，一页三条翻页看。
+  const logCount = document.getElementById('logCount');
   const logList = document.getElementById('logList');
   const [prev, next, copy, clear] = ['logPrev', 'logNext', 'logCopy', 'logClear'].map((id) => document.getElementById(id));
   const PER_PAGE = 3;
@@ -434,6 +442,8 @@
   function showLog() {
     const all = Nest.log.list(), pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
     page = Math.min(page, pages - 1);
+    logCount.textContent = all.length ? `共 ${all.length} 条` : '暂无毛病';
+    logCount.className = 'bpTag' + (all.length ? ' alert' : ' dim');
     logList.replaceChildren(...(all.length ? all.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((r) => {
       const row = document.createElement('div');
       row.className = 'logRow';
@@ -468,7 +478,6 @@
     clear.textContent = '清空';
     showLog();
   };
-  document.getElementById('logClose').onclick = () => closePanels();
   bLog.onclick = openLog;
 
   // 本地 Discord 机器人管理主页，频道权限页与主动追问记录页。
@@ -1331,18 +1340,24 @@
   }, true);
 
   // 桌面窗口界面，包括贴边拖窗口，小屋管理卡片，网络控制和自动更新。
-  const mHead = document.getElementById('mHead');
-  const mSub = document.getElementById('mSub');
+  const mVer = document.getElementById('mVer');
   const pPin = document.getElementById('pPin');
+  const pPinT = document.getElementById('pPinT');
+  const pPinS = document.getElementById('pPinS');
   const pAuto = document.getElementById('pAuto');
+  const pAutoT = document.getElementById('pAutoT');
+  const pAutoS = document.getElementById('pAutoS');
   const pUpdate = document.getElementById('pUpdate');
   const pQuit = document.getElementById('pQuit');
 
   function renderManageInfo(pinned, autoStart, ver) {
-    if (ver) mHead.textContent = `桌面小窝  v${ver}`;
-    mSub.textContent = `${pinned ? '置顶已开' : '置顶已关'}  ${autoStart ? '开机自启已开' : '开机自启已关'}`;
-    pPin.classList.toggle('on', !!pinned);
-    pAuto.classList.toggle('on', !!autoStart);
+    if (ver) mVer.textContent = `v${ver}`;
+    pPinT.className = 'btTitle' + (pinned ? ' gold' : '');
+    pPinS.textContent = pinned ? '已开 浮在最上层' : '已关 正常叠放';
+    pPinS.className = 'btSub' + (pinned ? ' gold' : '');
+    pAutoT.className = 'btTitle' + (autoStart ? ' gold' : '');
+    pAutoS.textContent = autoStart ? '已开 随电脑启动' : '已关 仅手动打开';
+    pAutoS.className = 'btSub' + (autoStart ? ' gold' : '');
   }
 
   if (desk) {
@@ -1431,25 +1446,25 @@
     if (desk.onUpdateStatus) {
       desk.onUpdateStatus((s) => {
         if (!s) return;
-        if (s.state === 'checking') pUpdate.textContent = '查着';
-        else if (s.state === 'downloading') pUpdate.textContent = `${s.pct || 0}%`;
-        else if (s.state === 'installing') pUpdate.textContent = '在装';
+        if (s.state === 'checking') pUpdate.textContent = '正在查';
+        else if (s.state === 'downloading') pUpdate.textContent = `下载 ${s.pct || 0}%`;
+        else if (s.state === 'installing') pUpdate.textContent = '正在装';
       });
     }
 
     pUpdate.onclick = async () => {
       if (pUpdate.disabled) return;
       pUpdate.disabled = true;
-      pUpdate.textContent = '查着';
+      pUpdate.textContent = '正在查';
       const r = await desk.update();
       if (r.ok) {
-        pUpdate.textContent = r.latest ? '最新' : '重开';
-        if (r.latest) setTimeout(() => { pUpdate.textContent = '更新'; pUpdate.disabled = false; }, 2200);
+        pUpdate.textContent = r.latest ? '已是最新' : '准备重开';
+        if (r.latest) setTimeout(() => { pUpdate.textContent = '检查更新'; pUpdate.disabled = false; }, 2200);
         return;
       }
       showNote(`没更上，${r.msg}，点这里关掉。`);
-      pUpdate.textContent = '没成';
-      setTimeout(() => { pUpdate.textContent = '更新'; pUpdate.disabled = false; }, 3000);
+      pUpdate.textContent = '没更上';
+      setTimeout(() => { pUpdate.textContent = '检查更新'; pUpdate.disabled = false; }, 3000);
     };
 
     // 网络按钮动作。
@@ -1626,13 +1641,17 @@
       lastBot.schedule.followupEnabled = !lastBot.schedule.followupEnabled;
       renderBotState(lastBot);
     };
+    let demoPin = true;
+    let demoAuto = true;
     bManage.onclick = () => {
       if (!manage.hidden) { closePanels(); return; }
       closePanels(manage);
-      renderManageInfo(true, true, '0.2.1');
+      renderManageInfo(demoPin, demoAuto, '0.2.17');
       manage.hidden = false;
       syncBarActive();
     };
+    pPin.onclick = () => { demoPin = !demoPin; renderManageInfo(demoPin, demoAuto, '0.2.17'); };
+    pAuto.onclick = () => { demoAuto = !demoAuto; renderManageInfo(demoPin, demoAuto, '0.2.17'); };
   }
 
   // 主循环，每帧先算再画，预览模式由外部逐帧推进。
