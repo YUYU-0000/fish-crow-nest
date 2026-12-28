@@ -565,19 +565,6 @@
   const FX_ART = {
     smokeBig: { rows: ['.ooo.', 'ooooo', 'ooooo', '.sss.'], pal: { o: '#ECECF0', s: '#BEBEC8' } },
     smokeSmall: { rows: ['.oo.', 'oooo', '.ss.'], pal: { o: '#ECECF0', s: '#BEBEC8' } },
-    cloud: {
-      rows: [
-        '....kkk......',
-        '...kHHHk.kk..',
-        '..kHHHHHkHHk.',
-        '.kMMMMMMMMMMk',
-        'kMMMMMMMMMMMk',
-        '.kMMMMMMMMMk.',
-        '..kkpkkkpkk..',
-        '........p....',
-      ],
-      pal: { k: '#2C3042', H: '#B0B8CE', M: '#969EB6', p: '#8CC8EB' },
-    },
     sigh: { rows: ['.oo.', 'oooo', '.oo.'], pal: { o: '#EEEEEE' } },
     feather: { rows: ['.oo.', 'oHBo', 'oBo.', 'oo..'], pal: { o: '#0B0C12', H: '#59638C', B: '#2A2E46' } },
   };
@@ -655,7 +642,6 @@
       addFx({ x: x - 2, y: y + 2, vy: -7, sway: 0.12, life: 0.9, art: 'smokeBig' });
       Nest.after(0.32, () => addFx({ x: x + 3, y: y - 1, vy: -8, sway: -0.1, life: 0.85, art: 'smokeSmall' }));
     },
-    cloud(x, y) { addFx({ x: x - 5, y: y - 5, vy: 0, sway: 0.08, life: 1.5, art: 'cloud', fade: false }); },
     sigh(x, y, dir = 1) { addFx({ x, y, vx: dir * 5, vy: -3, life: 0.75, art: 'sigh' }); },
     feather(x, y, dir = 1) { addFx({ x, y, vx: -dir * 1.5, vy: 5.5, sway: 0.35, life: 1.4, art: 'feather', fade: false }); },
   };

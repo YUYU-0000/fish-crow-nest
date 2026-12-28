@@ -70,7 +70,7 @@ if __name__ == '__main__':
         return lambda c: c.paste(im, (CW // 2 - im.width // 2 if x is None else x, 19 - im.height), im)
 
     crow_n = spr(grid(CBASE), cc)
-    peck = grid(CBASE, 18); put(peck, [(15, 4)], 'N'); put(peck, [(16, 4), (15, 5)], 'o'); peck = spr(peck, cc)
+    peck = Image.open(os.path.join('..', 'assets', 'crow_peck.png')).convert('RGBA')
     fish_im = spr(grid(fish + ['................']), fc)
 
     def carry(c):                                   # 乌鸦叼着一颗浆果，蒂夹在嘴尖，果子挂在下面。

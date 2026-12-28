@@ -222,7 +222,7 @@
     play(a) {
       this.setState('act');
       this.act = a;
-      this.pose = { img: null, dx: 0, dy: 0, q: 0, ...a.pose };
+      this.pose = { img: null, dx: 0, dy: 0, q: 0, noShadow: false, ...a.pose };
     }
     updateAct(dt) {
       this.t += dt;
@@ -451,11 +451,25 @@
       this.blit(ctx, Nest.img[this.held.sheet], frame * 32, this.heldKind * 32, 32, 32,
         Nest.hand.x + wig, Nest.hand.y, 16, 7, (1 + sq * 0.8) * 0.94, (1 - sq) * 1.08, flip);
     }
-    draw(ctx) {
-      if (this.onFloor()) {
-        ctx.fillStyle = 'rgba(0,0,0,0.28)';
-        ctx.fillRect(Math.round(this.x) - 5, this.groundY(), 10, 1);
+    shadowLift() {
+      if (this.state === 'hop') return this.hopLift();
+      if (this.state === 'act') {
+        const dy = this.pose.dy || 0;
+        const base = this.pose.roam ? 0 : Math.max(0, this.floor - this.y);
+        return Math.max(0, -dy + base);
       }
+      if (this.state === 'jump' || this.state === 'fall') return Math.max(0, this.floor - this.y);
+      return 0;
+    }
+    drawShadow(ctx) {
+      if (!this.onFloor() || (this.state === 'act' && this.pose.noShadow)) return;
+      const lift = this.shadowLift();
+      const half = Math.max(2, Math.round(5 - lift * 0.18));
+      const sx = Math.round(this.x + (this.state === 'act' ? this.pose.dx : 0));
+      ctx.fillStyle = `rgba(0,0,0,${Math.max(0.14, 0.28 - lift * 0.006).toFixed(3)})`;
+      ctx.fillRect(sx - half, this.groundY(), half * 2, 1);
+    }
+    draw(ctx) {
       if (this.state === 'held') return this.drawHeld(ctx);
       if (this.state === 'hop') {
         const [hx, hy] = HOP[this.hopFrame()];

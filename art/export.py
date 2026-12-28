@@ -191,19 +191,31 @@ def crow_lean(open_beak=False, eye=None, shine=False):
             g[ty][tx] = ch
     put(g, [(4, 6), (5, 6)], 'o')                   # 背上接一下，不留缺口。
     if eye: crow_eye(g, eye, 1, 1)
-    put(g, [(16, 5)], 'N'); put(g, [(17, 5), (16, 6)], 'o')              # 嘴尖伸出去一格并补全外圈描边。
-    if open_beak:                                    # 叼物开口，上下嘴各留深色外框闭环。
-        put(g, [(16, 4), (17, 5), (16, 6), (16, 5), (15, 6)], '.')
-        put(g, [(14, 3), (15, 3), (16, 4), (14, 5), (15, 5), (14, 6), (15, 7), (14, 8)], 'o')
-        put(g, [(14, 4), (15, 4), (14, 7)], 'N')
+    if open_beak:                                    # 叼物张口，上下嘴分开留出透明缺口，避免叠成两张嘴。
+        put(g, [(15, 4), (16, 4), (15, 5), (16, 5), (15, 6)], '.')
+        put(g, [(14, 3), (15, 3), (15, 4), (14, 5), (15, 6), (14, 7)], 'o')
+        put(g, [(14, 4), (14, 6)], 'N')
+    return g
+
+def crow_peck_grid(sparkle=False):                   # 探头往前啄或叼东西，头往前探一格，保持正常两格嘴长。
+    orig = grid(CBASE, 18)
+    g = [r[:] for r in orig]
+    for y in range(6): g[y] = ['.'] * 18
+    for y in range(6):
+        for x in range(17):
+            ch = orig[y][x]
+            if ch == '.': continue
+            g[y][x + 1] = ch
+    put(g, [(13, 6)], 'B'); put(g, [(4, 6), (5, 6), (14, 6)], 'o')
+    if sparkle: crow_eye(g, 'sparkle', 1, 0)
     return g
 
 save(crow_lean(), CC2, 'crow_lean')
 save(crow_lean(True), CC2, 'crow_lean_open')
 
-# 叼东西姿势，嘴尖伸长并补全外圈描边，另配一张眼睛发亮的。
-g = grid(CBASE, 18); put(g, [(15, 4)], 'N'); put(g, [(16, 4), (15, 5)], 'o'); save(g, CC2, 'crow_peck')
-g = grid(CBASE, 18); put(g, [(15, 4)], 'N'); put(g, [(16, 4), (15, 5)], 'o'); crow_eye(g, 'sparkle'); save(g, CC2, 'crow_peck_sparkle')
+# 叼东西和啄人姿势，正常两格嘴长，另配一张眼睛发亮的。
+save(crow_peck_grid(), CC2, 'crow_peck')
+save(crow_peck_grid(True), CC2, 'crow_peck_sparkle')
 
 # 小鱼眯眼脸红，咧嘴笑和肚皮朝上表情。
 def fish_happy(g, oy=0):

@@ -15,7 +15,10 @@
   };
   let activeGift = null;
   let jealousCoolUntil = 0;
-  let mouseCoolUntil = 20;
+  let sneakCoolUntil = 5;
+  let giftCoolUntil = 18;
+  let nearCrowT = 0;
+  let roomStillT = 0;
 
   function clearGift() { activeGift = null; }
 
@@ -39,8 +42,8 @@
     const fAlive = f.guard(() => true);
     const mx = Nest.hand.inRoom ? Nest.hand.x : f.x + 14;
     const dir = mx >= f.x ? 1 : -1;
-    const shieldX = clamp(f.x + dir * 10, 18, 102);
-    const safeFishX = clamp(shieldX - dir * 14, 14, 106);
+    const shieldX = clamp(f.x + dir * 12, 22, 98);
+    const fishBack = clamp(shieldX - dir * 14, 14, 106);
 
     // 小鱼缩一下等着乌鸦护在前面，中途乌鸦被拎走立刻回发呆。
     seq(f, [
@@ -56,16 +59,24 @@
       w.goTo(shieldX, () => {
         if (!fAlive()) return w.idle();
         w.pair = f.pair = null;
-        f.x = safeFishX;
         f.face = dir;
-        const markKind = forceMark || Nest.pick([['angry', 1], ['smoke', 1], ['cloud', 1]]);
+        const markKind = forceMark || Nest.pick([['angry', 1], ['smoke', 1]]);
         const showMark = (x) => {
           if (markKind === 'angry') Nest.fx.angry(x.x + dir * 3, x.y - 22);
-          else if (markKind === 'smoke') Nest.fx.smoke(x.x, x.y - 22);
-          else Nest.fx.cloud(x.x, x.y - 22);
+          else Nest.fx.smoke(x.x, x.y - 22);
         };
+        const fromX = f.x;
         seq(f, [
-          { d: 2.3, img: null, tick: (t, dt, x) => { if (!cAlive()) x.act.dur = 0; } },
+          {
+            d: 0.4, img: null,
+            tick: (t, dt, x) => {
+              const k = clamp(t / 0.4, 0, 1);
+              x.x = fromX + (fishBack - fromX) * k;
+              x.pose.dy = -Math.round(Math.sin(k * Math.PI) * 3);
+              if (!cAlive()) x.act.dur = 0;
+            },
+          },
+          { d: 1.9, img: null, dy: 0, tick: (t, dt, x) => { if (!cAlive()) x.act.dur = 0; } },
           { d: 1.0, img: 'fish_happy', tick: (t, dt, x) => { if (!cAlive()) x.act.dur = 0; } },
         ], floorPose, back);
         seq(w, [
@@ -82,7 +93,8 @@
 
   function gift(c, forceKind = null, forceEnding = null) {
     if (activeGift) return false;
-    mouseCoolUntil = Nest.clock + rnd(90, 150);
+    giftCoolUntil = Nest.clock + rnd(75, 130);
+    roomStillT = 0;
     const kind = forceKind || Nest.pick([['sequin', 1], ['pebble', 1], ['flower', 1]]);
     const pickX = clamp(c.x + (c.x < 60 ? 14 : -14), 18, 102);
     const dirPick = pickX >= c.x ? 1 : -1;
@@ -161,34 +173,54 @@
   }
 
   function sneak(c, forcePeck = false) {
-    mouseCoolUntil = Nest.clock + rnd(90, 150);
-    const mx = Nest.hand.inRoom ? Nest.hand.x : clamp(c.x + 26, 24, 100);
-    const dir = mx >= c.x ? 1 : -1;
-    c.face = -dir;
-    seq(c, [
-      { d: 1.5, img: 'crow_shut', tick: (t, dt, w) => { w.sq = Math.floor(t * 2) % 2 ? 0.03 : 0; w.sqv = 0; } },
-      {
-        d: 1.2, img: 'crow_lean', face: dir,
-        tick: (t, dt, w) => {
-          const step = Math.floor(t / 0.4);
-          const k = (t % 0.4) / 0.4;
-          w.pose.dy = k < 0.5 ? -1 : 0;
-          if (k < 0.5) w.x = clamp(w.x + dir * 10 * dt, w.xMin, w.xMax);
-          if (step >= 3) w.pose.dy = 0;
-        },
-      },
-      {
-        d: 1.4, img: 'crow', face: -dir, dy: 0,
-        on: (w) => { w.sq = 0.12; w.sqv = 0; Nest.after(0.5, () => Nest.fx.dots(w.x - dir * 2, w.y - 21), w); },
-      },
-    ], floorPose, (w) => {
-      const stillNear = forcePeck || (Nest.hand.inRoom && Math.abs(Nest.hand.x - w.x) < 28 && Nest.hand.y > 40);
-      if (!stillNear) return w.goTo(clamp(w.x - dir * 16, w.xMin, w.xMax), () => w.idle());
+    sneakCoolUntil = Nest.clock + rnd(35, 60);
+    nearCrowT = 0;
+    const curX = () => (Nest.hand.inRoom ? Nest.hand.x : clamp(c.x + 24, 24, 100));
+    const dir0 = curX() >= c.x ? 1 : -1;
+    c.face = -dir0;
+
+    const freezeAndPeck = (w) => {
+      const hx0 = curX();
+      const dir1 = hx0 >= w.x ? 1 : -1;
+      w.face = -dir1;
       seq(w, [
-        { d: 0.25, img: 'crow', face: dir },
-        { d: 0.3, img: 'crow_peck', dx: dir * 2, kick: -1.6 },
-        { d: 0.25, img: 'crow', dx: 0 },
-      ], floorPose, (u) => u.goTo(clamp(u.x - dir * 20, u.xMin, u.xMax), () => u.idle()));
+        {
+          d: 1.1, img: null, dy: 0,
+          on: (x) => {
+            x.sq = 0.12; x.sqv = 0;
+            Nest.after(0.35, () => Nest.fx.dots(x.x - dir1 * 2, x.y - 21), x);
+          },
+        },
+      ], floorPose, (x) => {
+        const hx = curX();
+        const dir = hx >= x.x ? 1 : -1;
+        const stillNear = forcePeck || (Nest.hand.inRoom && Math.abs(hx - x.x) < 30 && Nest.hand.y > 32);
+        if (!stillNear) return x.goTo(clamp(x.x - dir * 16, x.xMin, x.xMax), () => x.idle());
+        seq(x, [
+          { d: 0.2, img: null, face: dir },
+          {
+            d: 0.32, img: 'crow_peck', dx: dir * 3, kick: -1.8,
+            on: (u) => {
+              for (const [ox, oy] of [[0, -2], [2 * dir, 0], [0, 2]]) {
+                Nest.fx.add({ x: u.x + dir * 10 + ox, y: u.y - 10 + oy, vy: -2, life: 0.25, color: '#FFFFFF' });
+              }
+            },
+          },
+          { d: 0.25, img: null, dx: 0 },
+        ], floorPose, (u) => u.goTo(clamp(u.x - dir * 20, u.xMin, u.xMax), () => u.idle()));
+      });
+    };
+
+    seq(c, [
+      { d: 1.2, img: 'crow_shut', tick: (t, dt, w) => { w.sq = Math.floor(t * 2) % 2 ? 0.03 : 0; w.sqv = 0; } },
+    ], floorPose, (w) => {
+      const hx = curX(), dist = Math.abs(hx - w.x);
+      if (dist > 16) {
+        const dir = hx >= w.x ? 1 : -1;
+        const stepTo = clamp(w.x + dir * Math.min(14, dist - 12), w.xMin, w.xMax);
+        return w.goTo(stepTo, () => freezeAndPeck(w));
+      }
+      freezeAndPeck(w);
     });
     return true;
   }
@@ -283,15 +315,28 @@
       ], floorPose, back);
 
       seq(f, [
-        { d: 0.7, img: null, tick: (t, dt, w) => { moveX(w, fx0, f1, t, 0.7); if (!cAlive()) w.act.dur = 0; } },
-        { d: 0.35, img: 'fish_push', dx: -1, kick: -1.6, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
-        { d: 0.65, img: null, dx: 0, tick: (t, dt, w) => { moveX(w, f1, f2, t, 0.65); if (!cAlive()) w.act.dur = 0; } },
-        { d: 0.35, img: 'fish_push', dx: -1, kick: -1.6, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
+        {
+          d: 0.7, img: null,
+          tick: (t, dt, w) => {
+            moveX(w, fx0, f1, t, 0.7);
+            w.pose.dy = -Math.round(Math.sin((t % 0.35) / 0.35 * Math.PI) * 4);
+            if (!cAlive()) w.act.dur = 0;
+          },
+        },
+        { d: 0.35, img: 'fish_push', dx: -1, dy: 0, kick: -1.6, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
+        {
+          d: 0.65, img: null, dx: 0,
+          tick: (t, dt, w) => {
+            moveX(w, f1, f2, t, 0.65);
+            w.pose.dy = -Math.round(Math.sin((t % 0.32) / 0.32 * Math.PI) * 4);
+            if (!cAlive()) w.act.dur = 0;
+          },
+        },
+        { d: 0.35, img: 'fish_push', dx: -1, dy: 0, kick: -1.6, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
         {
           d: 1.4, img: 'fish_cry', dx: 0,
           tick: (t, dt, w) => {
             w.pose.dy = Math.floor(t * 6) % 2 === 0 ? -1 : 0;
-            if (Math.random() < 2.2 * dt) Nest.fx.tear(w.x - 1, w.y - 7);
             if (!cAlive()) w.act.dur = 0;
           },
         },
@@ -364,34 +409,48 @@
         { d: 0.4, img: 'fish_push', tick: (t, dt, w) => { w.pose.dy = -Math.round(Math.sin(t / 0.4 * Math.PI) * 6); if (!cAlive()) w.act.dur = 0; } },
         { d: 0.15, dy: 0 },
         { d: 0.4, img: 'fish_push', tick: (t, dt, w) => { w.pose.dy = -Math.round(Math.sin(t / 0.4 * Math.PI) * 6); if (!cAlive()) w.act.dur = 0; } },
-        { d: 0.45, img: null, dy: 0, tick: (t, dt, w) => { moveX(w, 96, 84, t, 0.45); if (!cAlive()) w.act.dur = 0; } },
-        { d: 0.65, face: 1, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
         {
-          d: 0.5, face: -1,
+          d: 0.5, img: null, face: -1,
+          tick: (t, dt, w) => {
+            const k = clamp(t / 0.5, 0, 1);
+            moveX(w, 96, 84, t, 0.5);
+            w.pose.dy = -Math.round(Math.sin(k * Math.PI) * 5);
+            w.sq = -0.1 * Math.sin(k * Math.PI); w.sqv = 0;
+            if (!cAlive()) w.act.dur = 0;
+          },
+        },
+        { d: 0.6, dy: 0, face: 1, on: (w) => { w.sq = 0.18; w.sqv = 0; }, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
+        {
+          d: 0.5, face: 1,
           tick: (t, dt, w) => {
             const k = clamp(t / 0.5, 0, 1);
             w.x = 84 + 14 * k;
-            w.pose.dy = -Math.round(9 * k + Math.sin(k * Math.PI) * 6);
+            w.pose.dy = -Math.round(9 * k + Math.sin(k * Math.PI) * 7);
+            w.pose.noShadow = Math.abs(w.x - c.x) < 9;
+            w.sq = -0.12 * Math.sin(k * Math.PI); w.sqv = 0;
             if (!cAlive()) w.act.dur = 0;
           },
         },
         {
-          d: 0.5, img: 'fish_happy', dy: -9,
-          on: () => { if (S() && S().state === 'rim') S().state = 'fishcarry'; },
+          d: 0.5, img: 'fish_happy', face: -1, dy: -9, noShadow: true,
+          on: (w) => { w.sq = 0.16; w.sqv = 0; if (S() && S().state === 'rim') S().state = 'fishcarry'; },
           tick: (t, dt, w) => { if (S() && S().state === 'fishcarry') carry(t, dt, w); if (!cAlive()) w.act.dur = 0; },
         },
         {
-          d: 0.5, img: 'fish_happy',
+          d: 0.5, img: 'fish_happy', face: -1,
           tick: (t, dt, w) => {
             const k = clamp(t / 0.5, 0, 1);
             w.x = 98 - 14 * k;
-            w.pose.dy = -Math.round(9 * (1 - k) + Math.sin(k * Math.PI) * 5);
+            w.pose.dy = -Math.round(9 * (1 - k) + Math.sin(k * Math.PI) * 6);
+            w.pose.noShadow = Math.abs(w.x - c.x) < 9;
+            w.sq = -0.1 * Math.sin(k * Math.PI); w.sqv = 0;
             if (S() && S().state === 'fishcarry') carry(t, dt, w);
           },
         },
         {
-          d: 1.1, img: 'fish_happy', dy: 0,
+          d: 1.1, img: 'fish_happy', dy: 0, noShadow: false,
           on: (w) => {
+            w.sq = 0.2; w.sqv = 0;
             if (S() && S().state === 'fishcarry') onFloorAt(w.x - 8);
             Nest.fx.heart(w.x - 2, w.y - 16);
           },
@@ -400,7 +459,7 @@
 
       seq(c, [
         { d: 1.5, img: null, tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
-        { d: 0.65, img: 'crow', tick: (t, dt, w) => { moveX(w, 74, 96, t, 0.65); w.pose.dy = Math.floor(t * 8) % 2 ? -1 : 0; if (!fAlive()) w.act.dur = 0; } },
+        { d: 0.65, img: 'crow', tick: (t, dt, w) => { moveX(w, 74, 98, t, 0.65); w.pose.dy = Math.floor(t * 8) % 2 ? -1 : 0; if (!fAlive()) w.act.dur = 0; } },
         { d: 1.85, img: 'crow_tuck', face: -1, dy: 0, tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
         { d: 0.4, img: 'crow', tick: (t, dt, w) => { w.wig = Math.floor(t * 20) % 2 ? 1 : -1; } },
         { d: 0.7, img: 'crow_soft', tick: (t, dt, w) => { w.wig = 0; } },
@@ -494,7 +553,7 @@
     });
   }
 
-  // 每帧更新与绘制临时礼物，同时按长冷却检查鼠标专道。
+  // 每帧更新与绘制临时礼物，同时区分「在乌鸦面前逗」和「停在屋里发呆」两条鼠标感知。
   function update(dt) {
     const c = Nest.crow;
     if (activeGift && activeGift.state === 'beak') {
@@ -502,13 +561,34 @@
       activeGift.x = b.x; activeGift.y = b.y + 2;
     }
     const h = Nest.hand;
-    if (!h.inRoom || h.holding || h.pending || activeGift) return;
-    if (Nest.clock < mouseCoolUntil || !c.isFree() || Nest.life.sleepy(c) || Nest.alert.awake(c)) return;
-    if (h.y < 34 || h.y > 82 || h.x < 16 || h.x > 104) return;
-    if (Nest.clock - h.movedAt < 1.5) return;
-    if (!chance(0.16 * dt)) return;
-    if (chance(0.55)) gift(c);
-    else sneak(c);
+    if (!h.inRoom || h.holding || h.pending || activeGift) {
+      nearCrowT = 0;
+      roomStillT = 0;
+      return;
+    }
+    if (!c.isFree() || Nest.life.sleepy(c) || Nest.alert.awake(c)) {
+      nearCrowT = 0;
+      roomStillT = 0;
+      return;
+    }
+    const distCrow = Math.hypot(h.x - c.x, h.y - (c.y - 7));
+    if (distCrow <= 26) {
+      nearCrowT += dt;
+      roomStillT = 0;
+      if (nearCrowT >= 1.2 && Nest.clock >= sneakCoolUntil) {
+        sneak(c);
+      }
+      return;
+    }
+    nearCrowT = Math.max(0, nearCrowT - dt * 2);
+    if (h.y >= 34 && h.y <= 82 && h.x >= 16 && h.x <= 104 && Nest.clock - h.movedAt >= 1.5) {
+      roomStillT += dt;
+      if (roomStillT >= 0.8 && Nest.clock >= giftCoolUntil && chance(0.25 * dt)) {
+        gift(c);
+      }
+    } else {
+      roomStillT = 0;
+    }
   }
 
   function draw(ctx) {

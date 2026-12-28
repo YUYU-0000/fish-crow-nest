@@ -98,6 +98,16 @@
       cvs.classList.toggle('point', !edge && onHotspot(x, y));
     }
   });
+  // 窗口没点焦但鼠标划进小屋时，也能通过 mousemove 实时更新鼠标位置。
+  window.addEventListener('mousemove', (ev) => {
+    if (handPointer !== null) return;
+    const r = cvs.getBoundingClientRect();
+    if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) {
+      hand.inRoom = false;
+      return;
+    }
+    hand.move((ev.clientX - r.left) * 120 / r.width, (ev.clientY - r.top) * 90 / r.height);
+  });
   const endHand = (ev) => {
     if (ev.pointerId !== handPointer) return;
     handPointer = null;
@@ -163,6 +173,7 @@
     for (const c of nest) c.draw(ctx);
     Nest.drawNestProps(ctx);
     if (nest.length || Nest.blanket) Nest.room.drawBasketFront(ctx, bg);
+    for (const c of rest) c.drawShadow(ctx);
     for (const c of rest) c.draw(ctx);
     Nest.props.draw(ctx, 'front');
     Nest.shineActs.draw(ctx, 'front');
