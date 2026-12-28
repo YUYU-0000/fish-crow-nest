@@ -13,7 +13,7 @@
 }
 * { box-sizing: border-box; }
 
-/* 固定大小的透明窗口容器，左侧二十九像素留给滑槽，右侧二百九十六像素放住小屋本体，展开不抖动。 */
+/* 固定大小的透明窗口容器，左侧三十一像素留给滑槽，右侧二百九十六像素放住小屋本体，展开不抖动。 */
 html, body {
   margin: 0;
   width: 100%;
@@ -141,11 +141,11 @@ html, body {
   box-shadow: inset 1px 1px 0 var(--hi);
 }
 .panel[hidden] { display: none; }
-#net, #manage {
+#manage {
   height: 82px;
   justify-content: space-between;
 }
-#log, #bot, #botCh, #botPro, #botUse {
+#log, #bot, #botCh, #botPro, #botUse, #net, #netBoot, #netGuard, #netSetup {
   min-height: 82px;
   justify-content: space-between;
 }
@@ -202,12 +202,7 @@ html, body {
 }
 .panelBar button { flex: 1; }
 
-/* 网络本地配置卡片。 */
-.cfgRows {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
+/* 顶栏与通用条目行。 */
 .cfgRow {
   display: flex;
   align-items: center;
@@ -235,30 +230,13 @@ html, body {
 .cfgVal.sky { color: var(--sky); }
 .cfgVal.alert { color: var(--alert); }
 .cfgVal.dim { color: var(--dim); }
-.cfgIn {
-  flex: 1;
-  min-width: 0;
-  height: 18px;
-  padding: 0 4px;
-  font: 11px/1.2 inherit;
-  color: var(--text);
-  background: var(--line);
-  border: 1px solid var(--hi);
-  outline: none;
-}
-.cfgIn::placeholder { color: var(--hi); }
 .cfgMini {
   flex: 0 0 38px;
   height: 20px !important;
   font-size: 11px !important;
 }
-.cfgToggles {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-}
 
-/* 机器人主页顶栏与两列功能卡片格，满四格后翻页，奇数末项自动拉满两列。 */
+/* 机器人与代理通用的顶栏状态字和两列功能卡片格，奇数末项自动拉满两列。 */
 .botStatus {
   flex: 1;
   min-width: 0;
@@ -270,7 +248,8 @@ html, body {
   text-overflow: ellipsis;
 }
 .botStatus.drift { color: var(--sky); }
-#botGrid {
+.botStatus.alert { color: var(--alert); }
+#botGrid, .tileGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;

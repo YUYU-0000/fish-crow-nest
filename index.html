@@ -84,39 +84,86 @@
         </div>
       </div>
       <div id="net" class="panel" hidden>
-        <div id="netBox" class="cardBox">
-          <div id="netHead" class="cardHead">正在查网络</div>
-          <div id="netSub" class="cardSub">等待检测本地代理</div>
+        <div id="netBox" class="cfgRow">
+          <span id="netHead" class="botStatus">正在查网络</span>
+          <span id="netTunTag" class="bpTag dim">TUN未开</span>
+        </div>
+        <div id="netGrid" class="tileGrid">
+          <button id="nBoot" class="botTile">
+            <span id="nBootT" class="btTitle">开机启动</span>
+            <span id="nBootS" class="btSub">梯子开  TUN开</span>
+          </button>
+          <button id="nGuard" class="botTile">
+            <span id="nGuardT" class="btTitle">断网防漏</span>
+            <span id="nGuardS" class="btSub">精准防漏已开</span>
+          </button>
+          <button id="nLock" class="botTile">
+            <span id="nLockT" class="btTitle">锁区盯梢</span>
+            <span id="nLockS" class="btSub">不限地区</span>
+          </button>
+          <button id="nSetup" class="botTile">
+            <span id="nSetupT" class="btTitle">程序与授权</span>
+            <span id="nSetupS" class="btSub">等待检测</span>
+          </button>
         </div>
         <div class="panelBar">
           <button id="nRefresh">刷新</button>
           <button id="nLaunch">拉起</button>
           <button id="nKill">断网</button>
-          <button id="nCfg">配置</button>
         </div>
       </div>
-      <div id="netCfg" class="panel" hidden>
-        <div class="cfgRows">
-          <div id="cRowExe" class="cfgRow">
-            <span class="cfgLab">代理</span>
-            <span id="cExe" class="cfgVal">未找到</span>
-            <button id="cPick" class="cfgMini">选档</button>
-          </div>
-          <div id="cRowPort" class="cfgRow">
-            <span class="cfgLab">端口</span>
-            <input id="cPort" class="cfgIn" type="text" placeholder="留空自动找梯子">
-            <button id="cLock" class="cfgMini">锁区</button>
-          </div>
-          <div class="cfgToggles">
-            <button id="cAuto">自启</button>
-            <button id="cGuard">防漏</button>
-            <button id="cMode">精准</button>
-            <button id="cAuth">授权</button>
-          </div>
+      <div id="netBoot" class="panel" hidden>
+        <div id="nbHeadRow" class="cfgRow">
+          <span class="botStatus">开机启动</span>
+          <span id="nbTag" class="bpTag dim">等待查授权</span>
+        </div>
+        <div class="tileGrid">
+          <button id="nbAuto" class="botTile">
+            <span id="nbAutoT" class="btTitle">开机拉梯子</span>
+            <span id="nbAutoS" class="btSub">随小窝自动打开</span>
+          </button>
+          <button id="nbTun" class="botTile">
+            <span id="nbTunT" class="btTitle">开机开 TUN</span>
+            <span id="nbTunS" class="btSub">静默提权开启</span>
+          </button>
         </div>
         <div class="panelBar">
-          <button id="cBack">返回</button>
-          <button id="cSave">保存</button>
+          <button id="nbBack">返回</button>
+        </div>
+      </div>
+      <div id="netGuard" class="panel" hidden>
+        <div id="ngHeadRow" class="cfgRow">
+          <span class="botStatus">断网防漏</span>
+          <span id="ngTag" class="bpTag dim">待命</span>
+        </div>
+        <div class="tileGrid">
+          <button id="ngSwitch" class="botTile">
+            <span id="ngSwitchT" class="btTitle">掉线自动防漏</span>
+            <span id="ngSwitchS" class="btSub">断梯子自动按住</span>
+          </button>
+          <button id="ngMode" class="botTile">
+            <span id="ngModeT" class="btTitle">拦截范围</span>
+            <span id="ngModeS" class="btSub">精准防漏</span>
+          </button>
+        </div>
+        <div class="panelBar">
+          <button id="ngBack">返回</button>
+        </div>
+      </div>
+      <div id="netSetup" class="panel" hidden>
+        <div id="nsExeRow" class="cfgRow">
+          <span class="cfgLab">程序</span>
+          <span id="nsExe" class="cfgVal">未找到</span>
+          <button id="nsPick" class="cfgMini">选档</button>
+        </div>
+        <div class="tileGrid">
+          <button id="nsAuth" class="botTile wide">
+            <span id="nsAuthT" class="btTitle">免弹窗管理员授权</span>
+            <span id="nsAuthS" class="btSub">点一下放行防漏与开 TUN</span>
+          </button>
+        </div>
+        <div class="panelBar">
+          <button id="nsBack">返回</button>
         </div>
       </div>
       <div id="tip" hidden></div>

@@ -200,7 +200,9 @@
   const botPro = document.getElementById('botPro');
   const botUse = document.getElementById('botUse');
   const net = document.getElementById('net');
-  const netCfg = document.getElementById('netCfg');
+  const netBoot = document.getElementById('netBoot');
+  const netGuard = document.getElementById('netGuard');
+  const netSetup = document.getElementById('netSetup');
   const log = document.getElementById('log');
   const tip = document.getElementById('tip');
   const note = document.getElementById('note');
@@ -208,13 +210,32 @@
 
   let hoverEl = null;
   let customTip = '';
+  function netBoxTip(st) {
+    if (!st) return '正在查梯子连没连上，在哪个国家和 TUN 状态。';
+    if (st.blocked) {
+      return st.mode === 'global'
+        ? '现在全电脑已暂停联网防裸连，点底下恢复就会松开。'
+        : '现在已按住 Antigravity，Discord，Chrome 和 Edge 防裸连，点底下恢复就会松开。';
+    }
+    if (!st.proxyUp) {
+      return st.guardInstalled
+        ? '梯子现在断着，点底下拉起重开，或点断网手动按住。'
+        : '梯子现在断着，去程序与授权放行一次后，断梯子会自动护着。';
+    }
+    const place = st.countryName || st.country || '未知地区';
+    const tunPart = st.tunUp ? 'TUN 已经开好' : 'TUN 还没开';
+    if (st.heart === 'drift') {
+      return `现在出口在${place}，偏离了锁定的${st.expectedName || st.expectedCountry}，${tunPart}。`;
+    }
+    return `梯子连着${place}，${tunPart}。`;
+  }
   function tipTextFor(id) {
     switch (id) {
-      case 'bNet': return '看梯子连没连上、现在在哪个国家，也能防断网。';
+      case 'bNet': return '看梯子连没连上，在哪个国家，也能管开机 TUN 和防断网。';
       case 'bLog': return '看小窝记下的小毛病，空的就是两只好好的。';
       case 'bBot': return '管本地 Discord 机器人开关，看下次追问和主动时间，也能切频道权限。';
       case 'botBox': return botBoxTip(lastBot);
-      case 'bManage': return '管小窝的置顶、开机自启、查更新和退出。';
+      case 'bManage': return '管小窝的置顶，开机自启，查更新和退出。';
       case 'bFold': return '把左边木条收起来，鱼缸下的小柜子也会合上。';
       case 'bToggle':
         return lastBot && lastBot.running
@@ -226,12 +247,12 @@
       case 'bpNext': return botProNextTip(lastBot);
       case 'bpTogPro':
         return lastBot && lastBot.schedule && lastBot.schedule.proactiveEnabled === false
-          ? '长静默主动发消息现在关着，点一下打开，不影响聊天短追问。'
-          : '亮金色时开启长静默主动发消息，点一下关掉，和 Discord 里的 /主动 同步。';
+          ? '隔很久没聊主动找你的功能现在关着，点一下打开，不影响聊天短追问。'
+          : '亮金色时，隔很久没聊会自动找你发消息，点一下关掉，和 Discord 里的 /主动 同步。';
       case 'bpTogFu':
         return lastBot && lastBot.schedule && lastBot.schedule.followupEnabled === false
-          ? '聊天短追问现在关着，点一下打开，不影响长静默主动发消息。'
-          : '亮金色时开启聊天短追问，点一下关掉，不影响长静默主动发消息。';
+          ? '聊着聊着突然没声时的短追问现在关着，点一下打开，不影响主动发消息。'
+          : '亮金色时，聊一半没声了会隔一会儿追问一句，点一下关掉。';
       case 'bpPrev': return '看上一页触发记录。';
       case 'bpNextPg': return '看下一页触发记录。';
       case 'bpRefresh': return '立刻刷新一次追问和主动记录。';
@@ -249,34 +270,47 @@
           : lastBot && lastBot.defaultMode === 'reply'
             ? '新开的未设置频道默认直接回复，点这里切换默认规则。'
             : '新开的未设置频道默认不响应，点这里切换默认规则。';
-      case 'bcBack': return '退回机器人总开关页面。';
-      case 'nRefresh': return '立刻重查一次梯子连没连上、现在在哪个国家。';
-      case 'nLaunch': return '梯子没开的时候，点一下我帮你把它打开。';
+      case 'bcBack': return '退回机器人主页。';
+      case 'netBox': return netBoxTip(lastNet);
+      case 'nBoot': return '点进去管开机拉梯子和开机开 TUN 两个开关。';
+      case 'nGuard': return '点进去管梯子崩掉时自动防漏和拦截范围。';
+      case 'nLock':
+        return lastNet && lastNet.expectedCountry
+          ? `现在盯着${lastNet.expectedName || lastNet.expectedCountry}，梯子跳去别的国家时墙上爱心会变蓝，点一下取消。`
+          : '现在不限地区，点一下就能锁住当前连着的国家。';
+      case 'nSetup':
+        return lastNet && lastNet.guardInstalled
+          ? '点进去看梯子软件位置和免弹窗管理员授权状态。'
+          : '还没做免弹窗授权，点进去同意一次，以后防漏和开机开 TUN 就不弹窗。';
+      case 'nRefresh': return '立刻重查一次梯子连没连上，在哪个国家和 TUN 状态。';
+      case 'nLaunch':
+        return lastNet && lastNet.proxyUp && !lastNet.tunUp && lastNet.config && lastNet.config.autoTun !== false
+          ? '梯子开着但没开 TUN，点一下用管理员重开并把 TUN 拉起来。'
+          : '梯子没开时点一下拉起，开着 TUN 开关会免弹窗直接带上 TUN。';
       case 'nKill':
         return lastNet && lastNet.blocked
-          ? '现在正按暂停，点一下松开就能正常上网。'
-          : '手动把谷歌和浏览器按暂停，平时不用碰。';
-      case 'nCfg': return '进这里调梯子软件、盯国家、自动开梯子和防断网。';
-      case 'cRowExe':
-      case 'cPick': return '你电脑上的梯子软件，已经自动找好，平时不用动。';
-      case 'cRowPort':
-      case 'cPort': return '留空我会自己找你梯子的通道，不用你填。';
-      case 'cLock':
-        return draftCfg && draftCfg.expectedCountry
-          ? '盯着这个国家，乱跳去别处爱心变蓝，再点取消。'
-          : '现在没盯国家，点一下就能记住当前连着的国家。';
-      case 'cAuto': return '亮金色时，开小窝若梯子没开，我顺手帮你打开。';
-      case 'cGuard': return '亮金色时梯子断了我自动护着，连上自己松开。';
-      case 'cMode':
-        return draftCfg && draftCfg.killMode === 'global'
-          ? '梯子断时全电脑一块断网，连 QQ 也停；点切精准。'
-          : '梯子断时只停谷歌、浏览器和 Discord，QQ 不断；点切全局。';
-      case 'cAuth':
+          ? '现在正按暂停防裸连，点一下松开就能正常上网。'
+          : lastNet && lastNet.mode === 'global'
+            ? '应急手动暂停全电脑联网，连 QQ 也会一起停，平时不用碰。'
+            : '应急手动暂停 Antigravity，Discord，Chrome 和 Edge 联网，QQ 不断，平时不用碰。';
+      case 'nbHeadRow': return '这里管开电脑打开小窝时怎么自动拉起梯子。';
+      case 'nbAuto': return '亮金色时，开小窝若梯子没开，顺手帮你自动打开。';
+      case 'nbTun': return '亮金色时，开机拉梯子顺手用管理员打开 TUN 且不弹确认框，关掉则只开普通代理。';
+      case 'nbBack': return '退回代理主页。';
+      case 'ngHeadRow': return '这里管梯子突然崩掉时要不要自动暂停联网。';
+      case 'ngSwitch': return '亮金色时，梯子断了自动暂停联网防裸连，梯子连回来自己松开。';
+      case 'ngMode':
+        return lastNet && lastNet.mode === 'global'
+          ? '全局模式会在梯子断时全电脑断网，连 QQ 也停，点一下切回精准。'
+          : '精准模式只在梯子断时停 Antigravity，Discord，Chrome 和 Edge，QQ 不断，点一下切全局。';
+      case 'ngBack': return '退回代理主页。';
+      case 'nsExeRow':
+      case 'nsPick': return '电脑上的梯子软件，已经自动找好，换别的梯子软件时再点选档。';
+      case 'nsAuth':
         return lastNet && lastNet.guardInstalled
-          ? '已经放行好了，以后开关防断网都不会再弹确认框。'
-          : '点一次给电脑放行，以后帮着防断网就不再弹确认框。';
-      case 'cBack': return '不改了，退回去看现在的梯子状态。';
-      case 'cSave': return '把刚改好的设置存到你这台电脑上。';
+          ? '已经放行好了，以后断网防漏和开机开 TUN 都不会再弹确认框。'
+          : '点一下同意一次管理员授权，以后防漏和开机自动开 TUN 都免弹窗。';
+      case 'nsBack': return '退回代理主页。';
       case 'pPin': return '亮金色时小窝一直浮在最上层，不会被别处挡住。';
       case 'pAuto': return '亮金色时开机自动打开小窝，不用每次手点。';
       case 'pUpdate': return '去查有没有新版小窝，有的话自动下完重开。';
@@ -306,8 +340,10 @@
       'bcPrev', 'bcNext', 'bcDef', 'bcBack',
       'bpNext', 'bpTogPro', 'bpTogFu', 'bpPrev', 'bpNextPg', 'bpRefresh', 'bpBack',
       'buHeadRow', 'buPrev', 'buNext', 'buRefresh', 'buBack',
-      'nRefresh', 'nLaunch', 'nKill', 'nCfg',
-      'cRowExe', 'cPick', 'cRowPort', 'cPort', 'cLock', 'cAuto', 'cGuard', 'cMode', 'cAuth', 'cBack', 'cSave',
+      'netBox', 'nBoot', 'nGuard', 'nLock', 'nSetup', 'nRefresh', 'nLaunch', 'nKill',
+      'nbHeadRow', 'nbAuto', 'nbTun', 'nbBack',
+      'ngHeadRow', 'ngSwitch', 'ngMode', 'ngBack',
+      'nsExeRow', 'nsPick', 'nsAuth', 'nsBack',
       'pPin', 'pAuto', 'pUpdate', 'pQuit',
     ];
     for (const id of ids) {
@@ -321,7 +357,7 @@
   }
   bindTips();
 
-  const panels = [manage, bot, botCh, botPro, botUse, net, netCfg, log];
+  const panels = [manage, bot, botCh, botPro, botUse, net, netBoot, netGuard, netSetup, log];
   for (const p of panels) {
     p.addEventListener('mouseleave', () => {
       if (hoverEl && p.contains(hoverEl)) hoverEl = null;
@@ -330,7 +366,7 @@
     });
   }
   function syncBarActive() {
-    bNet.classList.toggle('on', !net.hidden || !netCfg.hidden);
+    bNet.classList.toggle('on', !net.hidden || !netBoot.hidden || !netGuard.hidden || !netSetup.hidden);
     bLog.classList.toggle('on', !log.hidden);
     bBot.classList.toggle('on', !bot.hidden || !botCh.hidden || !botPro.hidden || !botUse.hidden);
     bManage.classList.toggle('on', !manage.hidden);
@@ -1059,30 +1095,55 @@
     else renderBotUsage();
   };
 
-  // 网络卡片和配置界面。
+  // 网络主页和三个二级设置页。
   const netHead = document.getElementById('netHead');
-  const netSub = document.getElementById('netSub');
+  const netTunTag = document.getElementById('netTunTag');
+  const nBoot = document.getElementById('nBoot');
+  const nBootT = document.getElementById('nBootT');
+  const nBootS = document.getElementById('nBootS');
+  const nGuard = document.getElementById('nGuard');
+  const nGuardT = document.getElementById('nGuardT');
+  const nGuardS = document.getElementById('nGuardS');
+  const nLock = document.getElementById('nLock');
+  const nLockT = document.getElementById('nLockT');
+  const nLockS = document.getElementById('nLockS');
+  const nSetup = document.getElementById('nSetup');
+  const nSetupT = document.getElementById('nSetupT');
+  const nSetupS = document.getElementById('nSetupS');
   const nRefresh = document.getElementById('nRefresh');
   const nLaunch = document.getElementById('nLaunch');
   const nKill = document.getElementById('nKill');
-  const nCfg = document.getElementById('nCfg');
 
-  const cExe = document.getElementById('cExe');
-  const cPick = document.getElementById('cPick');
-  const cPort = document.getElementById('cPort');
-  const cLock = document.getElementById('cLock');
-  const cAuto = document.getElementById('cAuto');
-  const cGuard = document.getElementById('cGuard');
-  const cMode = document.getElementById('cMode');
-  const cAuth = document.getElementById('cAuth');
-  const cBack = document.getElementById('cBack');
-  const cSave = document.getElementById('cSave');
+  const nbTag = document.getElementById('nbTag');
+  const nbAuto = document.getElementById('nbAuto');
+  const nbAutoT = document.getElementById('nbAutoT');
+  const nbAutoS = document.getElementById('nbAutoS');
+  const nbTun = document.getElementById('nbTun');
+  const nbTunT = document.getElementById('nbTunT');
+  const nbTunS = document.getElementById('nbTunS');
+  const nbBack = document.getElementById('nbBack');
+
+  const ngTag = document.getElementById('ngTag');
+  const ngSwitch = document.getElementById('ngSwitch');
+  const ngSwitchT = document.getElementById('ngSwitchT');
+  const ngSwitchS = document.getElementById('ngSwitchS');
+  const ngMode = document.getElementById('ngMode');
+  const ngModeT = document.getElementById('ngModeT');
+  const ngModeS = document.getElementById('ngModeS');
+  const ngBack = document.getElementById('ngBack');
+
+  const nsExe = document.getElementById('nsExe');
+  const nsPick = document.getElementById('nsPick');
+  const nsAuth = document.getElementById('nsAuth');
+  const nsAuthT = document.getElementById('nsAuthT');
+  const nsAuthS = document.getElementById('nsAuthS');
+  const nsBack = document.getElementById('nsBack');
 
   let lastNet = null;
-  let draftCfg = null;
+  let netAuthBusy = false;
 
   function shortExe(p) {
-    if (!p) return '未设置';
+    if (!p) return '未找到';
     const parts = String(p).split(/[\\/]/);
     return parts[parts.length - 1] || p;
   }
@@ -1090,111 +1151,175 @@
   function renderNetState(st) {
     if (!st) return;
     lastNet = st;
+    const cfg = st.config || {};
+    const autoLaunch = cfg.autoLaunch !== false;
+    const autoTun = cfg.autoTun !== false;
+    const killSwitch = st.killSwitch !== false;
+    const isGlobal = st.mode === 'global';
+    const authed = !!st.guardInstalled;
     const heart = st.heart || 'normal';
+
     Nest.room.setHeartState(heart);
     bNet.classList.toggle('alert', heart === 'alert');
 
-    netHead.className = 'cardHead' + (heart === 'drift' ? ' drift' : heart === 'alert' ? ' alert' : '');
-    netSub.className = 'cardSub' + (heart === 'alert' ? ' dim' : '');
-
-    const modeName = st.mode === 'global' ? '全局' : '精准';
-    const guardText = st.killSwitch ? `${modeName}防漏已开` : '防漏未开';
+    netHead.className = 'botStatus' + (heart === 'drift' ? ' drift' : heart === 'alert' ? ' alert' : '');
     if (st.blocked) {
-      netHead.textContent = st.proxyUp ? '手动暂停中  已按住防裸连' : '梯子断了  已按住防裸连';
-      netSub.textContent = st.mode === 'global' ? '全电脑暂停联网  点恢复松开' : '只停谷歌和浏览器  点恢复松开';
+      netHead.textContent = st.proxyUp ? '手动暂停中  防裸连' : '梯子断了  防裸连';
     } else if (heart === 'alert') {
       netHead.textContent = '梯子断了  小心裸连';
-      netSub.textContent = st.guardInstalled ? '点拉起重开梯子  或点断网按住' : '点配置授权后  断梯子会自动护着';
     } else if (heart === 'drift') {
       netHead.textContent = `${st.countryName || st.country || '地区变了'}  偏离${st.expectedName || st.expectedCountry}`;
-      netSub.textContent = `${st.ip || '梯子开着'}  ${guardText}`;
     } else {
       const place = st.countryName || st.country || (st.proxyUp ? '梯子连着' : '正在查梯子');
       netHead.textContent = st.ip ? `${place}  ${st.ip}` : place;
-      netSub.textContent = `${st.proxyName || '梯子'}开着  ${guardText}`;
     }
+
+    if (st.blocked) {
+      netTunTag.textContent = '防漏中';
+      netTunTag.className = 'bpTag alert';
+    } else if (st.tunUp) {
+      netTunTag.textContent = 'TUN已开';
+      netTunTag.className = 'bpTag';
+    } else {
+      netTunTag.textContent = 'TUN未开';
+      netTunTag.className = 'bpTag dim';
+    }
+
+    // 主页四块分区格。
+    nBootT.className = 'btTitle' + (autoLaunch ? ' gold' : '');
+    if (!autoLaunch) {
+      nBootS.textContent = '未开自启';
+      nBootS.className = 'btSub';
+    } else if (autoTun) {
+      nBootS.textContent = authed ? '梯子开  TUN开' : '梯子开  TUN待授权';
+      nBootS.className = 'btSub' + (authed ? ' gold' : ' alert');
+    } else {
+      nBootS.textContent = '只开梯子  不开TUN';
+      nBootS.className = 'btSub';
+    }
+
+    const modeName = isGlobal ? '全局' : '精准';
+    nGuardT.className = 'btTitle' + (st.blocked ? ' alert' : killSwitch ? ' gold' : '');
+    nGuardS.textContent = st.blocked ? `${modeName}拦截中` : killSwitch ? `${modeName}防漏已开` : '防漏未开';
+    nGuardS.className = 'btSub' + (st.blocked ? ' alert' : '');
+
+    nLockT.className = 'btTitle' + (st.expectedCountry ? ' gold' : '');
+    nLockS.textContent = st.expectedCountry ? `盯着 ${st.expectedName || st.expectedCountry}` : '不限地区';
+    nLockS.className = 'btSub' + (st.expectedCountry ? ' sky' : '');
+
+    const appName = st.proxyName || shortExe(cfg.proxyExe).replace(/\.exe$/i, '') || '代理';
+    nSetupT.className = 'btTitle' + (!authed ? ' alert' : '');
+    nSetupS.textContent = `${appName}  ${authed ? '已放行' : '点去授权'}`;
+    nSetupS.className = 'btSub' + (!authed ? ' alert' : '');
 
     nKill.textContent = st.blocked ? '恢复' : '断网';
     nKill.classList.toggle('warn', !!st.blocked);
     nKill.classList.remove('on');
+
+    // 二级页：开机启动。
+    nbTag.textContent = authed ? '免弹窗就绪' : '需先授权';
+    nbTag.className = 'bpTag' + (authed ? '' : ' alert');
+    nbAutoT.className = 'btTitle' + (autoLaunch ? ' gold' : '');
+    nbAutoS.textContent = autoLaunch ? '已开 随小窝自启' : '已关 仅手动拉起';
+    nbAutoS.className = 'btSub' + (autoLaunch ? ' gold' : '');
+    nbTunT.className = 'btTitle' + (autoTun ? ' gold' : '');
+    nbTunS.textContent = !autoTun
+      ? '已关 普通代理'
+      : authed
+        ? '已开 免弹窗启动'
+        : '已开 需先授权';
+    nbTunS.className = 'btSub' + (!autoTun ? '' : authed ? ' gold' : ' alert');
+
+    // 二级页：断网防漏。
+    ngTag.textContent = st.blocked ? '拦截中' : killSwitch ? '已开启' : '已关闭';
+    ngTag.className = 'bpTag' + (st.blocked ? ' alert' : killSwitch ? '' : ' dim');
+    ngSwitchT.className = 'btTitle' + (killSwitch ? ' gold' : '');
+    ngSwitchS.textContent = killSwitch ? '已开 断梯子护着' : '已关 不拦联网';
+    ngSwitchS.className = 'btSub' + (killSwitch ? ' gold' : '');
+    ngModeT.textContent = isGlobal ? '全局拦截' : '精准拦截';
+    ngModeT.className = 'btTitle' + (isGlobal ? ' gold' : '');
+    ngModeS.textContent = isGlobal ? '全电脑暂停联网' : 'Discord 与 Chrome 等';
+    ngModeS.className = 'btSub' + (isGlobal ? ' sky' : '');
+
+    // 二级页：程序与授权。
+    nsExe.textContent = shortExe(cfg.proxyExe);
+    nsAuthT.className = 'btTitle' + (authed ? ' gold' : ' alert');
+    nsAuthS.textContent = netAuthBusy
+      ? '正在申请管理员授权'
+      : authed
+        ? '已放行 断网与开 TUN 免确认'
+        : '未授权 点一下放行防漏与开 TUN';
+    nsAuthS.className = 'btSub' + (netAuthBusy ? ' sky' : authed ? ' gold' : ' alert');
+
     refreshTip();
   }
 
-  function renderCfgDraft() {
-    if (!draftCfg) return;
-    cExe.textContent = shortExe(draftCfg.proxyExe);
-    cPort.value = draftCfg.proxyUrl || '';
-    const lockLabel = draftCfg.expectedCountry ? (draftCfg.expectedName || draftCfg.expectedCountry) : '不限';
-    cLock.textContent = lockLabel.length > 2 ? lockLabel.slice(0, 2) : lockLabel;
-    cLock.classList.toggle('on', !!draftCfg.expectedCountry);
-    cAuto.classList.toggle('on', !!draftCfg.autoLaunch);
-    cGuard.classList.toggle('on', !!draftCfg.killSwitch);
-    cMode.textContent = draftCfg.killMode === 'global' ? '全局' : '精准';
-    cMode.classList.toggle('on', draftCfg.killMode === 'global');
-    const authed = !!(lastNet && lastNet.guardInstalled);
-    cAuth.textContent = authed ? '已授' : '授权';
-    cAuth.classList.toggle('on', authed);
-    refreshTip();
+  function showNetPanel(target) {
+    closePanels(target);
+    target.hidden = false;
+    syncBarActive();
   }
 
   function openNet() {
-    if (!net.hidden && netCfg.hidden) { closePanels(); return; }
-    closePanels(net);
-    net.hidden = false;
-    syncBarActive();
+    if (!net.hidden && netBoot.hidden && netGuard.hidden && netSetup.hidden) { closePanels(); return; }
+    showNetPanel(net);
     if (desk && desk.getNetState) desk.getNetState().then(renderNetState).catch(() => {});
   }
 
-  function openNetCfg() {
-    const base = (lastNet && lastNet.config) || {};
-    draftCfg = {
-      proxyExe: base.proxyExe || '',
-      proxyUrl: base.proxyUrl || '',
-      expectedCountry: base.expectedCountry || '',
-      expectedName: (lastNet && lastNet.expectedName) || '',
-      autoLaunch: base.autoLaunch !== false,
-      killSwitch: base.killSwitch !== false,
-      killMode: base.killMode === 'global' ? 'global' : 'targeted',
-    };
-    renderCfgDraft();
-    closePanels(netCfg);
-    netCfg.hidden = false;
-    syncBarActive();
+  async function saveNetPatch(patch) {
+    if (desk && desk.netSaveConfig) {
+      const st = await desk.netSaveConfig(patch);
+      if (st) renderNetState(st);
+      return;
+    }
+    if (!lastNet) return;
+    lastNet.config = { ...(lastNet.config || {}), ...patch };
+    if (patch.killSwitch !== undefined) lastNet.killSwitch = !!patch.killSwitch;
+    if (patch.killMode !== undefined) lastNet.mode = patch.killMode;
+    if (patch.expectedCountry !== undefined) {
+      lastNet.expectedCountry = patch.expectedCountry;
+      lastNet.expectedName = patch.expectedCountry ? (lastNet.countryName || patch.expectedCountry) : '';
+    }
+    renderNetState(lastNet);
   }
 
   bNet.onclick = openNet;
   Nest.onHeartClick = () => {
-    closePanels(net);
-    net.hidden = false;
-    syncBarActive();
+    showNetPanel(net);
     if (desk && desk.getNetState) desk.getNetState().then(renderNetState).catch(() => {});
   };
-  nCfg.onclick = openNetCfg;
-  cBack.onclick = () => {
-    closePanels(net);
-    net.hidden = false;
-    syncBarActive();
-  };
+  nBoot.onclick = () => showNetPanel(netBoot);
+  nGuard.onclick = () => showNetPanel(netGuard);
+  nSetup.onclick = () => showNetPanel(netSetup);
+  nbBack.onclick = () => showNetPanel(net);
+  ngBack.onclick = () => showNetPanel(net);
+  nsBack.onclick = () => showNetPanel(net);
 
-  cLock.onclick = () => {
-    if (!draftCfg) return;
-    if (draftCfg.expectedCountry) {
-      draftCfg.expectedCountry = '';
-      draftCfg.expectedName = '';
-    } else if (lastNet && lastNet.country) {
-      draftCfg.expectedCountry = lastNet.country;
-      draftCfg.expectedName = lastNet.countryName || lastNet.country;
+  nLock.onclick = () => {
+    if (!lastNet) return;
+    if (lastNet.expectedCountry) {
+      saveNetPatch({ expectedCountry: '' });
+    } else if (lastNet.country) {
+      saveNetPatch({ expectedCountry: lastNet.country });
     } else {
-      showNote('先连上代理刷出当前地区再点锁区，点这里关掉。');
+      showNote('先连上梯子刷出当前地区再点锁区，点这里关掉。');
     }
-    renderCfgDraft();
   };
-  cAuto.onclick = () => { if (draftCfg) { draftCfg.autoLaunch = !draftCfg.autoLaunch; renderCfgDraft(); } };
-  cGuard.onclick = () => { if (draftCfg) { draftCfg.killSwitch = !draftCfg.killSwitch; renderCfgDraft(); } };
-  cMode.onclick = () => {
-    if (!draftCfg) return;
-    draftCfg.killMode = draftCfg.killMode === 'global' ? 'targeted' : 'global';
-    renderCfgDraft();
+  nbAuto.onclick = () => {
+    const cur = !lastNet || !lastNet.config || lastNet.config.autoLaunch !== false;
+    saveNetPatch({ autoLaunch: !cur });
+  };
+  nbTun.onclick = () => {
+    const cur = !lastNet || !lastNet.config || lastNet.config.autoTun !== false;
+    saveNetPatch({ autoTun: !cur });
+  };
+  ngSwitch.onclick = () => {
+    const cur = !lastNet || lastNet.killSwitch !== false;
+    saveNetPatch({ killSwitch: !cur });
+  };
+  ngMode.onclick = () => {
+    const curGlobal = !!(lastNet && lastNet.mode === 'global');
+    saveNetPatch({ killMode: curGlobal ? 'targeted' : 'global' });
   };
 
   // 点击面板外部收起当前弹窗。
@@ -1343,10 +1468,18 @@
     };
 
     nLaunch.onclick = async () => {
-      if (!desk.netLaunch) return;
-      const r = await desk.netLaunch();
-      if (!r.ok) showNote(`${r.msg || '拉起失败'}，点这里关掉。`);
-      else if (r.state) renderNetState(r.state);
+      if (!desk.netLaunch || nLaunch.disabled) return;
+      nLaunch.disabled = true;
+      nLaunch.textContent = '拉着';
+      try {
+        const r = await desk.netLaunch();
+        if (!r.ok) showNote(`${r.msg || '拉起失败'}，点这里关掉。`);
+        else if (r.alreadyRunning) showNote('梯子已经连着了，点这里关掉。');
+        if (r.state) renderNetState(r.state);
+      } finally {
+        nLaunch.textContent = '拉起';
+        nLaunch.disabled = false;
+      }
     };
 
     nKill.onclick = async () => {
@@ -1362,38 +1495,27 @@
       }
     };
 
-    cPick.onclick = async () => {
-      if (!desk.netPickExe || !draftCfg) return;
+    nsPick.onclick = async () => {
+      if (!desk.netPickExe) return;
       const picked = await desk.netPickExe();
-      if (picked) {
-        draftCfg.proxyExe = picked;
-        renderCfgDraft();
-      }
+      if (picked) await saveNetPatch({ proxyExe: picked });
     };
 
-    cAuth.onclick = async () => {
-      if (!desk.netInstallGuard || cAuth.disabled) return;
-      cAuth.disabled = true;
-      cAuth.textContent = '等着';
+    nsAuth.onclick = async () => {
+      if (!desk.netInstallGuard || netAuthBusy) return;
+      netAuthBusy = true;
+      nsAuth.disabled = true;
+      if (lastNet) renderNetState(lastNet);
       try {
         const r = await desk.netInstallGuard();
         if (!r.ok) showNote(`${r.msg || '授权没完成'}，点这里关掉。`);
-        else showNote('防漏助手装好了，以后开关拦截不再弹框，点这里关掉。');
+        else showNote('授权放行好了，以后防漏和开机开 TUN 都不再弹框，点这里关掉。');
         if (r.state) renderNetState(r.state);
       } finally {
-        cAuth.disabled = false;
-        renderCfgDraft();
+        netAuthBusy = false;
+        nsAuth.disabled = false;
+        if (lastNet) renderNetState(lastNet);
       }
-    };
-
-    cSave.onclick = async () => {
-      if (!desk.netSaveConfig || !draftCfg) return;
-      draftCfg.proxyUrl = cPort.value.trim();
-      const st = await desk.netSaveConfig(draftCfg);
-      renderNetState(st);
-      closePanels(net);
-      net.hidden = false;
-      syncBarActive();
     };
 
     if (desk.onNetState) desk.onNetState(renderNetState);
@@ -1451,6 +1573,30 @@
     if (desk.getNetState) desk.getNetState().then(renderNetState).catch(() => {});
     if (desk.getBotState) desk.getBotState().then(renderBotState).catch(() => {});
   } else {
+    renderNetState({
+      heart: 'normal',
+      proxyUp: true,
+      tunUp: true,
+      tunName: 'singbox_tun',
+      proxyName: 'v2rayN',
+      ip: '198.51.100.1',
+      country: 'US',
+      countryName: '美国',
+      expectedCountry: 'US',
+      expectedName: '美国',
+      blocked: false,
+      killSwitch: true,
+      mode: 'targeted',
+      guardInstalled: true,
+      config: {
+        proxyExe: 'v2rayN.exe',
+        autoLaunch: true,
+        autoTun: true,
+        killSwitch: true,
+        killMode: 'targeted',
+        expectedCountry: 'US',
+      },
+    });
     renderBotState({
       configured: true,
       running: true,

@@ -1,5 +1,6 @@
-// 本地代理状态检测，出口地区查询，一键拉起代理，以及断网防裸连防火墙助手。
+// 本地代理状态检测，出口地区查询，静默提权拉起与 TUN 控制，以及断网防漏防火墙助手。
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const net = require('net');
 const http = require('http');
@@ -61,6 +62,72 @@ async function readWindowsSystemProxy() {
   const enabled = enMatch ? parseInt(enMatch[1], 16) === 1 : false;
   const raw = svMatch ? svMatch[1].trim() : '';
   return { enabled, addr: parseProxyAddr(raw), raw };
+}
+
+// 从 v2rayN 配置文件读本地代理端口，纯 TUN 关掉系统代理时也能自动接上。
+function readV2rayNLocalAddr(proxyExe) {
+  if (!proxyExe) return null;
+  try {
+    const cfgFile = path.join(path.dirname(proxyExe), 'guiConfigs', 'guiNConfig.json');
+    if (!fs.existsSync(cfgFile)) return null;
+    const raw = fs.readFileSync(cfgFile, 'utf8').replace(/^\uFEFF/, '');
+    const data = JSON.parse(raw);
+    const inbound = Array.isArray(data.Inbound) ? data.Inbound[0] : data.Inbound;
+    const port = Number(inbound && inbound.LocalPort);
+    if (Number.isInteger(port) && port >= 1 && port <= 65535) {
+      return { host: '127.0.0.1', port };
+    }
+  } catch {}
+  return null;
+}
+
+// 在代理未运行时同步 v2rayN 配置里的 TUN 开关，避免和运行中的内存配置打架。
+function syncV2rayNTunConfig(proxyExe, wantTun) {
+  if (!proxyExe) return false;
+  try {
+    const cfgFile = path.join(path.dirname(proxyExe), 'guiConfigs', 'guiNConfig.json');
+    if (!fs.existsSync(cfgFile)) return false;
+    const raw = fs.readFileSync(cfgFile, 'utf8');
+    const hasBom = raw.startsWith('\uFEFF');
+    const data = JSON.parse(hasBom ? raw.slice(1) : raw);
+    if (!data || typeof data !== 'object' || !data.TunModeItem || typeof data.TunModeItem !== 'object') {
+      return false;
+    }
+    if (Boolean(data.TunModeItem.EnableTun) === Boolean(wantTun)) return true;
+    data.TunModeItem.EnableTun = Boolean(wantTun);
+    const out = (hasBom ? '\uFEFF' : '') + JSON.stringify(data, null, 2);
+    const tmp = `${cfgFile}.tmp`;
+    fs.writeFileSync(tmp, out, 'utf8');
+    try {
+      fs.renameSync(tmp, cfgFile);
+    } catch {
+      fs.writeFileSync(cfgFile, out, 'utf8');
+      try { fs.unlinkSync(tmp); } catch {}
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// 通过本机网卡列表零延迟判断虚拟 TUN 网卡是否已拉起。
+function detectTunAdapter() {
+  try {
+    const ifaces = os.networkInterfaces() || {};
+    const names = Object.keys(ifaces);
+    const hit = names.find((name) => /singbox|sing-tun|wintun|mihomo|clash|\bmeta\b|\butun\d*\b|\btun\d*\b/i.test(name));
+    return { up: !!hit, name: hit || '' };
+  } catch {
+    return { up: false, name: '' };
+  }
+}
+
+async function isProxyProcessRunning(proxyExe) {
+  if (process.platform !== 'win32' || !proxyExe) return false;
+  const exeName = path.basename(proxyExe);
+  if (!exeName) return false;
+  const r = await runFile('tasklist', ['/FI', `IMAGENAME eq ${exeName}`, '/NH']);
+  return r.ok && r.stdout.toLowerCase().includes(exeName.toLowerCase());
 }
 
 function newestMtime(dir) {
@@ -286,17 +353,78 @@ async function fetchExitGeo(proxyHost, proxyPort) {
   return { ok: false };
 }
 
-// 写入本机防漏防火墙脚本，调用系统原生防火墙接口即时生效，输出状态文件不带文件头标记。
+// 写入本机免弹窗管理员助手脚本，负责防漏防火墙规则和带管理员权限静默拉起代理，输出状态文件不带文件头标记。
 const APPLY_PS1 = `$ErrorActionPreference = 'Stop'
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $cmdPath = Join-Path $dir 'cmd.json'
 $statePath = Join-Path $dir 'state.json'
+$launchStatePath = Join-Path $dir 'launch-state.json'
 if (-not (Test-Path -LiteralPath $cmdPath)) { exit 0 }
 $rawCmd = [System.IO.File]::ReadAllText($cmdPath, [System.Text.Encoding]::UTF8).TrimStart([char]0xFEFF)
 $cmd = $rawCmd | ConvertFrom-Json
 $action = [string]$cmd.action
-$mode = if ($cmd.mode -eq 'global') { 'global' } else { 'targeted' }
 $reqId = [string]$cmd.reqId
+
+function Write-LaunchState([bool]$ok, [string]$errMsg) {
+  $obj = @{
+    reqId = $reqId
+    ok = $ok
+    error = $errMsg
+    at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+  }
+  $json = ($obj | ConvertTo-Json -Compress)
+  [System.IO.File]::WriteAllText($launchStatePath, $json, [System.Text.UTF8Encoding]::new($false))
+}
+
+if ($action -eq 'launch') {
+  try {
+    $exe = [string]$cmd.exe
+    $cwd = [string]$cmd.cwd
+    $wantRestart = [bool]$cmd.restart
+    if (-not $exe -or -not $exe.ToLower().EndsWith('.exe') -or -not (Test-Path -LiteralPath $exe)) {
+      Write-LaunchState $false 'proxy exe not found'
+      exit 1
+    }
+    if (-not $cwd -or -not (Test-Path -LiteralPath $cwd)) {
+      $cwd = Split-Path -Parent $exe
+    }
+    if ($wantRestart) {
+      $base = [System.IO.Path]::GetFileNameWithoutExtension($exe)
+      $existing = @(Get-Process -Name $base -ErrorAction SilentlyContinue)
+      if ($existing.Count -gt 0) {
+        foreach ($p in $existing) { try { $p.CloseMainWindow() | Out-Null } catch {} }
+        Start-Sleep -Milliseconds 1200
+        foreach ($p in @(Get-Process -Name $base -ErrorAction SilentlyContinue)) {
+          try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch {}
+        }
+        Start-Sleep -Milliseconds 500
+      }
+      if ($cmd.wantTun -ne $null) {
+        $v2Cfg = Join-Path $cwd 'guiConfigs\guiNConfig.json'
+        if (Test-Path -LiteralPath $v2Cfg) {
+          try {
+            $rawV2 = [System.IO.File]::ReadAllText($v2Cfg, [System.Text.Encoding]::UTF8)
+            $hasBom = $rawV2.StartsWith([char]0xFEFF)
+            $bodyV2 = $rawV2.TrimStart([char]0xFEFF)
+            $boolStr = if ([bool]$cmd.wantTun) { 'true' } else { 'false' }
+            $nextV2 = [System.Text.RegularExpressions.Regex]::Replace($bodyV2, '("EnableTun"\s*:\s*)(true|false)', ('$1' + $boolStr), 1)
+            if ($nextV2 -ne $bodyV2) {
+              [System.IO.File]::WriteAllText($v2Cfg, $nextV2, [System.Text.UTF8Encoding]::new($hasBom))
+            }
+          } catch {}
+        }
+      }
+    }
+    Start-Process -FilePath $exe -WorkingDirectory $cwd
+    Write-LaunchState $true ''
+    exit 0
+  } catch {
+    Write-LaunchState $false $_.Exception.Message
+    exit 1
+  }
+}
+
+$mode = if ($cmd.mode -eq 'global') { 'global' } else { 'targeted' }
 $isAuto = [bool]$cmd.auto
 
 function Write-State([bool]$blocked, [string]$errMsg) {
@@ -392,7 +520,7 @@ try {
 function createNetGuard(app, getWin) {
   const userData = () => app.getPath('userData');
   const cfgPath = () => path.join(userData(), 'net.json');
-  // 防漏脚本放进纯英文目录，避开系统计划任务读中文路径出乱码。
+  // 助手脚本放进纯英文目录，避开系统计划任务读中文路径出乱码。
   const guardDir = () => {
     const local = process.platform === 'win32' && process.env.LOCALAPPDATA;
     return local ? path.join(local, 'fish-crow-nest-guard') : path.join(userData(), 'guard');
@@ -403,6 +531,7 @@ function createNetGuard(app, getWin) {
     proxyUrl: '',
     lastAddr: '',
     autoLaunch: true,
+    autoTun: true,
     killSwitch: true,
     killMode: 'targeted',
     expectedCountry: '',
@@ -430,6 +559,8 @@ function createNetGuard(app, getWin) {
 
   const state = {
     proxyUp: false,
+    tunUp: false,
+    tunName: '',
     ip: '',
     country: '',
     countryName: '',
@@ -444,6 +575,13 @@ function createNetGuard(app, getWin) {
 
   let portTimer = null;
   let geoTimer = null;
+  let guardQueue = Promise.resolve();
+
+  function enqueueGuard(fn) {
+    const run = guardQueue.then(fn, fn);
+    guardQueue = run.catch(() => {});
+    return run;
+  }
 
   function ensureGuardFiles() {
     const dir = guardDir();
@@ -495,14 +633,14 @@ function createNetGuard(app, getWin) {
   }
 
   async function installGuardTask() {
-    if (process.platform !== 'win32') return { ok: false, msg: '只有 Windows 支持防漏拦截' };
+    if (process.platform !== 'win32') return { ok: false, msg: '只有 Windows 支持免弹窗授权' };
     const applyPath = ensureGuardFiles();
     const installPath = path.join(guardDir(), 'install.ps1');
     const user = process.env.USERNAME || '';
     const installPs1 = `$ErrorActionPreference = 'Stop'
 $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "${applyPath}"'
 $pri = New-ScheduledTaskPrincipal -UserId '${user.replace(/'/g, "''")}' -LogonType Interactive -RunLevel Highest
-$set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+$set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances Queue -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
 Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Settings $set -Force | Out-Null
 `;
     fs.writeFileSync(installPath, '\uFEFF' + installPs1, 'utf8');
@@ -516,50 +654,80 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
     return { ok: true, state: snapshot() };
   }
 
-  async function applyFirewall(action, allowUacFallback, isAuto = false) {
-    if (process.platform !== 'win32') return { ok: false, msg: '只有 Windows 支持防漏拦截' };
-    const applyPath = ensureGuardFiles();
-    const dir = guardDir();
-    const reqId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const payload = {
-      reqId,
-      action,
-      auto: !!isAuto,
-      mode: cfg.killMode === 'global' ? 'global' : 'targeted',
-      targets: detectTargets(cfg.customTargets),
-      allowExes: detectProxyAllowList(cfg.proxyExe),
-    };
-    fs.writeFileSync(path.join(dir, 'cmd.json'), JSON.stringify(payload, null, 2), 'utf8');
-    const stateFile = path.join(dir, 'state.json');
+  function applyFirewall(action, allowUacFallback, isAuto = false) {
+    return enqueueGuard(async () => {
+      if (process.platform !== 'win32') return { ok: false, msg: '只有 Windows 支持防漏拦截' };
+      const applyPath = ensureGuardFiles();
+      const dir = guardDir();
+      const reqId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const payload = {
+        reqId,
+        action,
+        auto: !!isAuto,
+        mode: cfg.killMode === 'global' ? 'global' : 'targeted',
+        targets: detectTargets(cfg.customTargets),
+        allowExes: detectProxyAllowList(cfg.proxyExe),
+      };
+      fs.writeFileSync(path.join(dir, 'cmd.json'), JSON.stringify(payload, null, 2), 'utf8');
+      const stateFile = path.join(dir, 'state.json');
 
-    await checkGuardInstalled();
-    if (state.guardInstalled) {
+      await checkGuardInstalled();
+      if (state.guardInstalled) {
+        const r = await runFile('schtasks', ['/Run', '/TN', TASK_NAME]);
+        if (!r.ok) return { ok: false, msg: '助手没拉起来，去程序与授权里再点一次授权', state: snapshot() };
+        for (let i = 0; i < 60; i++) {
+          await new Promise((res) => setTimeout(res, 150));
+          const st = readJsonFile(stateFile);
+          if (st && st.reqId === reqId) {
+            state.blocked = !!st.blocked;
+            emit();
+            return st.ok ? { ok: true, state: snapshot() } : { ok: false, msg: st.error || '防火墙规则没生效', state: snapshot() };
+          }
+        }
+        return { ok: false, msg: '助手超时没回应，去程序与授权里重新授权试试', state: snapshot() };
+      }
+
+      if (!allowUacFallback) return { ok: false, msg: '请先在程序与授权里点一次授权' };
+      const r = await runFile('powershell', [
+        '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-Command',
+        `Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "${applyPath}"'`,
+      ], { timeout: 30000 });
+      const st = readJsonFile(stateFile);
+      if (st && st.reqId === reqId && st.ok) {
+        state.blocked = !!st.blocked;
+        emit();
+        return { ok: true, state: snapshot() };
+      }
+      return { ok: false, msg: r.ok ? '防火墙没改动' : '取消了管理员授权', state: snapshot() };
+    });
+  }
+
+  function launchViaGuardTask(exePath, restart = false, wantTun = true) {
+    return enqueueGuard(async () => {
+      const dir = guardDir();
+      ensureGuardFiles();
+      const reqId = `launch-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const payload = {
+        reqId,
+        action: 'launch',
+        exe: exePath,
+        cwd: path.dirname(exePath),
+        restart: !!restart,
+        wantTun: !!wantTun,
+      };
+      fs.writeFileSync(path.join(dir, 'cmd.json'), JSON.stringify(payload, null, 2), 'utf8');
+      const launchStateFile = path.join(dir, 'launch-state.json');
       const r = await runFile('schtasks', ['/Run', '/TN', TASK_NAME]);
-      if (!r.ok) return { ok: false, msg: '防漏助手没拉起来，去配置里再点一次授权', state: snapshot() };
+      if (!r.ok) return { ok: false, msg: '管理员助手没拉起来' };
       for (let i = 0; i < 60; i++) {
         await new Promise((res) => setTimeout(res, 150));
-        const st = readJsonFile(stateFile);
+        const st = readJsonFile(launchStateFile);
         if (st && st.reqId === reqId) {
-          state.blocked = !!st.blocked;
-          emit();
-          return st.ok ? { ok: true, state: snapshot() } : { ok: false, msg: st.error || '防火墙规则没生效', state: snapshot() };
+          return st.ok ? { ok: true } : { ok: false, msg: st.error || '提权拉起失败' };
         }
       }
-      return { ok: false, msg: '防漏助手超时没回应，去配置里重新点一次授权试试', state: snapshot() };
-    }
-
-    if (!allowUacFallback) return { ok: false, msg: '请先在配置里点一次授权' };
-    const r = await runFile('powershell', [
-      '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-Command',
-      `Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "${applyPath}"'`,
-    ], { timeout: 30000 });
-    const st = readJsonFile(stateFile);
-    if (st && st.reqId === reqId && st.ok) {
-      state.blocked = !!st.blocked;
-      emit();
-      return { ok: true, state: snapshot() };
-    }
-    return { ok: false, msg: r.ok ? '防火墙没改动' : '取消了管理员授权', state: snapshot() };
+      return { ok: false, msg: '提权拉起超时' };
+    });
   }
 
   async function resolveProxyAddr() {
@@ -570,6 +738,12 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
       const text = `${sys.addr.host}:${sys.addr.port}`;
       if (cfg.lastAddr !== text) { cfg.lastAddr = text; saveCfg(cfg); }
       return { addr: sys.addr, systemOn: sys.enabled };
+    }
+    const v2 = readV2rayNLocalAddr(cfg.proxyExe);
+    if (v2) {
+      const text = `${v2.host}:${v2.port}`;
+      if (cfg.lastAddr !== text) { cfg.lastAddr = text; saveCfg(cfg); }
+      return { addr: v2, systemOn: false };
     }
     const last = parseProxyAddr(cfg.lastAddr);
     return { addr: last, systemOn: false };
@@ -586,6 +760,8 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
     return {
       heart: computeHeart(),
       proxyUp: state.proxyUp,
+      tunUp: state.tunUp,
+      tunName: state.tunName,
       proxyName: exeName,
       ip: state.ip,
       country: state.country,
@@ -609,6 +785,10 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
     if (state.checking) return snapshot();
     state.checking = true;
     try {
+      const tun = detectTunAdapter();
+      state.tunUp = tun.up;
+      state.tunName = tun.name;
+
       const { addr } = await resolveProxyAddr();
       const portOk = addr ? await checkTcpPort(addr.host, addr.port) : false;
 
@@ -667,20 +847,71 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
     }
   }
 
-  async function launchProxy() {
+  // 拉起代理程序。开启 TUN 时先对齐 v2rayN 配置并走免弹窗管理员助手提权启动，未授权时手动拉起可弹一次确认框，自动拉起退回普通启动避免卡住。
+  async function launchProxy(opts = {}) {
+    const fromAuto = !!(opts && opts.fromAuto);
     if (!cfg.proxyExe) cfg.proxyExe = detectProxyExe();
     if (!cfg.proxyExe || !fs.existsSync(cfg.proxyExe)) {
-      return { ok: false, msg: '还没找到代理程序，点配置里选档', state: snapshot() };
+      return { ok: false, msg: '还没找到代理程序，去程序与授权里选一下', state: snapshot() };
     }
+    const wantTun = cfg.autoTun !== false;
+    const running = await isProxyProcessRunning(cfg.proxyExe);
+    const tun = detectTunAdapter();
+    state.tunUp = tun.up;
+    state.tunName = tun.name;
+
+    const needRestartForTun = running && wantTun && !tun.up && !fromAuto;
+    if (running && !needRestartForTun) {
+      setTimeout(() => checkNow(true).catch(() => {}), 800);
+      return { ok: true, alreadyRunning: true, state: snapshot() };
+    }
+
+    if (!running) {
+      syncV2rayNTunConfig(cfg.proxyExe, wantTun);
+    }
+
     const exeEsc = cfg.proxyExe.replace(/'/g, "''");
     const cwdEsc = path.dirname(cfg.proxyExe).replace(/'/g, "''");
+
+    if (wantTun && process.platform === 'win32') {
+      await checkGuardInstalled();
+      if (state.guardInstalled) {
+        const res = await launchViaGuardTask(cfg.proxyExe, needRestartForTun, wantTun);
+        if (res.ok) {
+          setTimeout(() => checkNow(true).catch(() => {}), 4500);
+          return { ok: true, elevated: true, state: snapshot() };
+        }
+      }
+      if (!fromAuto) {
+        if (needRestartForTun) {
+          const baseName = path.basename(cfg.proxyExe);
+          await runFile('taskkill', ['/IM', baseName]);
+          await new Promise((res) => setTimeout(res, 1200));
+          const stillUp = await isProxyProcessRunning(cfg.proxyExe);
+          if (stillUp) {
+            await runFile('taskkill', ['/IM', baseName, '/F']);
+            await new Promise((res) => setTimeout(res, 500));
+          }
+          syncV2rayNTunConfig(cfg.proxyExe, true);
+        }
+        const r = await runFile('powershell', [
+          '-NoProfile', '-WindowStyle', 'Hidden', '-Command',
+          `Start-Process -FilePath '${exeEsc}' -WorkingDirectory '${cwdEsc}' -Verb RunAs`,
+        ], { timeout: 25000 });
+        if (!r.ok) return { ok: false, msg: '取消了管理员授权，TUN 没法拉起', state: snapshot() };
+        setTimeout(() => checkNow(true).catch(() => {}), 4500);
+        return { ok: true, elevated: true, state: snapshot() };
+      }
+      // 开机自启尚未授权时先普通拉起保底连网，等用户在设置里点一次授权。
+    }
+
     const r = await runFile('powershell', [
       '-NoProfile', '-WindowStyle', 'Hidden', '-Command',
       `Start-Process -FilePath '${exeEsc}' -WorkingDirectory '${cwdEsc}'`,
     ], { timeout: 15000 });
     if (!r.ok) return { ok: false, msg: '拉起代理没成功', state: snapshot() };
     setTimeout(() => checkNow(true).catch(() => {}), 3500);
-    return { ok: true, state: snapshot() };
+    return { ok: true, elevated: false, state: snapshot() };
   }
 
   async function setManualBlock(wantBlock) {
@@ -700,12 +931,21 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
       proxyUrl: typeof patch.proxyUrl === 'string' ? patch.proxyUrl.trim() : cfg.proxyUrl,
       expectedCountry: typeof patch.expectedCountry === 'string' ? patch.expectedCountry.trim().toUpperCase() : cfg.expectedCountry,
       autoLaunch: patch.autoLaunch !== undefined ? !!patch.autoLaunch : cfg.autoLaunch,
+      autoTun: patch.autoTun !== undefined ? !!patch.autoTun : cfg.autoTun,
       killSwitch: patch.killSwitch !== undefined ? !!patch.killSwitch : cfg.killSwitch,
-      killMode: patch.killMode === 'global' ? 'global' : 'targeted',
+      killMode: patch.killMode !== undefined ? (patch.killMode === 'global' ? 'global' : 'targeted') : cfg.killMode,
       autoLockedOnce: true,
     };
     saveCfg(cfg);
-    return checkNow(true);
+    if (patch.autoTun !== undefined && cfg.proxyExe) {
+      const running = await isProxyProcessRunning(cfg.proxyExe);
+      if (!running) syncV2rayNTunConfig(cfg.proxyExe, cfg.autoTun);
+    }
+    emit();
+    if (patch.proxyExe !== undefined || patch.proxyUrl !== undefined) {
+      checkNow(true).catch(() => {});
+    }
+    return snapshot();
   }
 
   async function start() {
@@ -713,8 +953,9 @@ Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $act -Principal $pri -Se
     await syncGuardFirewallState();
     const { addr } = await resolveProxyAddr();
     const portUp = addr ? await checkTcpPort(addr.host, addr.port) : false;
-    if (!portUp && cfg.autoLaunch && cfg.proxyExe && fs.existsSync(cfg.proxyExe)) {
-      launchProxy().catch(() => {});
+    const running = cfg.proxyExe ? await isProxyProcessRunning(cfg.proxyExe) : false;
+    if (!portUp && !running && cfg.autoLaunch && cfg.proxyExe && fs.existsSync(cfg.proxyExe)) {
+      launchProxy({ fromAuto: true }).catch(() => {});
     }
     checkNow(true).catch(() => {});
     portTimer = setInterval(() => checkNow(false).catch(() => {}), POLL_PORT_MS);
@@ -755,4 +996,6 @@ module.exports = {
   countryName,
   detectProxyExe,
   detectTargets,
+  detectTunAdapter,
+  readV2rayNLocalAddr,
 };
