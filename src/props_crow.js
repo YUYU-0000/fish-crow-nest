@@ -418,7 +418,10 @@
       closeJar(c, jarOf(lid), backDown);
       return true;
     }
-    if (Nest.fish.state === 'swim' && chance(0.15) && crowFeed(c)) return true;
+    if (Nest.fish.state === 'swim' && chance(0.16)) {
+      if (chance(0.5) && Nest.actsMore?.feedFishBeg?.(c)) return true;
+      if (crowFeed(c)) return true;
+    }
     const nested = items.find((p) => p.on === 'nest');
     if (nested && chance(0.3)) { searchLid(c, jarOf(nested)); return true; }
     if (loose.length && chance(0.4)) {
@@ -461,4 +464,5 @@
     feed: () => crowFeed(Nest.crow),
   });
   Nest.propsKit.comfort = comfort;
+  Nest.propsKit.crowHelpers = { onDesk, offDesk, onStand, offStand, backDown, grab, deliver, openJar, closeJar, pickSteps, holdingProp, deskPose };
 })();

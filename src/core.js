@@ -7,10 +7,10 @@ window.Nest = {};
   const NAMES = [
     'crow_walk', 'crow', 'crow_shut', 'crow_peck', 'crow_peck_sparkle', 'crow_lean', 'crow_lean_open',
     'crow_happy', 'crow_soft', 'crow_angry', 'crow_preen', 'crow_preen2', 'crow_mid', 'crow_wings_shut',
-    'crow_tilt', 'crow_puzzled', 'crow_sulk', 'crow_bow',
+    'crow_tilt', 'crow_puzzled', 'crow_sulk', 'crow_bow', 'crow_puff',
     'fish', 'fish_shut', 'fish_happy', 'fish_grin', 'fish_belly', 'fish_push', 'fish_stunned', 'fish_sly', 'fish_delight',
     'held_crow', 'held_fish',
-    'crow_drowsy', 'crow_tuck', 'crow_walk_drowsy', 'fish_drowsy', 'fish_cry', 'fish_cry_back',
+    'crow_drowsy', 'crow_tuck', 'crow_walk_drowsy', 'fish_drowsy', 'fish_cry', 'fish_cry_back', 'fish_hungry', 'fish_wilt',
   ];
   for (const t of TIMES) {
     for (const c of ['open', 'closed']) {

@@ -108,7 +108,7 @@
           { d: 0.4, img: null, dx: 0 },
         ]),
         peck, up, peck, up, peck, up, peck,
-        { d: 0.9, img: 'fish_happy', dy: 0, kick: -1.4, on: (w) => Nest.fx.heart(w.x - 2, w.y - 14) },
+        { d: 0.9, img: 'fish_happy', dy: 0, kick: -1.4, on: (w) => { w.ateAt = Nest.clock; Nest.fx.heart(w.x - 2, w.y - 14); } },
       ], { floor: true }, (w) => w.idle());
     });
   }

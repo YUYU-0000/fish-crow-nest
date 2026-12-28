@@ -28,6 +28,7 @@
       this.night = Nest.alert.night();
       this.task = 0;
       this.busy = null;
+      this.pair = null;
       this.idle(rnd(0.5, 2));
     }
 
@@ -48,8 +49,10 @@
       this.task++;
       this.then = null;
       this.busy = null;
+      this.pair = null;
       this.crying = false;
       Nest.props.dropFrom(this);
+      Nest.actsMore?.onDrop?.(this);
       Nest.fx.question(this.x + 2 * this.face, this.y - this.img.height - 6);
       if (this.y < this.floor - 1) this.jumpTo(this.x, this.floor, 0.35, 4, () => this.idle());
       else this.idle(Nest.rnd(0.8, 1.5));
@@ -66,11 +69,12 @@
     asleep() { return this.state === 'sleep'; }
     inBed() { return this.state === 'sleep' || this.state === 'settle'; }
     asleepInNest() { return this.asleep() && !this.floorBed; }
-    isFree() { return ['idle', 'walk', 'hop'].includes(this.state) && !this.carrying; }
+    isFree() { return ['idle', 'walk', 'hop'].includes(this.state) && !this.carrying && !this.pair; }
     sitDown(sec) { this.setState('sit'); this.sitFor = sec; }
 
     idle(wait) {
       this.busy = null;
+      this.pair = null;
       this.setState('idle');
       this.y = this.floor;
       this.wait = wait ?? rnd(this.restMin, this.restMax);
@@ -163,12 +167,14 @@
       this.setState('held');
       this.then = null;
       this.busy = null;
+      this.pair = null;
       this.crying = false;
       this.napUntil = 0;
       Nest.life.pickedUp(this);
       Nest.shineActs.dropFrom(this);
       Nest.props.dropFrom(this);
       Nest.acts.dropBlanket(this, true);
+      Nest.actsMore?.onDrop?.(this);
       this.heldKind = Math.floor(Math.random() * this.held.counts.length);
     }
     throwAt(x, yTop, vx, vy) {
@@ -408,7 +414,7 @@
       const flip = this.face !== this.nativeFace;
       const pose = this.state === 'act' ? this.pose : null;
       const ax = this.x + this.wig + (pose ? pose.dx : 0), ay = this.y - lift + (pose ? pose.dy : 0);
-      const ox = pose && pose.img === 'crow_wings_shut' ? 10 : 8;
+      const ox = pose && pose.img === 'crow_wings_shut' ? 10 : pose && pose.img === 'crow_puff' ? 9 : 8;
       if (pose && pose.q && !this.inWater()) {
         ctx.save();
         ctx.translate(Math.round(ax), Math.round(ay - s.height / 2));

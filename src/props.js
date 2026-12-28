@@ -196,7 +196,7 @@
     if (f.state === 'swim') {
       f.swimFor = Math.max(f.swimFor, f.t + 4);
       for (let k = 0; k < 4; k++) Nest.after(0.6 + k * 0.6, () => { if (f.state === 'swim') Nest.fx.bubble(f.x + f.face * 6, f.y - 6); }, f);
-      Nest.after(2.8, () => { if (f.state === 'swim') Nest.fx.heart(f.x - 1, f.y - 14); }, f);
+      Nest.after(2.8, () => { if (f.state === 'swim') { f.ateAt = Nest.clock; Nest.fx.heart(f.x - 1, f.y - 14); } }, f);
     } else if (f.isFree() && !Nest.life.sleepy(f)) {
       f.goTo(44, () => f.jumpTo(B().x, B().y + 6, 0.5, 14, () => f.dunk(rnd(5, 8))));
     }

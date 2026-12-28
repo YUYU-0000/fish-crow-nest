@@ -273,6 +273,29 @@ put(g, [(10, 3), (11, 3), (10, 4)], 'B'); put(g, [(11, 4)], 'K'); put(g, [(9, 3)
 g = crow_lean(open_beak=True)                            # 送东西，探身，背后翅膀翘一点。
 put(g, [(1, 6), (2, 6), (3, 6), (0, 7)], 'o'); put(g, [(1, 7), (2, 7), (3, 7)], 'D'); save(g, CC2, 'crow_bow')
 
+# 吃醋炸毛，小鱼讨食眼和哭完蔫掉三张表情图。
+def crow_puff_grid():
+    body = CBASE[:-1]; feet = CBASE[-1]; HEAD = 5
+    w = len(body[0]) + 2; h = len(body) + 1
+    g = [['.'] * w for _ in range(h)]
+    for y, r in enumerate(body):
+        for x, ch in enumerate(r):
+            if ch == '.': continue
+            if y < HEAD: g[y][x + 1] = ch
+            else: g[y][x + 1] = 'B' if ch == 'o' else ch
+    for y in range(HEAD - 1, h):
+        for x in range(w):
+            if g[y][x] != '.': continue
+            if any(0 <= y + dy < h and 0 <= x + dx < w and g[y + dy][x + dx] not in '.o' and y + dy >= HEAD for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                g[y][x] = 'o'
+    return g + [list('.' + feet + '.')]
+
+save(crow_puff_grid(), CC2, 'crow_puff')
+g = grid(FBASE); fish_eye_clear(g)                       # 饿了撒娇，挤眼挂一颗泪。
+put(g, [(5, 3), (4, 4), (5, 5)], 'K'); put(g, [(6, 5)], 'L'); save(g, dict(FC2, L='#8CCBE6'), 'fish_hungry')
+g = grid(FBASE); fish_eye_clear(g)                       # 哭完蔫在地上，闭眼挂一颗泪。
+put(g, [(4, 4), (5, 4)], 'K'); put(g, [(6, 5)], 'L'); save(g, dict(FC2, L='#8CCBE6'), 'fish_wilt')
+
 
 # 半夜被吵醒表情。
 # 包含两只困眼，乌鸦埋头和困着慢走的图集。

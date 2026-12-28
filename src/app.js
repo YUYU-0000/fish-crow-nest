@@ -9,8 +9,8 @@
     return x < EDGE_ZONE || y < EDGE_ZONE || x > r.width - EDGE_ZONE || y > r.height - EDGE_ZONE;
   };
 
-  // 屋里的鼠标，点中重叠物体时挑中心最近的。
-  const hand = { x: 0, y: 0, holding: null, trail: [], press: null, pending: null };
+  // 屋里的鼠标，点中重叠物体时挑中心最近的，同时记鼠标停留位置给鼠标互动用。
+  const hand = { x: 0, y: 0, holding: null, trail: [], press: null, pending: null, inRoom: false, movedAt: 0 };
   const HOLD_SEC = 0.25, HOLD_MOVE = 2, MAX_V = 260;
   const HOLD = { x0: 10, x1: 110, y0: 3, y1: 66 };
   const clampHold = () => {
@@ -20,6 +20,8 @@
 
   hand.down = (x, y) => {
     hand.x = x; hand.y = y;
+    hand.inRoom = true;
+    hand.movedAt = Nest.clock;
     const dist = (h) => { const c = h.center(); return Math.hypot(c.x - x, c.y - y); };
     const hits = [Nest.shineActs.handle, ...[...Nest.creatures].reverse(), Nest.props.handle].filter((h) => h.hit(x, y));
     const who = hits.reduce((best, h) => (!best || dist(h) < dist(best) ? h : best), null);
@@ -42,6 +44,8 @@
   };
 
   hand.move = (x, y) => {
+    if (!hand.inRoom || Math.hypot(x - hand.x, y - hand.y) >= 1.5) hand.movedAt = Nest.clock;
+    hand.inRoom = true;
     hand.x = x; hand.y = y;
     const p = hand.pending;
     if (p && Math.hypot(x - p.x, y - p.y) >= HOLD_MOVE) grab(p.who);
@@ -54,7 +58,9 @@
   hand.up = () => {
     const p = hand.press;
     hand.press = null;
-    if (p && Math.hypot(hand.x - p.x, hand.y - p.y) < 3) Nest.room.click(p.x, p.y);
+    if (p && Math.hypot(hand.x - p.x, hand.y - p.y) < 3) {
+      if (!Nest.actsMore?.onClick?.(p.x, p.y)) Nest.room.click(p.x, p.y);
+    }
     if (hand.pending) {
       const w = hand.pending.who;
       if (w.poke) w.poke(); else Nest.acts.poke(w);
@@ -99,6 +105,7 @@
   };
   cvs.addEventListener('pointerup', endHand);
   cvs.addEventListener('pointercancel', endHand);
+  cvs.addEventListener('pointerleave', () => { hand.inRoom = false; });
   Nest.hand = hand;
 
   Nest.ui.initWindowDrag(cvs, () => handPointer !== null);
@@ -139,6 +146,7 @@
     Nest.props.update(dt);
     Nest.runTimers();
     Nest.meet.update(dt);
+    Nest.actsMore?.update?.(dt);
     Nest.fx.update(dt);
     Nest.log.watch(dt);
   }
@@ -158,6 +166,7 @@
     for (const c of rest) c.draw(ctx);
     Nest.props.draw(ctx, 'front');
     Nest.shineActs.draw(ctx, 'front');
+    Nest.actsMore?.draw?.(ctx);
     Nest.fx.draw(ctx);
   }
 

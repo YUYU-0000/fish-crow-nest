@@ -223,7 +223,10 @@
       opts.push(['tidy', 2], ['shine', 2]);
     } else {
       opts.push(['roll', 3]);
-      if (Nest.shine && Nest.shine.state === 'hidden') opts.push(['sneak', 2]);
+      if (Nest.shine && Nest.shine.state === 'hidden') {
+        opts.push(['sneak', 2]);
+        if (Nest.crow.isFree() && !Nest.life.sleepy(Nest.crow) && Nest.clock > meet.coolUntil) opts.push(['stack', 1.4]);
+      }
     }
     opts.push(['sit', 1.2], ['bounce', 1.2]);
     const what = Nest.pick(opts);
@@ -232,6 +235,7 @@
     if (what === 'roll') return c.intoNest(() => acts.roll(c));
     if (what === 'shine') return Nest.shineActs.crowPlay(c);
     if (what === 'sneak') return c.intoNest(() => Nest.shineActs.sneak(c));
+    if (what === 'stack') return Nest.actsMore?.stack?.() || c.intoNest(() => Nest.shineActs.sneak(c));
     if (what === 'sit') return c.goSit(rnd(3, 6));
     return c.goBounce(2 + Math.floor(Math.random() * 2));
   };
@@ -317,6 +321,7 @@
   }
   function annoyed(c) {
     c.grumpyUntil = Nest.clock + 5;
+    c.annoyedAt = Nest.clock;
     Nest.fx.angry(c.x + 5, c.y - 20);
     const away = c.x > 60 ? c.xMin : c.xMax;
     c.goTo(c.x + Math.sign(away - c.x) * Math.min(40, Math.abs(away - c.x)), () => c.idle(rnd(2, 4)));
@@ -325,6 +330,7 @@
 
   const POKE_OK = ['idle', 'walk', 'hop', 'act'];
   acts.poke = (c) => {
+    if (c === Nest.crow && Nest.actsMore?.onCrowPoke?.(c)) return;
     if (c.asleep()) return Nest.wake.disturb(c, 1.5, 'user');
     if (Nest.alert.awake(c)) {
       Nest.alert.bump(c, 8);
@@ -339,6 +345,10 @@
     }
     c.pokes = (c.pokes || []).filter((t) => Nest.clock - t < 2.5);
     c.pokes.push(Nest.clock);
+    if (c === Nest.fish && c.pokes.length >= 3 && Nest.actsMore?.onFishPoke?.(c)) {
+      c.pokes = [];
+      return;
+    }
     if (c.pokes.length >= 4) { c.pokes = []; return annoyed(c); }
     if (c.state === 'act') {
       c.sq = 0.22; c.sqv = 0;
@@ -440,14 +450,29 @@
   const heart = (x, y) => Nest.fx.heart(x, y);
   const roamPose = { floor: true };
 
+  // 双人走拢集合，一开头就同时锁住两只，谁中途被拎走另一只立刻回发呆。
   function gather(cx, fx, start) {
     const c = Nest.crow, f = Nest.fish;
+    const token = {};
+    c.pair = f.pair = token;
+    const cOk = c.guard(() => true);
+    const fOk = f.guard(() => true);
+    const gathering = () => !!cOk() && !!fOk() && c.pair === token && f.pair === token;
     let ready = 0;
     const arrive = (who) => () => {
-      who.idle(6);
-      if (++ready < 2) return;
-      if (c.state !== 'idle' || f.state !== 'idle') return;
-      start();
+      if (!gathering()) {
+        if (c.pair === token) c.idle();
+        if (f.pair === token) f.idle();
+        return;
+      }
+      if (++ready < 2) {
+        seq(who, [{ d: 6, tick: (t, dt, w) => { if (!gathering()) w.act.dur = 0; } }], roamPose, (w) => {
+          if (w.pair === token) w.idle();
+        });
+        return;
+      }
+      c.pair = f.pair = null;
+      start(cOk, fOk);
     };
     c.goTo(cx, arrive(c));
     f.goTo(fx, arrive(f));
@@ -580,6 +605,11 @@
     });
   }
 
+  // 帽子筛选口子，后面接入衣柜和帽子后直接往这里登记地面与缸沿双人动作。
+  meet.hatGroundPool = () => [];
+  meet.hatRimHook = null;
+  meet.setCool = (sec) => { meet.coolUntil = Math.max(meet.coolUntil, Nest.clock + (sec ?? rnd(...COOL))); };
+
   meet.update = () => {
     const c = Nest.crow, f = Nest.fish;
     if (Nest.life.sleepy(c) || Nest.life.sleepy(f)) return;
@@ -587,6 +617,7 @@
       meet.rimFor = f.swimFor;
       if (c.isFree() && Nest.clock > meet.coolUntil && Math.random() < RIM_CHANCE) {
         meet.coolUntil = Nest.clock + rnd(...COOL);
+        if (meet.hatRimHook && meet.hatRimHook(c, f)) return;
         return rim();
       }
     }
@@ -595,8 +626,13 @@
       meet.coolUntil = Nest.clock + rnd(...COOL);
       const s = c.x < f.x ? 1 : -1;
       const m = Math.max(30, Math.min(95, (c.x + f.x) / 2));
-      const names = Object.keys(scenes);
-      scenes[names[Math.floor(Math.random() * names.length)]](m, s);
+      const pool = [
+        ...Object.keys(scenes).map((name) => [() => scenes[name](m, s), 1]),
+        ...(Nest.actsMore ? Nest.actsMore.groundPool(m, s) : []),
+        ...meet.hatGroundPool(m, s),
+      ];
+      const fn = Nest.pick(pool);
+      fn();
     }
     meet.wasNear = near;
   };

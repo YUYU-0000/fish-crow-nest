@@ -73,7 +73,7 @@
   api.handle = {
     hit(x, y) {
       const s = S();
-      if (!s || !['floor', 'hidden', 'bowl'].includes(s.state)) return false;
+      if (!s || !['floor', 'hidden', 'bowl', 'rim'].includes(s.state)) return false;
       const p = spot(s);
       return Math.abs(x - p.x) <= 3 && Math.abs(y - p.y) <= 3;
     },
@@ -213,8 +213,12 @@
     });
   };
 
-  // 小鱼偷偷把亮片翻出来，看乌鸦找一会儿再拱还给他。
+  // 小鱼偷偷把亮片翻出来，一半捉弄乌鸦找再拱还，一半走被抓包后乌鸦脸红装送她的分支。
   api.sneak = (f) => {
+    const c = Nest.crow;
+    if (c.isFree() && !Nest.life.sleepy(c) && Nest.actsMore?.hideCaught && chance(0.5)) {
+      return Nest.actsMore.hideCaught(c, f);
+    }
     f.face = f.nest.face;
     seq(f, [
       { d: 0.4, img: 'fish_sly' },
@@ -223,7 +227,6 @@
       { d: 0.35, dx: 0, dy: -1, kick: -2.8, tick: carry },
       { d: 1.2, img: 'fish_delight', dy: 0, tick: carry },
     ], { nest: true }, (w) => {
-      const c = Nest.crow;
       if (!c.isFree()) return putBack(w);
       w.sitDown(20);
       c.intoNest(() => search(c, w));
@@ -327,6 +330,7 @@
   };
 
   function sulk(c) {
+    c.annoyedAt = Nest.clock;
     c.onRim(() => {
       c.face = -1;
       seq(c, [
@@ -358,11 +362,17 @@
 
   api.decide = (c) => {
     const s = S();
-    if (!s || s.state !== 'floor') return false;
+    if (!s) return false;
+    if (s.state === 'hidden' && c === Nest.fish && Nest.crow.isFree() && !Nest.life.sleepy(Nest.crow) &&
+      Nest.clock > Nest.meet.coolUntil && chance(0.12) && Nest.actsMore?.stack?.()) {
+      return true;
+    }
+    if (s.state !== 'floor') return false;
     if (c === Nest.crow && chance(0.8)) { api.hide(c); return true; }
     if (c === Nest.fish && chance(0.4)) { api.nudge(c); return true; }
     return false;
   };
 
+  api.kit = { S, spawn, onFloorAt, toMouth, carry, sit, busy };
   Nest.shineActs = api;
 })();

@@ -550,7 +550,7 @@
     },
   };
 
-  // 小粒子，包括灰，水花，泡泡，水珠，表情符号和泪珠。
+  // 小粒子，包括灰，水花，泡泡，水珠，表情符号，泪珠和小像素贴图。
   const fxList = [];
   const GLYPH = {
     z: [[0, 0], [1, 0], [2, 0], [1, 1], [0, 2], [1, 2], [2, 2]],
@@ -561,6 +561,25 @@
     question: [[0, 0], [1, 0], [2, 0], [2, 1], [1, 2], [1, 4]],
     dots: [[0, 0], [2, 0], [4, 0]],
     tilde: [[0, 1], [1, 0], [2, 1], [3, 0]],
+  };
+  const FX_ART = {
+    smokeBig: { rows: ['.ooo.', 'ooooo', 'ooooo', '.sss.'], pal: { o: '#ECECF0', s: '#BEBEC8' } },
+    smokeSmall: { rows: ['.oo.', 'oooo', '.ss.'], pal: { o: '#ECECF0', s: '#BEBEC8' } },
+    cloud: {
+      rows: [
+        '....kkk......',
+        '...kHHHk.kk..',
+        '..kHHHHHkHHk.',
+        '.kMMMMMMMMMMk',
+        'kMMMMMMMMMMMk',
+        '.kMMMMMMMMMk.',
+        '..kkpkkkpkk..',
+        '........p....',
+      ],
+      pal: { k: '#2C3042', H: '#B0B8CE', M: '#969EB6', p: '#8CC8EB' },
+    },
+    sigh: { rows: ['.oo.', 'oooo', '.oo.'], pal: { o: '#EEEEEE' } },
+    feather: { rows: ['.oo.', 'oHBo', 'oBo.', 'oo..'], pal: { o: '#0B0C12', H: '#59638C', B: '#2A2E46' } },
   };
 
   function addFx(p) {
@@ -577,6 +596,22 @@
   }
   function drawFx(ctx) {
     for (const p of fxList) {
+      if (p.art) {
+        const a = FX_ART[p.art];
+        if (!a) continue;
+        ctx.globalAlpha = p.fade === false ? 1 : Math.max(0, 1 - p.age / p.life);
+        const x0 = Math.round(p.x), y0 = Math.round(p.y);
+        a.rows.forEach((row, dy) => {
+          for (let dx = 0; dx < row.length; dx++) {
+            const col = a.pal[row[dx]];
+            if (!col) continue;
+            ctx.fillStyle = col;
+            ctx.fillRect(x0 + dx, y0 + dy, 1, 1);
+          }
+        });
+        ctx.globalAlpha = 1;
+        continue;
+      }
       ctx.fillStyle = p.color;
       if (!p.glyph) {
         ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
@@ -616,5 +651,12 @@
     dots(x, y) { addFx({ x, y, vy: -1, life: 2.2, glyph: 'dots', color: '#E6E6FF' }); },
     tilde(x, y) { addFx({ x, y, vy: -3, life: 1.4, sway: 0.1, glyph: 'tilde', color: '#E6E6FF' }); },
     tear(x, y) { addFx({ x, y, vy: 2, g: 14, life: 0.9, color: '#A8DDF0' }); },
+    smoke(x, y) {
+      addFx({ x: x - 2, y: y + 2, vy: -7, sway: 0.12, life: 0.9, art: 'smokeBig' });
+      Nest.after(0.32, () => addFx({ x: x + 3, y: y - 1, vy: -8, sway: -0.1, life: 0.85, art: 'smokeSmall' }));
+    },
+    cloud(x, y) { addFx({ x: x - 5, y: y - 5, vy: 0, sway: 0.08, life: 1.5, art: 'cloud', fade: false }); },
+    sigh(x, y, dir = 1) { addFx({ x, y, vx: dir * 5, vy: -3, life: 0.75, art: 'sigh' }); },
+    feather(x, y, dir = 1) { addFx({ x, y, vx: -dir * 1.5, vy: 5.5, sway: 0.35, life: 1.4, art: 'feather', fade: false }); },
   };
 })();
