@@ -2,9 +2,11 @@
 exec(open('gift.py').read().split('CUR=(')[0])
 HATC={'R':'#D8333A','r':'#A8222C','Y':'#FFFFFF','y':'#DDE3EC'}
 G['fc'].update(HATC); G['cc'].update(HATC)
-FHAT=["........oo......",".......oYYo.....","......oRo.......",".....oRRo.......","....oRRro.......","...oYYYYYo......"]
-FHAT_T=[".......oo.......","......oYYo......",".....oRo........","....oRRo........","...oRRro........","..oYYYYYo......."]
-CHAT=["......oo........",".....oYYo.......",".......oRo......",".......oRRo.....",".......orRRo....","......oYYYYYo..."]
+FHAT=["........oo......",".......oYYo.....","......oRoo......",".....oRRo.......","....oRRro.......","...oYYYYYo......"]
+FHAT_T=[".......oo.......","......oYYo......",".....oRoo.......","....oRRo........","...oRRro........","..oYYYYYo......."]
+CHAT=["......oo........",".....oYYo.......","......ooRo......",".......oRRo.....",".......orRRo....","......oYYYYYo..."]
+FHAT_AIR=FHAT+["....ooooo......."]
+CHAT_AIR=CHAT+[".......ooooo...."]
 def overlay(base,hat,top):
     pad=max(0,-top); rows=['.'*len(base[0])]*pad+list(base); top+=pad
     g=[list(r) for r in rows]
@@ -14,7 +16,7 @@ def overlay(base,hat,top):
     return [''.join(r) for r in g]
 FB=G['fish']; FB_shut=edit(FB,[(4,3,'O'),(5,3,'O'),(4,4,'K'),(5,4,'K')])
 FB_laugh=edit(FB,[(4,3,'O'),(5,3,'O'),(4,4,'K'),(5,4,'O'),(3,4,'K')])
-CB_peck=edit([r+'..' for r in CB],[(16,4,'N'),(17,4,'N')])
+CB_peck=edit([r+'..' for r in CB],[(15,4,'N'),(16,4,'o'),(15,5,'o')])
 CB_shut=edit(CB,[(10,3,'B'),(11,3,'B'),(10,4,'K'),(11,4,'K')])
 CB_blush=edit(CB,[(10,5,'E')])
 fs=lambda rows: spr(rows,dict(G['fc'],E='#F07A8E'))
@@ -26,7 +28,7 @@ CRh=cs(overlay(CB[1:],CHAT,-5)); CRh_peck=cs(overlay(CB_peck[1:],[r+'..' for r i
 CRh_shut=cs(overlay(CB_shut[1:],CHAT,-5)); CRh_blush=cs(overlay(CB_blush[1:],CHAT,-5))
 CRh_cover=cs(overlay(CB,CHAT,-1))   # 帽子滑下来盖住眼睛
 CR_blush=cs(CB_blush); CR_peck2=cs(CB_peck)
-SOCK=['oYYYo.','oRRRo.','oRRRo.','oRRRRo','.oRRRo','..ooo.']
+SOCK=['.ooo..','oYYYo.','oRRRo.','oRRRo.','oRRRRo','.oRRRo','..ooo.']
 SCOL={'o':hx('#5A2A1E'),'R':hx('#D8333A'),'Y':(255,255,255)}
 def draw_rows(im,rows,cols,x,y):
     p=im.load()
@@ -50,38 +52,15 @@ def hang_sock(im):
     p=im.load(); p[SOCK_X+2,SOCK_Y-1]=(90,42,30)
     draw_rows(im,SOCK,SCOL,SOCK_X,SOCK_Y)
 
-# 表情只用小屋里已经有的：乌鸦 普通/闭眼/开心(idle01)，小鱼 普通/闭眼/开心冒腮红(sulk 的 delight)
-C_EYE={'n':[],
-       'shut':[(10,3,'B'),(11,3,'B'),(10,4,'K'),(11,4,'K')],
-       'happy':[(10,3,'B'),(11,3,'B'),(10,4,'B'),(11,4,'B'),(9,4,'K'),(10,3,'K'),(11,4,'K')]}
-F_EYE={'n':[],
-       'shut':[(4,3,'O'),(5,3,'O'),(4,4,'K'),(5,4,'K')],
-       'happy':[(4,3,'O'),(5,3,'O'),(4,4,'K'),(5,4,'K'),(2,5,'P')]}
-def crow(expr='n',blush=False,hat=True):
-    rows=edit(CB,C_EYE[expr]+([(10,5,'E')] if blush else []))
-    return cs(overlay(rows[1:],CHAT,-5)) if hat else cs(rows)
-def fish(expr='n',hat=True,tilt=False):
-    rows=edit(FB,F_EYE[expr])
-    return fs(overlay(rows[1:],FHAT_T if tilt else FHAT,-5)) if hat else fs(rows)
 # 理毛用小屋原有的三张：MID 转头一半，PREEN/PREEN2 头埋到背后两帧交替。帽子跟着头翻面
-_src=open('idle01.py').read()
+_src=open('idle01.py',encoding='utf-8').read()
 for _name in ('PREEN','PREEN2','MID'):
     exec(_src[_src.index(_name+'=['):].split(chr(10))[0])
 CHAT_M=[r[::-1] for r in CHAT]
 CRp1=cs(overlay(PREEN[1:],CHAT_M,-5)); CRp2=cs(overlay(PREEN2[2:],CHAT_M,-6)); CRmid=cs(overlay(MID[1:],CHAT,-5))
-# 直接用小屋 assets 里现成的表情图，再把帽子盖上去，不自己改眼睛
+# 腮红只留眼睛靠后那格正下方一格，小鱼嘴前那格粉色是嘴不动
 ASSET='../assets/'
-def _with_hat(name,hat_rows,cols):
-    a=Image.open(ASSET+name+'.png').convert('RGBA')
-    im=Image.new('RGBA',(a.width,a.height+5),(0,0,0,0)); im.paste(a,(0,5),a)
-    h=spr(hat_rows,cols); im.paste(h,(0,0),h); return im
-def crow(expr='crow',hat=True):
-    return _with_hat(expr,CHAT,G['cc']) if hat else Image.open(ASSET+expr+'.png').convert('RGBA')
-def fish(expr='fish',hat=True,tilt=False):
-    return _with_hat(expr,FHAT_T if tilt else FHAT,G['fc']) if hat else Image.open(ASSET+expr+'.png').convert('RGBA')
-# 腮红只留眼睛下面固定那一格。乌鸦(10,5)；小鱼嘴前那格粉色是嘴，不动，腮红在眼睛靠后那格的正下方(5,5)，只有带腮红的表情才有
-ASSET='../assets/'
-_BLUSH=('crow_soft','crow_happy','fish_happy','fish_push','fish_delight')
+_BLUSH=('crow_soft','crow_happy','fish_happy','fish_push','fish_sly','fish_delight')
 def _load(name):
     blush_req=name.endswith('+b'); name=name[:-2] if blush_req else name
     kind='crow' if name.startswith('crow') else 'fish'
@@ -102,7 +81,7 @@ def _load(name):
             for x in (range(9,13) if kind=='crow' else range(3,8)):
                 r_,g_,b_,al=p[x,y]
                 if not al: continue
-                if kind=='fish' and (r_,g_,b_)==(28,28,40): eye.append((x,y))
+                if kind=='fish' and (r_,g_,b_) in ((28,28,40),(255,255,255)): eye.append((x,y))
                 if kind=='crow' and (sum((r_,g_,b_))<60 or sum((r_,g_,b_))>700) and all(p[x+dx,y+dy][3] for dx,dy in ((1,0),(-1,0),(0,1),(0,-1))): eye.append((x,y))
         if eye:
             bxe=min(e[0] for e in eye) if kind=='crow' else max(e[0] for e in eye)
@@ -132,7 +111,7 @@ def nest_cover(im):
         top=54+round(e*1.2); bot=64-round(e*1.5)
         if 94<=x<106: top=min(top,54)
         for y in range(top,bot+1): p[x,y]=q[x,y]
-FEATHER=[".oo","oHB","oBo","o.."]
+FEATHER=[".oo.","oHBo","oBo.","oo.."]
 def feather(im,x,y):
     draw_rows(im,FEATHER,{'o':hx(G['cc']['o']),'H':hx(G['cc']['H']),'B':hx(G['cc']['B'])},x,y)
 def bub(im,x,y,a=1):

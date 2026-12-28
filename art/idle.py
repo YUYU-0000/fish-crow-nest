@@ -1,7 +1,7 @@
 exec(open('meet.py').read().split('RBG,_=room')[0])
 CW=spr(edit([r for r in CB],[]),G['cc'])
 CB_w=[list('..'+r+'..') for r in CB]
-for (x,y,ch) in [(1,8,'o'),(2,7,'o'),(2,8,'D'),(3,7,'D'),(3,8,'D'),(1,9,'o'),(2,9,'o'),(17,7,'o'),(16,6,'o'),(17,8,'o'),(16,7,'D'),(16,8,'D')]: CB_w[y][x]=ch
+for (x,y,ch) in [(1,8,'o'),(2,7,'o'),(3,6,'o'),(2,8,'D'),(3,7,'D'),(3,8,'D'),(1,9,'o'),(2,9,'o'),(17,7,'o'),(16,6,'o'),(17,8,'o'),(16,9,'o'),(16,7,'D'),(16,8,'D')]: CB_w[y][x]=ch
 CR_wings=spr([''.join(r) for r in CB_w],G['cc'])
 CR_wings_shut=spr(edit([''.join(r) for r in CB_w],[(12,3,'B'),(13,3,'B'),(12,4,'K'),(13,4,'K')]),G['cc'])
 CUR=['o....','oo...','oWo..','oWWo.','oWWWo','oWWoo','oooo.']

@@ -2,11 +2,11 @@
 exec(open('gift.py').read().split("CUR=")[0])
 
 FC2=dict(G['fc'],E='#F07A8E')
-FI_push=spr(edit(G['fish'],[(4,3,'O'),(5,3,'O'),(4,4,'O'),(5,4,'O'),(4,3,'K'),(5,4,'K'),(4,5,'K'),(6,6,'E'),(7,6,'E')]),FC2)
+FI_push=spr(edit(G['fish'],[(4,3,'O'),(5,3,'O'),(4,4,'O'),(5,4,'O'),(4,3,'K'),(5,4,'K'),(4,5,'K'),(5,5,'E')]),FC2)
 FI_cry=spr(edit(G['fish'],[(4,3,'O'),(5,3,'K'),(4,4,'K'),(5,4,'O'),(5,5,'K'),(6,5,'L'),(6,6,'L'),(6,7,'l')]),dict(FC2,L='#8CCBE6',l='#C8ECF8'))
 FI_wilt=spr(edit(G['fish'],[(4,3,'O'),(5,3,'O'),(4,4,'K'),(5,4,'K'),(6,5,'L')]),dict(FC2,L='#8CCBE6'))
 FI_sad=spr(edit(G['fish'],[(4,3,'O'),(5,3,'K'),(4,4,'O'),(5,4,'K')]),FC2)
-FI_delight=spr(edit(G['fish'],[(4,3,'O'),(5,3,'O'),(4,4,'K'),(5,4,'K'),(2,5,'P')]),FC2)
+FI_delight=spr(edit(G['fish'],[(4,3,'O'),(5,3,'O'),(4,4,'K'),(5,4,'K'),(5,5,'E')]),FC2)
 
 def frame(k):
     im=BG.copy()

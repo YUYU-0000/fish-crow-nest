@@ -1,7 +1,7 @@
 # 帽子飞走：乌鸦一蹦，帽子飞出去砸在小鱼头上，小鱼><，乌鸦豆豆眼愣住，眯眼脸红扭头走开，帽子留给小鱼
 exec(open('santa.py').read())
 CROP=(34,44,92,82)
-HAT_C=spr(CHAT,G['cc']); HAT_F=spr(FHAT,G['fc']); HAT_CF=HAT_C.transpose(Image.FLIP_LEFT_RIGHT)
+HAT_C=spr(CHAT_AIR,G['cc']); HAT_F=spr(FHAT_AIR,G['fc']); HAT_CF=HAT_C.transpose(Image.FLIP_LEFT_RIGHT)
 def frame(t):
     im=BG.copy(); hop=0
     if 0.5<=t<0.9: hop=round(math.sin((t-0.5)/0.4*math.pi)*5)

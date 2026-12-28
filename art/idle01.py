@@ -1,14 +1,14 @@
 exec(open('meet.py').read().split('RBG,_=room')[0])
 CW=spr(edit([r for r in CB],[]),G['cc'])
 CB_w=[list('..'+r+'..') for r in CB]
-for (x,y,ch) in [(1,8,'o'),(2,7,'o'),(2,8,'D'),(3,7,'D'),(3,8,'D'),(1,9,'o'),(2,9,'o'),(17,7,'o'),(16,6,'o'),(17,8,'o'),(16,7,'D'),(16,8,'D')]: CB_w[y][x]=ch
+for (x,y,ch) in [(1,8,'o'),(2,7,'o'),(3,6,'o'),(2,8,'D'),(3,7,'D'),(3,8,'D'),(1,9,'o'),(2,9,'o'),(17,7,'o'),(16,6,'o'),(17,8,'o'),(16,9,'o'),(16,7,'D'),(16,8,'D')]: CB_w[y][x]=ch
 CR_wings=spr([''.join(r) for r in CB_w],G['cc'])
 CR_wings_shut=spr(edit([''.join(r) for r in CB_w],[(12,3,'B'),(13,3,'B'),(12,4,'K'),(13,4,'K')]),G['cc'])
-PREEN=['.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
-PREEN2=['................', '.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
-MID=['.......oooo.....', '......oBBBBo....', '.....oBBHBBBo...', '.....oBKKBBBo...', '.....oBBBBBBo...', '.....oBNNBBBo...', '...oBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
+PREEN=['.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '..ooooooooo.....', '......N..N......']
+PREEN2=['................', '.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '..ooooooooo.....', '......N..N......']
+MID=['.......oooo.....', '......oBBBBo....', '.....oBBHBBBo...', '.....oBKKBBBo...', '.....oBBBBBBo...', '.....oBNNBBBo...', '...ooBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '..ooooooooo.....', '......N..N......']
 CR_preen=spr(PREEN,G['cc']); CR_preen2=spr(PREEN2,G['cc']); CR_mid=spr(MID,G['cc'])
-CR_happy=spr(edit(CB,[(10,3,'B'),(11,3,'B'),(10,4,'B'),(11,4,'B'),(9,4,'K'),(10,3,'K'),(11,4,'K')]),G['cc'])
+CR_happy=spr(edit(CB,[(10,3,'B'),(11,3,'B'),(10,4,'B'),(11,4,'B'),(10,4,'K'),(11,3,'K'),(12,4,'K'),(10,5,'E')]),dict(G['cc'],E='#F07A8E'))
 _old=(edit(CB,[(10,3,'B'),(11,3,'B'),(10,4,'K'),(11,4,'K'),(13,3,'B'),(14,3,'o'),(15,3,'.'),(13,4,'B'),(14,4,'o'),(15,4,'.'),(13,5,'o'),(14,5,'.'),(7,8,'N'),(8,8,'N'),(8,9,'o')]),G['cc'])
 CUR=['o....','oo...','oWo..','oWWo.','oWWWo','oWWoo','oooo.']
 def cursor(im,x,y):

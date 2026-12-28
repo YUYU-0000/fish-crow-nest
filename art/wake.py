@@ -52,7 +52,7 @@ def fish_shut(g):
 
 
 # 理毛转头那张再往下埋一格，闭眼。
-PREEN2 = ['................', '.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
+PREEN2 = ['................', '.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '..ooooooooo.....', '......N..N......']
 
 
 def crow_tuck():
@@ -82,7 +82,8 @@ if __name__ == '__main__':
     rows = [[('平时', spr(grid(CBASE), cc)), ('睡着', cshut), ('困眼', new['crow_drowsy']), ('埋头', new['crow_tuck'])],
             [('平时', spr(grid(FBASE), fc)), ('睡着', fshut), ('困眼', new['fish_drowsy'])]]
     S, CW = 9, 24
-    font = ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc', 26)
+    fp = '/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc'
+    font = ImageFont.truetype(fp if os.path.exists(fp) else 'C:/Windows/Fonts/msyhbd.ttc', 26)
     out = Image.new('RGB', (4 * (CW * S + 10) + 10, 2 * (CW * S + 50) + 10), hx('#2A1A10'))
     d = ImageDraw.Draw(out)
     for j, row in enumerate(rows):

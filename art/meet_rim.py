@@ -1,7 +1,7 @@
-import os,math,random,shutil
+import os,math,random,shutil,tempfile
 from PIL import Image
 def room(time,lamp='on'):
-    os.environ.update(TIME=time,LAMP=lamp,CURT='open',OUT='/tmp/_r.png')
+    os.environ.update(TIME=time,LAMP=lamp,CURT='open',OUT=os.path.join(tempfile.gettempdir(),'_r.png'))
     src=open('room.py').read().replace("draw(crowrows,cc,34,66,flip=True)","").replace("draw(fish,fc,bx-8,by-4,flip=True)","")
     g={}; exec(src,g); return g['img'].copy(), g
 BG,G=room('dusk'); hx=G['hx']; W,H=120,90
@@ -17,7 +17,7 @@ def edit(rows,pts):
     return [''.join(r) for r in g]
 CB=G['crow']+['......N..N......']
 CR=spr(CB,G['cc']); CR_shut=spr(edit(CB,[(10,3,'B'),(11,3,'B'),(10,4,'K'),(11,4,'K')]),G['cc'])
-CR_peck=spr(edit([r+'..' for r in CB],[(16,4,'N'),(17,4,'N')]),G['cc'])
+CR_peck=spr(edit([r+'..' for r in CB],[(15,4,'N'),(16,4,'o'),(15,5,'o')]),G['cc'])
 FI=spr(G['fish'],G['fc']); FI_shut=spr(edit(G['fish'],[(4,3,'O'),(5,3,'O'),(4,4,'K'),(5,4,'K')]),G['fc'])
 # crow native faces right; fish native faces left
 def rot(im,ang):

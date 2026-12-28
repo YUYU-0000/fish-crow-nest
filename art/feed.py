@@ -28,13 +28,13 @@ def spr(g, cols):
 
 
 # 乌鸦扭头不吃。
-PREEN = ['.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '...oooooooo.....', '......N..N......']
+PREEN = ['.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '..ooooooooo.....', '......N..N......']
 
 
 def crow_turn_away():
     g = grid(PREEN)
     put(g, [(4, 3), (5, 3)], 'B'); put(g, [(4, 4), (5, 4)], 'K')       # 闭眼。
-    put(g, [(6, 5)], 'P')                                              # 脸红。
+    put(g, [(5, 5)], 'E')                                              # 脸红，点在眼睛靠后那格正下方。
     return g
 
 
@@ -48,7 +48,7 @@ CRUMB = {'a': '#CDA574', 'b': '#A9824F'}
 
 def make():
     return {
-        'crow_snub': spr(crow_turn_away(), cc),
+        'crow_snub': spr(crow_turn_away(), dict(cc, E='#F07A8E')),
         'berry_one': spr(grid(BERRY, 2), BC),
     }
 
@@ -56,7 +56,8 @@ def make():
 if __name__ == '__main__':
     new = make()
     S, CW = 9, 24
-    font = ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc', 24)
+    fp = '/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc'
+    font = ImageFont.truetype(fp if os.path.exists(fp) else 'C:/Windows/Fonts/msyhbd.ttc', 24)
 
     def cell(paint):
         c = Image.new('RGB', (CW, CW), hx('#5E3B27'))
@@ -69,7 +70,7 @@ if __name__ == '__main__':
         return lambda c: c.paste(im, (CW // 2 - im.width // 2 if x is None else x, 19 - im.height), im)
 
     crow_n = spr(grid(CBASE), cc)
-    peck = grid(CBASE, 18); put(peck, [(16, 4), (17, 4)], 'N'); peck = spr(peck, cc)
+    peck = grid(CBASE, 18); put(peck, [(15, 4)], 'N'); put(peck, [(16, 4), (15, 5)], 'o'); peck = spr(peck, cc)
     fish_im = spr(grid(fish + ['................']), fc)
 
     def carry(c):                                   # 乌鸦叼着一颗浆果，蒂夹在嘴尖，果子挂在下面。

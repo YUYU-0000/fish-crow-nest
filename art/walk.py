@@ -2,7 +2,7 @@ from PIL import Image
 def hx(h):h=h.lstrip('#');return tuple(int(h[i:i+2],16) for i in (0,2,4))
 fish=['....oooo........','...oHHOOo....oo.','..oHOOOOOo..oTTo','.oOOWKOOOOo.oTTo','.oOOKKOOOOOoTTo.','oPOOOOOOOOOOTo..','oOOOOOOOOOOOTo..','.oBBBOOOOOSoTTo.','..oBBOOOSSo.oTTo','...oooSSoo...oo.','.....ooo........']
 fc={'o':'#5A2A1E','O':'#F28A3A','H':'#FFD3A0','W':'#FFFFFF','K':'#1C1C28','P':'#F49AA0','B':'#FFB36B','S':'#D9662A','T':'#FBC08A','N':'#5A2A1E'}
-crow=['........oooo....','.......oBBBBo...','......oBHBBBBo..','......oBBBWKBooo','......oBBBKKBNNo','.....oBBBBPBBoo.','....oBBBBBBBBo..','..ooBBBBBBBBBo..','.oBBBDDDDBBBBo..','oBBBDDDDDDBBBo..','oBBDDDDDDBBBo...','.oBBBBBBBBBo....','...oooooooo.....']
+crow=['........oooo....','.......oBBBBo...','......oBHBBBBo..','......oBBBWKBooo','......oBBBKKBNNo','.....oBBBBPBBoo.','....oBBBBBBBBo..','..ooBBBBBBBBBo..','.oBBBDDDDBBBBo..','oBBBDDDDDDBBBo..','oBBDDDDDDBBBo...','.oBBBBBBBBBo....','..ooooooooo.....']
 cc={'o':'#0B0C12','B':'#2A2E46','H':'#59638C','W':'#FFFFFF','K':'#0B0C12','N':'#7A7F92','D':'#3A4266','P':'#E89AA8'}
 def draw(px,rows,cols,ox,oy,flip=False):
     for r,row in enumerate(rows):

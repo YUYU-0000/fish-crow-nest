@@ -1,7 +1,7 @@
-import os,math,random,shutil
+import os,math,random,shutil,tempfile
 from PIL import Image
 def room(time,lamp):
-    os.environ.update(TIME=time,LAMP=lamp,CURT='open',OUT='/tmp/_r.png')
+    os.environ.update(TIME=time,LAMP=lamp,CURT='open',OUT=os.path.join(tempfile.gettempdir(),'_r.png'))
     src=open('room.py').read().replace("draw(crowrows,cc,34,66,flip=True)","").replace("draw(fish,fc,bx-8,by-4,flip=True)","")
     g={}; exec(src,g); return g['img'].copy(), g
 R_on,G=room('night','on'); R_off,_=room('night','off')

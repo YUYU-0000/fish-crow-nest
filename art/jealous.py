@@ -13,7 +13,7 @@ def puff_rows(rows):
             if ch=='.': continue
             if y<HEAD: g[y][x+1]=ch
             else: g[y][x+1]='B' if ch=='o' else ch
-    for y in range(HEAD,h):
+    for y in range(HEAD - 1, h):
         for x in range(w):
             if g[y][x]!='.': continue
             if any(0<=y+dy<h and 0<=x+dx<w and g[y+dy][x+dx] not in '.o' and y+dy>=HEAD for dy,dx in ((1,0),(-1,0),(0,1),(0,-1))):

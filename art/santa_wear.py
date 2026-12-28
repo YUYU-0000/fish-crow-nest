@@ -1,6 +1,6 @@
 # 从衣柜拖圣诞帽戴上后的反应：乌鸦闭眼缩一下，愣住，闭眼使劲甩头，甩不掉叹气认了，其实偷偷脸红；小鱼><缩一下，开心蹦两下冒爱心
 exec(open('santa.py').read())
-HAT_C=spr(CHAT,G['cc']); HAT_F=spr(FHAT,G['fc'])
+HAT_C=spr(CHAT_AIR,G['cc']); HAT_F=spr(FHAT_AIR,G['fc'])
 CROP=(40,44,80,82); X=60
 def crow_frame(t):
     im=BG.copy()
