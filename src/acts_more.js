@@ -91,6 +91,23 @@
     return true;
   }
 
+  const PECK_REACH = 10;
+
+  function handInReach(w, maxX = 42) {
+    const h = Nest.hand;
+    return h.inRoom && Math.abs(h.x - w.x) <= maxX && h.y >= w.floor - 22 && h.y <= w.floor + 6;
+  }
+
+  function peckSpot(w, hx) {
+    let dir = hx >= w.x ? 1 : -1;
+    let stand = hx - dir * PECK_REACH;
+    if (stand < w.xMin || stand > w.xMax) {
+      dir = -dir;
+      stand = clamp(hx - dir * PECK_REACH, w.xMin, w.xMax);
+    }
+    return { dir, stand };
+  }
+
   function gift(c, forceKind = null, forceEnding = null) {
     if (activeGift) return false;
     giftCoolUntil = Nest.clock + rnd(75, 130);
@@ -98,13 +115,82 @@
     const kind = forceKind || Nest.pick([['sequin', 1], ['pebble', 1], ['flower', 1]]);
     const pickX = clamp(c.x + (c.x < 60 ? 14 : -14), 18, 102);
     const dirPick = pickX >= c.x ? 1 : -1;
-    const dropTarget = clamp(Nest.hand.inRoom ? Nest.hand.x : 88, 22, 98);
     activeGift = { kind, state: 'floor', x: pickX, y: c.floor, thanked: false, owner: c };
 
     const carryTick = (t, dt, w) => {
       if (!activeGift) return;
       const b = beakPos(w);
       activeGift.x = b.x; activeGift.y = b.y + 2;
+    };
+
+    // 放下礼物前按最新鼠标位置调整落点，鼠标离开屋里时直接叼走收场。
+    const deliverToHand = (w, tries = 0) => {
+      if (!activeGift || activeGift.owner !== w) return w.idle();
+      if (!forceEnding && !Nest.hand.inRoom) {
+        const leaveX = clamp(w.x + (w.x < 60 ? 18 : -18), 16, 104);
+        return w.goTo(leaveX, () => { clearGift(); w.idle(); });
+      }
+      const targetX = clamp(Nest.hand.inRoom ? Nest.hand.x : 88, 22, 98);
+      let dirDrop = targetX >= w.x ? 1 : -1;
+      let standDrop = targetX - dirDrop * 8;
+      if (standDrop < 16 || standDrop > 104) {
+        dirDrop = -dirDrop;
+        standDrop = clamp(targetX - dirDrop * 8, 16, 104);
+      }
+      w.goTo(standDrop, () => {
+        if (!activeGift || activeGift.owner !== w) return w.idle();
+        if (!forceEnding && !Nest.hand.inRoom) {
+          const leaveX = clamp(w.x - dirDrop * 18, 16, 104);
+          return w.goTo(leaveX, () => { clearGift(); w.idle(); });
+        }
+        if (!forceEnding && Nest.hand.inRoom && Math.abs(clamp(Nest.hand.x, 22, 98) - targetX) > 7 && tries < 2) {
+          return deliverToHand(w, tries + 1);
+        }
+        w.face = dirDrop;
+        const giftX = clamp(w.x + dirDrop * 8, 14, 106);
+        seq(w, [
+          { d: 0.2, img: 'crow_lean', dy: 1, kick: -1.4, tick: carryTick },
+          {
+            d: 0.22, img: 'crow_lean_open', dy: 0, kick: 1.4,
+            on: () => {
+              if (activeGift) Object.assign(activeGift, { state: 'waiting', x: giftX, y: w.floor });
+            },
+          },
+          {
+            d: 3.4, img: 'crow',
+            on: (x) => Nest.fx.dots(x.x, x.y - 20),
+            tick: (t, dt, x) => {
+              if (!activeGift) { x.act.dur = 0; return; }
+              if (forceEnding === 'thanks' && t >= 1.1) activeGift.thanked = true;
+              if (activeGift.thanked) { x.act.dur = 0; return; }
+              if (t > 1.4 && t < 1.65) x.pose.dy = -2; else x.pose.dy = 0;
+            },
+          },
+        ], floorPose, (x) => {
+          if (!activeGift || activeGift.owner !== x) return x.idle();
+          if (activeGift.thanked) {
+            const gx = activeGift.x, gy = activeGift.y;
+            seq(x, [
+              {
+                d: 0.45, img: 'crow_happy',
+                tick: (t, dt, u) => { u.pose.dy = -Math.round(Math.sin(t / 0.45 * Math.PI) * 4); },
+                on: (u) => { Nest.fx.heart(u.x - 1, u.y - 21); sparkleAt(gx, gy - 2); },
+              },
+              { d: 0.9, img: 'crow_soft', dy: 0, kick: 1.6, on: clearGift },
+            ], floorPose, back);
+            return;
+          }
+          // 没人理，低头叹气把礼物叼走。
+          seq(x, [
+            { d: 0.7, img: 'crow_sulk', on: (u) => Nest.fx.sigh(u.x + dirDrop * 8, u.y - 10, dirDrop) },
+            { d: 0.2, img: 'crow_lean_open', dy: 1, kick: -1.4 },
+            { d: 0.25, img: 'crow_lean', dy: 0, on: () => { if (activeGift) activeGift.state = 'beak'; }, tick: carryTick },
+          ], floorPose, (u) => {
+            const awayX = clamp(u.x - dirDrop * 26, 16, 104);
+            u.goTo(awayX, () => { clearGift(); u.idle(); });
+          });
+        });
+      });
     };
 
     const standPick = clamp(pickX - dirPick * 8, 14, 106);
@@ -116,62 +202,12 @@
         { d: 0.22, img: 'crow_lean_open', dy: 1, kick: -1.4 },
         { d: 0.22, img: 'crow_lean', dy: 0, kick: 1.4, on: () => { if (activeGift) activeGift.state = 'beak'; }, tick: carryTick },
         { d: 0.18, img: 'crow_peck', tick: carryTick },
-      ], floorPose, (w) => {
-        if (!activeGift || activeGift.owner !== w) return w.idle();
-        const dirDrop = dropTarget >= w.x ? 1 : -1;
-        const standDrop = clamp(dropTarget - dirDrop * 8, 16, 104);
-        w.goTo(standDrop, () => {
-          if (!activeGift || activeGift.owner !== w) return w.idle();
-          w.face = dirDrop;
-          const giftX = clamp(w.x + dirDrop * 8, 14, 106);
-          seq(w, [
-            { d: 0.2, img: 'crow_lean', dy: 1, kick: -1.4, tick: carryTick },
-            {
-              d: 0.22, img: 'crow_lean_open', dy: 0, kick: 1.4,
-              on: () => {
-                if (activeGift) Object.assign(activeGift, { state: 'waiting', x: giftX, y: w.floor });
-              },
-            },
-            {
-              d: 3.4, img: 'crow',
-              on: (x) => Nest.fx.dots(x.x, x.y - 20),
-              tick: (t, dt, x) => {
-                if (!activeGift) { x.act.dur = 0; return; }
-                if (forceEnding === 'thanks' && t >= 1.1) activeGift.thanked = true;
-                if (activeGift.thanked) { x.act.dur = 0; return; }
-                if (t > 1.4 && t < 1.65) x.pose.dy = -2; else x.pose.dy = 0;
-              },
-            },
-          ], floorPose, (x) => {
-            if (!activeGift || activeGift.owner !== x) return x.idle();
-            if (activeGift.thanked) {
-              const gx = activeGift.x, gy = activeGift.y;
-              seq(x, [
-                {
-                  d: 0.45, img: 'crow_happy',
-                  tick: (t, dt, u) => { u.pose.dy = -Math.round(Math.sin(t / 0.45 * Math.PI) * 4); },
-                  on: (u) => { Nest.fx.heart(u.x - 1, u.y - 21); sparkleAt(gx, gy - 2); },
-                },
-                { d: 0.9, img: 'crow_soft', dy: 0, kick: 1.6, on: clearGift },
-              ], floorPose, back);
-              return;
-            }
-            // 没人理，低头叹气把礼物叼走。
-            seq(x, [
-              { d: 0.7, img: 'crow_sulk', on: (u) => Nest.fx.sigh(u.x + dirDrop * 8, u.y - 10, dirDrop) },
-              { d: 0.2, img: 'crow_lean_open', dy: 1, kick: -1.4 },
-              { d: 0.25, img: 'crow_lean', dy: 0, on: () => { if (activeGift) activeGift.state = 'beak'; }, tick: carryTick },
-            ], floorPose, (u) => {
-              const awayX = clamp(u.x - dirDrop * 26, 16, 104);
-              u.goTo(awayX, () => { clearGift(); u.idle(); });
-            });
-          });
-        });
-      });
+      ], floorPose, (w) => deliverToHand(w, 0));
     });
     return true;
   }
 
+  // 装不在意鼠标，探嘴前实时核对最新鼠标位置，对准后才轻啄，移远或离开窗口直接收手。
   function sneak(c, forcePeck = false) {
     sneakCoolUntil = Nest.clock + rnd(35, 60);
     nearCrowT = 0;
@@ -179,48 +215,83 @@
     const dir0 = curX() >= c.x ? 1 : -1;
     c.face = -dir0;
 
-    const freezeAndPeck = (w) => {
-      const hx0 = curX();
-      const dir1 = hx0 >= w.x ? 1 : -1;
-      w.face = -dir1;
-      seq(w, [
+    const retreat = (w, awayDir) => w.goTo(clamp(w.x - awayDir * 16, w.xMin, w.xMax), () => w.idle());
+
+    const tryPeck = (x, tries) => {
+      if (!forcePeck && !handInReach(x, 42)) return retreat(x, x.face);
+      const hx = curX();
+      const { dir, stand } = peckSpot(x, hx);
+      if (!forcePeck && Math.abs(stand - x.x) > 4) {
+        if (tries < 2) return x.goTo(stand, () => tryPeck(x, tries + 1));
+        return retreat(x, dir);
+      }
+      let aborted = false;
+      seq(x, [
         {
-          d: 1.1, img: null, dy: 0,
-          on: (x) => {
-            x.sq = 0.12; x.sqv = 0;
-            Nest.after(0.35, () => Nest.fx.dots(x.x - dir1 * 2, x.y - 21), x);
+          d: 0.16, img: null, face: dir,
+          tick: (t, dt, u) => {
+            if (forcePeck) return;
+            if (!handInReach(u, 36) || Math.abs(u.x + dir * PECK_REACH - Nest.hand.x) > 7) {
+              aborted = true;
+              u.act.dur = 0;
+            }
           },
         },
-      ], floorPose, (x) => {
-        const hx = curX();
-        const dir = hx >= x.x ? 1 : -1;
-        const stillNear = forcePeck || (Nest.hand.inRoom && Math.abs(hx - x.x) < 30 && Nest.hand.y > 32);
-        if (!stillNear) return x.goTo(clamp(x.x - dir * 16, x.xMin, x.xMax), () => x.idle());
-        seq(x, [
-          { d: 0.2, img: null, face: dir },
+      ], floorPose, (u) => {
+        if (aborted) return retreat(u, dir);
+        if (!forcePeck && (!handInReach(u, 36) || Math.abs(u.x + dir * PECK_REACH - Nest.hand.x) > 7)) {
+          return retreat(u, dir);
+        }
+        const fxX = forcePeck ? u.x + dir * PECK_REACH : Nest.hand.x;
+        const fxY = forcePeck ? u.y - 10 : clamp(Nest.hand.y, u.y - 13, u.y - 5);
+        seq(u, [
           {
-            d: 0.32, img: 'crow_peck', dx: dir * 3, kick: -1.8,
-            on: (u) => {
+            d: 0.32, img: 'crow_peck', face: dir, dx: dir * 3, kick: -1.8,
+            on: () => {
               for (const [ox, oy] of [[0, -2], [2 * dir, 0], [0, 2]]) {
-                Nest.fx.add({ x: u.x + dir * 10 + ox, y: u.y - 10 + oy, vy: -2, life: 0.25, color: '#FFFFFF' });
+                Nest.fx.add({ x: fxX + ox, y: fxY + oy, vy: -2, life: 0.25, color: '#FFFFFF' });
               }
             },
           },
           { d: 0.25, img: null, dx: 0 },
-        ], floorPose, (u) => u.goTo(clamp(u.x - dir * 20, u.xMin, u.xMax), () => u.idle()));
+        ], floorPose, (v) => v.goTo(clamp(v.x - dir * 20, v.xMin, v.xMax), () => v.idle()));
       });
     };
 
-    seq(c, [
-      { d: 1.2, img: 'crow_shut', tick: (t, dt, w) => { w.sq = Math.floor(t * 2) % 2 ? 0.03 : 0; w.sqv = 0; } },
-    ], floorPose, (w) => {
-      const hx = curX(), dist = Math.abs(hx - w.x);
-      if (dist > 16) {
-        const dir = hx >= w.x ? 1 : -1;
-        const stepTo = clamp(w.x + dir * Math.min(14, dist - 12), w.xMin, w.xMax);
-        return w.goTo(stepTo, () => freezeAndPeck(w));
+    const freezeAndPeck = (w, tries) => {
+      if (!forcePeck && !handInReach(w, 42)) return w.idle();
+      const { dir, stand } = peckSpot(w, curX());
+      if (!forcePeck && Math.abs(stand - w.x) > 4 && tries < 2) {
+        return w.goTo(stand, () => freezeAndPeck(w, tries + 1));
       }
-      freezeAndPeck(w);
+      w.face = -dir;
+      seq(w, [
+        {
+          d: 0.9, img: null, dy: 0,
+          on: (x) => {
+            x.sq = 0.12; x.sqv = 0;
+            Nest.after(0.3, () => Nest.fx.dots(x.x - dir * 2, x.y - 21), x);
+          },
+          tick: (t, dt, x) => {
+            if (!forcePeck && !handInReach(x, 42)) x.act.dur = 0;
+          },
+        },
+      ], floorPose, (x) => tryPeck(x, tries));
+    };
+
+    seq(c, [
+      {
+        d: 1.0, img: 'crow_shut',
+        tick: (t, dt, w) => {
+          w.sq = Math.floor(t * 2) % 2 ? 0.03 : 0; w.sqv = 0;
+          if (!forcePeck && !handInReach(w, 42)) w.act.dur = 0;
+        },
+      },
+    ], floorPose, (w) => {
+      if (!forcePeck && !handInReach(w, 42)) return w.idle();
+      const { stand } = peckSpot(w, curX());
+      if (Math.abs(stand - w.x) > 2) return w.goTo(stand, () => freezeAndPeck(w, 0));
+      freezeAndPeck(w, 0);
     });
     return true;
   }
@@ -572,7 +643,7 @@
       return;
     }
     const distCrow = Math.hypot(h.x - c.x, h.y - (c.y - 7));
-    if (distCrow <= 26) {
+    if (distCrow <= 26 && h.y >= c.floor - 22 && h.y <= c.floor + 6) {
       nearCrowT += dt;
       roomStillT = 0;
       if (nearCrowT >= 1.2 && Nest.clock >= sneakCoolUntil) {

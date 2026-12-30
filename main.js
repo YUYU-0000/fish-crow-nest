@@ -20,6 +20,37 @@ let sidebarOpen = false;
 let ignoreMouse = false;
 let netGuard = null;
 let botManager = null;
+let cursorTimer = null;
+let cursorWasIn = false;
+let lastCursorX = null;
+let lastCursorY = null;
+
+// 定时核对系统鼠标位置，确保窗口未聚焦或鼠标离开时屋里拿到最新坐标。
+function startCursorWatch() {
+  if (cursorTimer) return;
+  cursorTimer = setInterval(() => {
+    if (!win || win.isDestroyed() || !win.isVisible() || win.isMinimized()) return;
+    const b = win.getContentBounds();
+    const pt = screen.getCursorScreenPoint();
+    const cx = pt.x - b.x;
+    const cy = pt.y - b.y;
+    const inside = cx >= BAR_W && cx <= b.width && cy >= 0 && cy <= b.height;
+    if (!inside) {
+      if (cursorWasIn) {
+        cursorWasIn = false;
+        lastCursorX = lastCursorY = null;
+        win.webContents.send('win:cursor', { inside: false });
+      }
+      return;
+    }
+    if (!cursorWasIn || cx !== lastCursorX || cy !== lastCursorY) {
+      cursorWasIn = true;
+      lastCursorX = cx;
+      lastCursorY = cy;
+      win.webContents.send('win:cursor', { inside: true, x: cx, y: cy });
+    }
+  }, 60);
+}
 
 // 记住窗口上次放在哪，是否置顶和工具栏开合。
 const prefsFile = () => path.join(app.getPath('userData'), 'window.json');
@@ -291,6 +322,7 @@ const UPDATED = '--updated';
 function start() {
   app.on('second-instance', () => { if (win) { reveal(true); win.focus(); } });
   app.on('before-quit', () => {
+    if (cursorTimer) { clearInterval(cursorTimer); cursorTimer = null; }
     if (netGuard) netGuard.dispose();
     if (botManager) botManager.dispose();
   });
@@ -301,6 +333,7 @@ function start() {
     netGuard = createNetGuard(app, () => win);
     botManager = createBotManager(app, () => win);
     createWindow();
+    startCursorWatch();
     watchScreen();
     netGuard.start().catch(() => {});
     botManager.start();

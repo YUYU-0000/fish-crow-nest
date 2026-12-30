@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('desk', {
   getSidebar: () => ipcRenderer.invoke('win:getSidebar'),
   setSidebar: (open) => ipcRenderer.invoke('win:setSidebar', open),
   setIgnoreMouse: (on) => ipcRenderer.send('win:ignoreMouse', !!on),
+  onCursor: (fn) => ipcRenderer.on('win:cursor', (_e, s) => fn(s)),
   getVersion: () => ipcRenderer.invoke('app:version'),
   isPinned: () => ipcRenderer.invoke('win:isPinned'),
   togglePin: () => ipcRenderer.invoke('win:togglePin'),

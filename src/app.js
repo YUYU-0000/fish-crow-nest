@@ -115,7 +115,24 @@
   };
   cvs.addEventListener('pointerup', endHand);
   cvs.addEventListener('pointercancel', endHand);
-  cvs.addEventListener('pointerleave', () => { hand.inRoom = false; });
+  cvs.addEventListener('pointerleave', () => { if (handPointer === null) hand.inRoom = false; });
+  document.addEventListener('mouseleave', () => { if (handPointer === null) hand.inRoom = false; });
+  // 接收主进程同步的系统鼠标坐标，离开小屋或打开面板时立刻清空停驻状态。
+  if (window.desk && window.desk.onCursor) {
+    window.desk.onCursor((s) => {
+      if (handPointer !== null) return;
+      if (!s || !s.inside || document.querySelector('.panel:not([hidden])')) {
+        hand.inRoom = false;
+        return;
+      }
+      const r = cvs.getBoundingClientRect();
+      if (s.x < r.left || s.x > r.right || s.y < r.top || s.y > r.bottom) {
+        hand.inRoom = false;
+        return;
+      }
+      hand.move((s.x - r.left) * 120 / r.width, (s.y - r.top) * 90 / r.height);
+    });
+  }
   Nest.hand = hand;
 
   Nest.ui.initWindowDrag(cvs, () => handPointer !== null);
