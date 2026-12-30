@@ -51,11 +51,14 @@
         : '梯子现在断着，去程序与授权放行一次后，断梯子会自动护着。';
     }
     const place = st.countryName || st.country || '未知地区';
-    const tunPart = st.tunUp ? 'TUN 已经开好' : 'TUN 还没开';
+    const proxyLabel = st.activeProxyName || st.proxyName || '梯子';
+    const tunPart = st.tunConflict
+      ? '同时开了两个 TUN，容易互相打架卡顿，先关掉一个代理'
+      : (st.tunUp ? 'TUN 已经开好' : 'TUN 还没开');
     if (st.heart === 'drift') {
-      return `现在出口在${place}，偏离了锁定的${st.expectedName || st.expectedCountry}，${tunPart}。`;
+      return `现在用${proxyLabel}连在${place}，偏离了锁定的${st.expectedName || st.expectedCountry}，${tunPart}。`;
     }
-    return `梯子连着${place}，${tunPart}。`;
+    return `${proxyLabel}连着${place}，${tunPart}。`;
   }
 
   ui.registerTips({
@@ -87,8 +90,8 @@
       ? '全局模式会在梯子断时全电脑断网，连 QQ 也停，点一下切回精准。'
       : '精准模式只在梯子断时停 Antigravity，Discord，Chrome 和 Edge，QQ 不断，点一下切全局。'),
     ngBack: '退回代理主页。',
-    nsExeRow: '电脑上的梯子软件，已经自动找好，换别的梯子软件时再点选档。',
-    nsPick: '电脑上的梯子软件，已经自动找好，换别的梯子软件时再点选档。',
+    nsExeRow: '默认开机拉起的梯子，平时 v2rayN 和 Clash Verge 都会自动盯着，想换默认程序再点选档。',
+    nsPick: '默认开机拉起的梯子，平时 v2rayN 和 Clash Verge 都会自动盯着，想换默认程序再点选档。',
     nsAuth: () => (lastNet && lastNet.guardInstalled
       ? '已经放行好了，以后断网防漏和开机开 TUN 都不会再弹确认框。'
       : '点一下同意一次管理员授权，以后防漏和开机自动开 TUN 都免弹窗。'),
@@ -122,6 +125,7 @@
     }
 
     if (st.blocked) ui.setTag(netTunTag, '防漏中', 'alert');
+    else if (st.tunConflict) ui.setTag(netTunTag, 'TUN冲突', 'alert');
     else if (st.tunUp) ui.setTag(netTunTag, 'TUN已开');
     else ui.setTag(netTunTag, 'TUN未开', 'dim');
 
