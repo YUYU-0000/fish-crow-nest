@@ -232,9 +232,9 @@ save(g, FC2, 'fish_belly')
 
 # 小动作和点击反应。
 # 包含理毛转头三帧，伸懒腰张翅膀，以及点一下歪头十度放大旋转再缩回。
-PREEN = ['.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '..ooooooooo.....', '......N..N......']
-PREEN2 = ['................', '.....oooo.......', '....oBBBBo......', '...oBBHBBBo.....', '...oKKBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '..ooooooooo.....', '......N..N......']
-MID = ['.......oooo.....', '......oBBBBo....', '.....oBBHBBBo...', '.....oBKKBBBo...', '.....oBBBBBBo...', '.....oBNNBBBo...', '...ooBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '..ooooooooo.....', '......N..N......']
+PREEN = ['.....oooo.......', '....oBBBBo......', '...oBBBBBBo.....', '...oBBBBBBBo....', '...oBBBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '..ooooooooo.....', '......N..N......']
+PREEN2 = ['................', '.....oooo.......', '....oBBBBo......', '...oBBBBBBo.....', '...oBBBBBBBo....', '...oBBBBBBBBo...', '..oBBBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '..ooooooooo.....', '......N..N......']
+MID = ['.......oooo.....', '......oBBBBo....', '.....oBBBBBBo...', '.....oBBBBBBo...', '.....oBBBBBBo...', '.....oBBBBBBo...', '...ooBBBBBBBBo..', '..ooBBBBBBBBBo..', '.oBBBDDDDBBBBo..', 'oBBBDDDDDDBBBo..', 'oBBDDDDDDBBBo...', '.oBBBBBBBBBo....', '..ooooooooo.....', '......N..N......']
 spr(PREEN, cc).save(os.path.join(OUT, 'crow_preen.png'))
 spr(PREEN2, cc).save(os.path.join(OUT, 'crow_preen2.png'))
 spr(MID, cc).save(os.path.join(OUT, 'crow_mid.png'))
@@ -284,6 +284,8 @@ g = grid(CBASE)                                          # 干看着，眼皮耷
 put(g, [(10, 3), (11, 3), (10, 4)], 'B'); put(g, [(11, 4)], 'K'); put(g, [(9, 3), (10, 3), (11, 3), (12, 3)], 'o'); save(g, CC2, 'crow_sulk')
 g = crow_lean(open_beak=True)                            # 送东西，探身，背后翅膀翘一点。
 put(g, [(1, 6), (2, 6), (3, 6), (0, 7)], 'o'); put(g, [(1, 7), (2, 7), (3, 7)], 'D'); save(g, CC2, 'crow_bow')
+g = crow_lean()                                          # 谢幕鞠躬，嘴闭上，背后翅膀再抬高一格，看得出是张开的。
+put(g, [(1, 5), (2, 5), (3, 5), (4, 5), (5, 5), (0, 6), (0, 7)], 'o'); put(g, [(1, 6), (2, 6), (3, 6), (4, 6), (5, 6), (1, 7), (2, 7), (3, 7)], 'D'); save(g, CC2, 'crow_bow_shut')
 
 # 吃醋炸毛，小鱼讨食眼和哭完蔫掉三张表情图。
 def crow_puff_grid():
