@@ -115,7 +115,9 @@
     crow_puzzled:      { dx: 1, dy: -4 },
     crow_preen:        { dx: 0, dy: -5, preen: true },
     crow_preen2:       { dx: 0, dy: -4, preen: true },
+    crow_mid:          { dx: -1, dy: -5 },
     crow_tuck:         { dx: 0, dy: -3, preen: true },
+    crow_snub:         { dx: 0, dy: -5, preen: true },
     fish_belly:        { hide: true },
   };
   const WALK_DX = [1, 1, 0, -1, -1];

@@ -191,15 +191,32 @@
     if (f.state === 'swim') {
       f.swimFor = Math.max(f.swimFor, f.t + 4);
       for (let k = 0; k < 4; k++) Nest.after(0.6 + k * 0.6, () => { if (f.state === 'swim') Nest.fx.bubble(f.x + f.face * 6, f.y - 6); }, f);
-      Nest.after(2.8, () => { if (f.state === 'swim') { f.ateAt = Nest.clock; Nest.fx.heart(f.x - 1, f.y - 14); } }, f);
+      Nest.after(2.8, () => {
+        if (f.state === 'swim') {
+          f.ateAt = Nest.clock;
+          Nest.feed?.eat?.(f, 20);
+          Nest.fx.heart(f.x - 1, f.y - 14);
+        }
+      }, f);
     } else if (f.isFree() && !Nest.life.sleepy(f)) {
-      f.goTo(44, () => f.jumpTo(B().x, B().y + 6, 0.5, 14, () => f.dunk(rnd(5, 8))));
+      f.goTo(44, () => f.jumpTo(B().x, B().y + 6, 0.5, 14, () => {
+        f.dunk(rnd(5, 8));
+        Nest.after(2.0, () => {
+          if (f.state === 'swim') {
+            f.ateAt = Nest.clock;
+            Nest.feed?.eat?.(f, 20);
+            Nest.fx.heart(f.x - 1, f.y - 14);
+          }
+        }, f);
+      }));
     }
   }
 
-  const SHAKE_WAIT = 0.5, SWING = 6, SWING_SPEED = 60;
+  const SHAKE_WAIT = 0.5, SWING = 6, SWING_SPEED = 60, SHAKE_CD = 0.22;
   function shake(p) {
-    if (Nest.clock - p.heldAt < SHAKE_WAIT || !overBowl(cx(p), p.y - p.h)) { p.swingFrom = cx(p); p.shakeDir = 0; return; }
+    const isFish = p.id === 'fishfood';
+    const readyZone = isFish ? overBowl(cx(p), p.y - p.h) : p.y - p.h < SURF.floor.y - 6;
+    if (Nest.clock - p.heldAt < SHAKE_WAIT || !readyZone) { p.swingFrom = cx(p); p.shakeDir = 0; return; }
     const dir = Math.sign(p.avx);
     if (Math.abs(p.avx) < SWING_SPEED || dir === p.shakeDir) return;
     const far = Math.abs(cx(p) - p.swingFrom) >= SWING;
@@ -214,7 +231,10 @@
       Object.assign(lid, { on: 'fall', x: p.x, y: p.y - p.h, vx: rnd(-30, 30), vy: -70 });
       return save();
     }
-    sprinkle(cx(p), p.y - p.h, 3);
+    if (Nest.clock - (p.shookAt || -99) < SHAKE_CD) return;
+    p.shookAt = Nest.clock;
+    if (isFish) sprinkle(cx(p), p.y - p.h, 3);
+    else Nest.feed?.dropTreat?.(p.id === 'berry' ? 'berry' : 'crumb', cx(p) + rnd(-1, 1), p.y - p.h, dir * rnd(8, 16), -12);
   }
 
   // 每帧更新与绘制。
@@ -228,7 +248,7 @@
       if (p.hop) p.hop = Math.max(0, p.hop - dt);
       if (p.lift && step) p.lift--;
       if (p.on === 'fall') fall(p, dt);
-      else if (p.on === 'held') { follow(p, Nest.hand.x, Nest.hand.y + p.h / 2, dt); if (p.id === 'fishfood') shake(p); }
+      else if (p.on === 'held') { follow(p, Nest.hand.x, Nest.hand.y + p.h / 2, dt); if (LID[p.id]) shake(p); }
       else if (p.on === 'carried') {
         if (!p.by || p.by.carrying !== p || !['walk', 'hop', 'jump', 'act'].includes(p.by.state)) drop(p);
         else { const b = beak(p.by); follow(p, b.x, b.y, dt); }

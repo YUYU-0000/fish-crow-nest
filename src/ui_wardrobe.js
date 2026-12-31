@@ -122,6 +122,7 @@
     if (kind === 'wear') dur = isCrow ? 2.9 : 2.7;
     else if (kind === 'remove') dur = 0.75;
     else if (kind === 'poke') dur = 2.0;
+    else if (kind === 'greet') dur = isCrow ? 1.85 : 1.65;
 
     const clampedDrop = clamp(Math.round(typeof dropDy === 'number' ? dropDy : -6), -12, -6);
     stageAnim[who.name] = { kind, hatId, dropDy: clampedDrop, start: Nest.clock || 0, dur, landed: false, bounce2: false };
@@ -130,6 +131,8 @@
       else kickStageSpring(who, -0.14, 0);
     } else if (kind === 'remove') {
       kickStageSpring(who, -0.16, 2.2);
+    } else if (kind === 'greet' && !isCrow) {
+      kickStageSpring(who, 0.14, 0);
     }
   }
 
@@ -191,6 +194,56 @@
       } else if (anim.kind === 'remove') {
         imgName = isCrow ? 'crow_puzzled' : 'fish_stunned';
         if (t < 0.25) dy = -Math.round(Math.sin((t / 0.25) * Math.PI));
+      } else if (anim.kind === 'greet') {
+        if (isCrow) {
+          // 乌鸦本来转头理毛，听见动静立刻转回正身愣半拍，轻点头后偷偷脸红。
+          if (t < 0.18) {
+            imgName = 'crow_preen';
+          } else if (t < 0.34) {
+            imgName = 'crow_preen2';
+          } else if (t < 0.44) {
+            imgName = 'crow_mid';
+          } else if (t < 0.68) {
+            if (!anim.landed) { anim.landed = true; kickStageSpring(who, -0.14, 0); }
+            imgName = 'crow';
+            if (t < 0.56) dy = -1;
+          } else if (t < 0.96) {
+            if (!anim.bounce2) { anim.bounce2 = true; kickStageSpring(who, 0.16, 0); }
+            imgName = 'crow_lean';
+            dy = 1;
+          } else {
+            imgName = 'crow_soft';
+          }
+        } else {
+          // 小鱼先亮眼发现你，再欢快连蹦两下吐一串泡泡。
+          if (t < 0.32) {
+            imgName = 'fish_delight';
+          } else if (t < 0.72) {
+            imgName = 'fish_happy';
+            dy = -Math.round(Math.sin(((t - 0.32) / 0.4) * Math.PI) * 4);
+          } else {
+            if (!anim.landed) { anim.landed = true; kickStageSpring(who, 0.24, 0); }
+            imgName = 'fish_happy';
+            if (t >= 0.86 && t < 1.14) {
+              dy = -Math.round(Math.sin(((t - 0.86) / 0.28) * Math.PI) * 2);
+            } else if (t >= 1.14 && !anim.bounce2) {
+              anim.bounce2 = true;
+              kickStageSpring(who, 0.14, 0);
+            }
+            const specs = [
+              [0.62, 23, false, -1],
+              [0.86, 22, true, -1],
+              [1.1, 23, false, -1],
+            ];
+            for (const [d0, x0, big, dxSpan] of specs) {
+              const bt = t - d0;
+              if (bt >= 0 && bt < 0.9) {
+                const k = bt / 0.9;
+                bubbles.push({ x: x0 + Math.round(k * dxSpan), y: 21 - Math.round(k * 10), big, a: Math.max(0, 1 - Math.max(0, k - 0.6) / 0.4) });
+              }
+            }
+          }
+        }
       } else if (anim.kind === 'poke') {
         if (isCrow) {
           // 照小屋点击乌鸦动画，先 Q 弹压扁回弹，歪头冒爱心再回正。
@@ -207,15 +260,18 @@
           } else {
             if (!anim.landed) { anim.landed = true; kickStageSpring(who, 0.26, 0); }
             imgName = 'fish_happy';
-            const delays = [0.68, 0.93, 1.18];
-            delays.forEach((d0, idx) => {
+            const specs = [
+              [0.66, 23, false, -1],
+              [0.9, 22, true, -1],
+              [1.14, 23, false, -1],
+            ];
+            for (const [d0, x0, big, dxSpan] of specs) {
               const bt = t - d0;
-              if (bt >= 0 && bt < 0.85) {
-                const bx = 23 - Math.round(bt * 2);
-                const by = 22 - Math.round(bt * 10);
-                bubbles.push({ x: bx, y: by, big: idx === 1, a: Math.max(0, 1 - bt / 0.85) });
+              if (bt >= 0 && bt < 0.9) {
+                const k = bt / 0.9;
+                bubbles.push({ x: x0 + Math.round(k * dxSpan), y: 22 - Math.round(k * 10), big, a: Math.max(0, 1 - Math.max(0, k - 0.6) / 0.4) });
               }
-            });
+            }
           }
         }
       }
@@ -273,9 +329,12 @@
       const airCv = Nest.hats.sprite(st.dropHat.hatId, isCrow ? 'crowAir' : 'fishAir');
       if (airCv) sctx.drawImage(airCv, Math.round(ax) - 8, topY - 5 + st.dropHat.dy);
     } else if (wornHat) {
-      const cv = Nest.hats.sprite(wornHat, isCrow ? 'crow' : 'fish');
-      const hdx = isCrow && (st.imgName === 'crow_tilt' || st.imgName === 'crow_puzzled') ? 1 : 0;
-      const hdy = isCrow && (st.imgName === 'crow_tilt' || st.imgName === 'crow_puzzled') ? -4 : -5;
+      const isPreen = isCrow && (st.imgName === 'crow_preen' || st.imgName === 'crow_preen2');
+      const variant = isCrow ? (isPreen ? 'crowPre' : 'crow') : 'fish';
+      const cv = Nest.hats.sprite(wornHat, variant);
+      const tiltLike = isCrow && (st.imgName === 'crow_tilt' || st.imgName === 'crow_puzzled' || st.imgName === 'crow_lean');
+      const hdx = st.imgName === 'crow_mid' ? -1 : tiltLike ? 1 : 0;
+      const hdy = st.imgName === 'crow_preen2' || tiltLike ? -4 : -5;
       if (cv) {
         sctx.save();
         if (st.flip) {
@@ -301,8 +360,8 @@
     }
     for (const b of st.bubbles) {
       sctx.globalAlpha = b.a;
-      sctx.fillStyle = '#CFEFFF';
-      sctx.fillRect(b.x, b.y, b.big ? 2 : 1, b.big ? 2 : 1);
+      if (b.big) Nest.drawRows(sctx, ['oo', 'oh'], { o: '#8CCBE6', h: '#E8F7FF' }, b.x, b.y);
+      else { sctx.fillStyle = '#CFEFFF'; sctx.fillRect(b.x, b.y, 1, 1); }
     }
     sctx.globalAlpha = 1;
   }
@@ -329,7 +388,7 @@
   }
 
   function updateHeader() {
-    wTitle.textContent = drag && drag.from !== 'slot' ? '松手放回衣柜' : '衣柜';
+    wTitle.textContent = drag && drag.from !== 'slot' ? '松手收回衣柜' : '衣柜';
     const ch = Nest.hats.get(Nest.crow);
     const fh = Nest.hats.get(Nest.fish);
     if (ch && fh) ui.setTag(wState, '两只都戴着', '');
@@ -372,7 +431,7 @@
         cv.getContext('2d').drawImage(ic, 0, 0);
         cell.appendChild(cv);
       }
-      ui.bindHoverTip(cell, `${hat.name}  拖到乌鸦或小鱼头顶上方松手就会自动落下戴上，摘下时要抓头上的帽子拖回格子。`);
+      ui.bindHoverTip(cell, `${hat.name}，拖到头顶上方松手就戴上，摘的时候抓帽子拖回格子。`);
       cell.addEventListener('pointerdown', (ev) => {
         if (ev.button !== 0 || drag || pendingGrab) return;
         ev.preventDefault();
@@ -596,16 +655,19 @@
   }, allowOutside);
 
   ui.registerTips({
-    wHeadRow: '给乌鸦和小鱼挑帽子，拖到头顶上方松手就会自动落下戴上，摘下时抓帽子拖回格子。',
-    wStageBox: '点两只可以逗他们玩，戴着帽子时把鼠标挪到帽子上拖回右边就能摘下。',
-    wPrev: '看上一页帽子。',
-    wNext: '看下一页帽子。',
+    wHeadRow: '挑顶帽子拖到头顶松手就戴上了，不想戴抓帽子拖回格子。',
+    wStageBox: '点身子会搭理你，想摘帽子直接抓头顶往右边拖。',
+    wPrev: '上一页。',
+    wNext: '下一页。',
   });
 
   bWardrobe.onclick = () => {
     if (!ui.toggleHome(panel)) return;
     lastStageClock = Nest.clock || 0;
+    playAnim(Nest.fish, 'greet');
+    playAnim(Nest.crow, 'greet');
     renderGrid();
+    drawStage();
   };
 
   Nest.hats.onChange(() => {

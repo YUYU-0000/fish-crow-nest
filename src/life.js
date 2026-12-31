@@ -262,7 +262,7 @@
     if (c.night.pulled) { c.night.pulled = false; Nest.wake.afterPull(c); return true; }
     if (life.sleepy(c)) { toBed(c); return true; }
     if (alert.drowsy(c)) { Nest.wake.decide(c); return true; }
-    return watchOver(c) || Nest.chores.daytime(c) || Nest.props.decide(c) || Nest.shineActs.decide(c) ||
+    return watchOver(c) || Nest.chores.daytime(c) || Nest.feed?.decide?.(c) || Nest.props.decide(c) || Nest.shineActs.decide(c) ||
       Nest.acts.idleAction(c) || nestTime(c);
   };
 

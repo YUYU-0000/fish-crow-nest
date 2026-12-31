@@ -188,11 +188,11 @@
   }
 
   function botBoxTip(st) {
-    if (!st || !st.configured) return '还没绑定本机机器人目录，点下面选择目录选好就能用。';
+    if (!st || !st.configured) return '还没选本机机器人目录，点下面选好就能用。';
     const c = st.counts || { reply: 0, mention: 0, ignore: 0 };
     const chSummary = `频道对话 ${c.reply} 个，仅@ ${c.mention} 个，不响 ${c.ignore} 个。`;
     const sc = st.schedule;
-    if (!st.running || !sc) return `机器人目前停着，${chSummary}`;
+    if (!st.running || !sc) return `机器人停着，${chSummary}`;
 
     const now = Date.now();
     const proOn = sc.proactiveEnabled !== false;
@@ -201,31 +201,31 @@
     if (fuOn && Number.isFinite(fuMs) && fuMs > now - 15000) {
       const kind = sc.followupSource === 'manual' ? '自主追发' : '聊天短追问';
       const where = sc.followupChannel ? `#${sc.followupChannel} ` : '';
-      return `排着 ${where}${kind}，到点判断是否开口，已追 ${sc.followupSent} 次。${chSummary}`;
+      return `排着 ${where}${kind}，到点看要不要开口，已追 ${sc.followupSent} 次。${chSummary}`;
     }
     const prMs = sc.proactiveNextAt ? Date.parse(sc.proactiveNextAt) : NaN;
     if (proOn && Number.isFinite(prMs) && prMs > now - 15000) {
-      return `排着主动发消息检查，到点看要不要开口，已主动未回 ${sc.proactiveSent} 次。${chSummary}`;
+      return `排着主动检查，到点看要不要找你，已主动未回 ${sc.proactiveSent} 次。${chSummary}`;
     }
-    if (!proOn && !fuOn) return `主动发消息和聊天追问现在都关着，${chSummary}`;
-    if (!proOn) return `主动发消息关着，聊天追问开着，${chSummary}`;
-    if (!fuOn) return `聊天追问关着，主动发消息开着，${chSummary}`;
-    if (sc.pauseMode) return `主动检查暂时收着等条件恢复，${chSummary}`;
-    return `等有新对话就会自动排下次检查时间，${chSummary}`;
+    if (!proOn && !fuOn) return `主动和追问现在都关着，${chSummary}`;
+    if (!proOn) return `主动关着，追问开着，${chSummary}`;
+    if (!fuOn) return `追问关着，主动开着，${chSummary}`;
+    if (sc.pauseMode) return `主动先收着，等你回话再恢复，${chSummary}`;
+    return `聊完新一句就会自己排下次时间，${chSummary}`;
   }
 
   function botProNextTip(st) {
     const sc = st && st.schedule;
-    if (!st || !st.configured) return '还没绑定本地机器人目录，选好目录就能开关主动和追问。';
+    if (!st || !st.configured) return '还没选机器人目录，选好才能开关主动和追问。';
     const proOn = !sc || sc.proactiveEnabled !== false;
     const fuOn = !sc || sc.followupEnabled !== false;
-    return `主动发消息目前${proOn ? '开着' : '关着'}，聊天追问目前${fuOn ? '开着' : '关着'}，点右边两个按钮可分别开关。`;
+    return `主动现在${proOn ? '开着' : '关着'}，追问${fuOn ? '开着' : '关着'}，点右边两个键分开管。`;
   }
 
   function botUsageHeadTip(st) {
     const u = st && st.usage;
     if (!u || (!u.windowTurns && !u.overallTurns)) {
-      return '还没记到用量，在 Discord 发一条消息后就会记下缓存命中和消耗。';
+      return '还没记到用量，在 Discord 聊一句就会记下来。';
     }
     const winPart = u.windowTurns
       ? `本窗 ${u.windowTurns} 轮均命中 ${u.avgHitPct}%，累计 ${fmtTokens(u.windowTotal)}，`
@@ -236,35 +236,35 @@
   ui.registerTips({
     botBox: () => botBoxTip(lastBot),
     bToggle: () => (lastBot && lastBot.running
-      ? '把正在跑的机器人停掉，不占后台也不再回复。'
-      : '在后台拉起机器人，稍等几秒就会上线。'),
-    bPrev: '看上一页机器人功能模块。',
-    bNext: '看下一页机器人功能模块。',
-    bRefresh: '立刻重查一次机器人运行状态和记录。',
+      ? '先把机器人停下来，不占后台也不再回消息。'
+      : '在后台把机器人拉起来，等几秒就上线。'),
+    bPrev: '上一页。',
+    bNext: '下一页。',
+    bRefresh: '马上重查一遍状态。',
     bpNext: () => botProNextTip(lastBot),
     bpTogPro: () => (lastBot && lastBot.schedule && lastBot.schedule.proactiveEnabled === false
-      ? '隔很久没聊主动找你的功能现在关着，点一下打开，不影响聊天短追问。'
-      : '亮金色时，隔很久没聊会自动找你发消息，点一下关掉，和 Discord 里的 /主动 同步。'),
+      ? '久没聊主动找你现在关着，点一下打开，不影响短追问。'
+      : '亮着时久没聊我会主动找你，点一下关掉，跟 Discord 里 /主动 同步。'),
     bpTogFu: () => (lastBot && lastBot.schedule && lastBot.schedule.followupEnabled === false
-      ? '聊着聊着突然没声时的短追问现在关着，点一下打开，不影响主动发消息。'
-      : '亮金色时，聊一半没声了会隔一会儿追问一句，点一下关掉。'),
-    bpPrev: '看上一页触发记录。',
-    bpNextPg: '看下一页触发记录。',
-    bpRefresh: '立刻刷新一次追问和主动记录。',
-    bpBack: '退回机器人主页。',
+      ? '聊一半没声时的短追问现在关着，点一下打开，不影响主动找你。'
+      : '亮着时你聊一半没声了我会隔会儿追一句，点一下关掉。'),
+    bpPrev: '上一页。',
+    bpNextPg: '下一页。',
+    bpRefresh: '马上刷一遍记录。',
+    bpBack: '回机器人主页。',
     buHeadRow: () => botUsageHeadTip(lastBot),
-    buPrev: '看上一页缓存与消耗记录。',
-    buNext: '看下一页缓存与消耗记录。',
-    buRefresh: '立刻刷新一次缓存和 token 记录。',
-    buBack: '退回机器人主页。',
-    bcPrev: '看上一页频道。',
-    bcNext: '看下一页频道。',
+    buPrev: '上一页。',
+    buNext: '下一页。',
+    buRefresh: '马上刷一遍消耗。',
+    buBack: '回机器人主页。',
+    bcPrev: '上一页。',
+    bcNext: '下一页。',
     bcDef: () => (lastBot && lastBot.defaultMode === 'mention'
-      ? '新开的未设置频道默认仅@才回，点这里切换默认规则。'
+      ? '新频道默认只 @ 才回，点这换默认。'
       : lastBot && lastBot.defaultMode === 'reply'
-        ? '新开的未设置频道默认直接回复，点这里切换默认规则。'
-        : '新开的未设置频道默认不响应，点这里切换默认规则。'),
-    bcBack: '退回机器人主页。',
+        ? '新频道默认直接回，点这换默认。'
+        : '新频道默认先不响，点这换默认。'),
+    bcBack: '回机器人主页。',
   });
 
   function formatProactiveEvent(ev) {
@@ -467,7 +467,7 @@
         titleCls: '',
         subCls: '',
         disabled: !cfg,
-        tip: '管理服务器各文字频道的回复权限，点一下切换，改完立刻生效。',
+        tip: '管每个文字频道回不回话，点一下切，改完立刻生效。',
         click: () => openBotSub(botCh, () => { chPage = 0; renderBotChannels(); }),
       },
       {
@@ -476,7 +476,7 @@
         titleCls: sched.tileAlert ? 'alert' : cfg ? 'gold' : '',
         subCls: sched.tileSubCls,
         disabled: !cfg,
-        tip: '分别开关主动发消息和聊天追问，也能看下次时间和最近触发记录。',
+        tip: '分开开关主动找你和聊一半追问，也能看下次时间和记录。',
         click: () => openBotSub(botPro, () => { bpPage = 0; renderBotProactive(); }),
       },
       {
@@ -485,7 +485,7 @@
         titleCls: hitCls === 'alert' ? 'alert' : lt ? 'gold' : '',
         subCls: hitCls,
         disabled: !cfg,
-        tip: '看每轮消息的真实缓存命中率和 token 消耗，掉缓存会变红提醒。',
+        tip: '看每轮缓存命中和 token 消耗，掉缓存会变红提醒。',
         click: () => openBotSub(botUse, () => { buPage = 0; renderBotUsage(); }),
       },
       {
@@ -494,7 +494,7 @@
         titleCls: '',
         subCls: '',
         disabled: !cfg || botBusyRestart || botBusyToggle,
-        tip: '把机器人关了再重新拉起来，不会重开聊天窗口也不丢缓存。',
+        tip: '关了再拉起来，不重开聊天窗也不丢缓存。',
         click: doBotRestart,
       },
     ];
@@ -505,7 +505,7 @@
         titleCls: 'gold',
         subCls: '',
         disabled: false,
-        tip: '没自动找到本机机器人文件夹，点这里手动选一下。',
+        tip: '没自动找到机器人文件夹，点这手动选一下。',
         click: doBotPickDir,
       });
     }

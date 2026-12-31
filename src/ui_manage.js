@@ -38,16 +38,16 @@
   });
 
   ui.registerTips({
-    mHeadRow: '这里看小窝当前版本，也能管置顶，开机自启，查更新和退出。',
-    pPin: '亮金色时小窝一直浮在最上层，不会被挡住。',
-    pAuto: '亮金色时开机自动打开小窝，不用每次手点。',
-    pUpdate: '去仓库查有没有新版小窝，有的话自动下完重开。',
-    pQuit: '先把小窝关掉，放心，不会把你电脑网络锁住。',
-    logHeadRow: '小窝平时记下的报错或卡住记录，空的就是两只好好的。',
-    logPrev: '看上一页记录。',
-    logNext: '看下一页记录。',
-    logCopy: '把这些记录复制到剪贴板，方便发给我排查。',
-    logClear: '点两下确认清空当前记下的小毛病。',
+    mHeadRow: '版本，置顶，自启和更新都在这。',
+    pPin: '亮着就一直浮在最上面，省得被别的窗口盖住。',
+    pAuto: '亮着就随电脑自己打开，不用你每次手点。',
+    pUpdate: '查查仓库有没有新版，有就下完自己重开。',
+    pQuit: '先关掉小窝，放心，不会把你网锁住。',
+    logHeadRow: '出岔子或者卡住会记在这，空的就说明两只都好好的。',
+    logPrev: '上一页。',
+    logNext: '下一页。',
+    logCopy: '复制出来发我，我来查。',
+    logClear: '点两下清掉旧记录。',
   });
 
   function renderManageInfo() {
@@ -119,10 +119,10 @@
         if (r.latest) setTimeout(() => { pUpdate.textContent = '检查更新'; pUpdate.disabled = false; }, 2200);
         return;
       }
-      ui.showNote(`没更上，${(r && r.msg) || '请稍后再试'}，点这里关掉。`);
+      ui.showNote(`没更上，${(r && r.msg) || '待会儿再试'}，点这关掉。`);
     } catch (e) {
       Nest.log.error(e);
-      ui.showNote('没更上，检查更新时出了错，点这里关掉。');
+      ui.showNote('没更上，查更新出了岔子，点这关掉。');
     }
     pUpdate.textContent = '没更上';
     setTimeout(() => { pUpdate.textContent = '检查更新'; pUpdate.disabled = false; }, 3000);
@@ -142,7 +142,7 @@
       body.textContent = r.text;
       row.append(head, body);
       return row;
-    }) : [Object.assign(document.createElement('div'), { className: 'logRow empty', textContent: '没有记录，两只都好好的' })]));
+    }) : [Object.assign(document.createElement('div'), { className: 'logRow empty', textContent: '没出过岔子，两只都好好的' })]));
     ui.refreshTip();
   }
 

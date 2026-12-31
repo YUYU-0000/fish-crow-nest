@@ -108,7 +108,7 @@
           { d: 0.4, img: null, dx: 0 },
         ]),
         peck, up, peck, up, peck, up, peck,
-        { d: 0.9, img: 'fish_happy', dy: 0, kick: -1.4, on: (w) => { w.ateAt = Nest.clock; Nest.fx.heart(w.x - 2, w.y - 14); } },
+        { d: 0.9, img: 'fish_happy', dy: 0, kick: -1.4, on: (w) => { w.ateAt = Nest.clock; Nest.feed?.eat?.(w, 22); Nest.fx.heart(w.x - 2, w.y - 14); } },
       ], { floor: true }, (w) => w.idle());
     });
   }
@@ -151,7 +151,8 @@
 
   Nest.props.fishDecide = (f) => {
     const food = byId('fishfood');
-    if ((food.on === 'stand' || food.on === 'floor') && chance(0.06)) { fishEat(f); return true; }
+    const eatP = Nest.feed?.isFull?.(f) ? 0 : Nest.feed?.isHungry?.(f) ? 0.18 : 0.06;
+    if (eatP > 0 && (food.on === 'stand' || food.on === 'floor') && chance(eatP)) { fishEat(f); return true; }
     const toys = items.filter((p) => p.on === 'floor' && !p.slide);
     if (toys.length && chance(0.25)) { fishPlay(f, toys[Math.floor(Math.random() * toys.length)]); return true; }
     return false;

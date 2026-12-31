@@ -325,6 +325,13 @@ for name, im in HOP_['make']().items():
     im.save(os.path.join(OUT, name + '.png'))
 
 
+# 饿值互动新图，包含乌鸦扭头不吃和单颗浆果。
+FEED_ = {'__name__': 'feed'}
+exec(open('feed.py').read(), FEED_)
+for name, im in FEED_['make']().items():
+    im.save(os.path.join(OUT, name + '.png'))
+
+
 # 能拿起来的小物件，导出成代码给灯光模块逐格上色。
 P_ = {'__name__': 'props'}
 exec(open('props.py').read(), P_)

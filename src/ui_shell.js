@@ -80,6 +80,20 @@
       ],
       pal: { o: '#2a1a10', F: '#f6e7d2', S: '#ffcf4a' },
     },
+    bHealth: {
+      rows: [
+        '....oooo.',
+        '...oFFSSo',
+        '..oFFSFFo',
+        '.oFFSFFo.',
+        '.oFSFFo..',
+        '..oFFo...',
+        '.o.oo....',
+        'o........',
+        '.........',
+      ],
+      pal: { o: '#2a1a10', F: '#f6e7d2', S: '#ffcf4a' },
+    },
     bFold: {
       rows: [
         '...o.',
@@ -141,7 +155,7 @@
       if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
       if (btn) btn.classList.remove('dragSlot');
       if (!active) return;
-      clearCustomTip('上下拖动调换侧边栏顺序，松手保存。');
+      clearCustomTip('上下挪好顺序松手就行，我替你记着。');
       if (save) saveBarOrder();
       suppressBarClickUntil = performance.now() + 80;
     };
@@ -182,7 +196,7 @@
       st.ghost = ghost;
       st.btn.classList.add('dragSlot');
       try { barTop.setPointerCapture(st.pid); } catch {}
-      setCustomTip('上下拖动调换侧边栏顺序，松手保存。');
+      setCustomTip('上下挪好顺序松手就行，我替你记着。');
     };
 
     const updateBarDragPos = (st, clientY) => {
@@ -492,12 +506,13 @@
   }
 
   registerTips({
-    bNet: '看梯子连没连上，在哪个国家，也能管开机 TUN 和防断网。',
-    bLog: '看小窝记下的小毛病，空的就是两只好好的。',
-    bBot: '管本地 Discord 机器人开关，看下次追问和主动时间，也能切频道权限。',
-    bWardrobe: '打开衣柜给两只戴帽子，长按左侧按钮可上下拖动排序。',
-    bManage: '管小窝的置顶，开机自启，查更新和退出。',
-    bFold: '把左边木条收起来，鱼缸下的小柜子也会合上。',
+    bNet: '看看梯子稳不稳，连在哪边，断网防漏也归这管。',
+    bLog: '记小毛病的本子，空的就说明一切安稳。',
+    bBot: 'Discord 那边的开关，主动追问和频道权限都在这。',
+    bWardrobe: '给两只换帽子的衣柜。左边这些图标按住能自己调顺序。',
+    bHealth: '看两只饿不饿，困不困，晃屋里罐子就能喂。',
+    bManage: '置顶，开机自启，查更新和关掉小窝都在这。',
+    bFold: '把左边木条收回去，鱼缸下小柜子跟着一块合上。',
   });
 
   if (desk && desk.getSidebar) {

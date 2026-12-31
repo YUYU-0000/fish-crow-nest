@@ -27,6 +27,7 @@
     const hits = [
       Nest.shineActs.handle,
       ...(Nest.trinkets?.handle ? [Nest.trinkets.handle] : []),
+      ...(Nest.feed?.handle ? [Nest.feed.handle] : []),
       ...[...Nest.creatures].reverse(),
       Nest.props.handle,
     ].filter((h) => h.hit(x, y));
@@ -180,6 +181,7 @@
     Nest.shineActs.update(dt);
     Nest.props.update(dt);
     Nest.trinkets?.update?.(dt);
+    Nest.feed?.update?.(dt);
     Nest.runTimers();
     Nest.meet.update(dt);
     Nest.actsMore?.update?.(dt);
@@ -192,6 +194,7 @@
     Nest.props.drawCarried?.(ctx, who);
     Nest.shineActs.drawCarried?.(ctx, who);
     Nest.trinkets?.drawCarried?.(ctx, who);
+    Nest.feed?.drawCarried?.(ctx, who);
   }
 
   function creatureDepth(c) {
@@ -205,6 +208,7 @@
     Nest.hatActs?.drawBack?.(ctx);
     Nest.props.draw(ctx, 'back');
     Nest.shineActs.draw(ctx, 'back');
+    Nest.feed?.draw?.(ctx, 'back');
     const nest = Nest.creatures.filter((c) => c.inNest());
     const ground = Nest.creatures.filter((c) => !c.inNest() && c.state !== 'held');
     const held = Nest.creatures.filter((c) => !c.inNest() && c.state === 'held');
@@ -223,6 +227,9 @@
     for (const tr of Nest.trinkets?.floorItems?.() || []) {
       layers.push({ y: tr.y + 0.5, draw: () => Nest.trinkets.drawOne(ctx, tr) });
     }
+    for (const fd of Nest.feed?.floorItems?.() || []) {
+      layers.push({ y: fd.y + 0.5, draw: () => Nest.feed.drawOne(ctx, fd) });
+    }
     for (const item of Nest.props.floorItems?.() || []) {
       layers.push({ y: item.y, draw: () => Nest.props.drawOne(ctx, item) });
     }
@@ -235,9 +242,11 @@
     Nest.props.draw(ctx, 'front');
     Nest.shineActs.draw(ctx, 'front');
     Nest.trinkets?.drawFront?.(ctx);
+    Nest.feed?.draw?.(ctx, 'front');
     Nest.hatActs?.drawFront?.(ctx);
     Nest.fx.draw(ctx);
     Nest.wardrobe?.draw?.();
+    Nest.healthUi?.draw?.();
   }
 
   Nest.loadAll().then(() => {

@@ -12,6 +12,7 @@ window.Nest = {};
     'held_crow', 'held_fish',
     'crow_drowsy', 'crow_tuck', 'crow_walk_drowsy', 'fish_drowsy', 'fish_cry', 'fish_cry_back', 'fish_hungry', 'fish_wilt',
     'crow_hop', 'crow_hop_drowsy', 'fish_hop', 'fish_hop_drowsy',
+    'crow_snub', 'berry_one',
   ];
   for (const t of TIMES) {
     for (const c of ['open', 'closed']) {

@@ -30,6 +30,7 @@
     };
     const up = { d: 0.3, img: null, dy: 0 };
     const afterMeal = (w) => {
+      Nest.feed?.eat?.(w, 22);
       if (!free(p)) return backDown(w);
       const r = Math.random();
       const how = Nest.forced('afterMeal', () => (r < 0.7 ? 'close' : r < 0.85 ? 'forget' : 'leave'));
@@ -165,7 +166,8 @@
       closeJar(c, jarOf(lid), backDown);
       return true;
     }
-    if (Nest.fish.state === 'swim' && chance(0.16)) {
+    const fishFeedP = Nest.feed?.isHungry?.(Nest.fish) ? 0.42 : Nest.feed?.isFull?.(Nest.fish) ? 0.04 : 0.16;
+    if (Nest.fish.state === 'swim' && chance(fishFeedP)) {
       if (chance(0.5) && Nest.actsMore?.feedFishBeg?.(c)) return true;
       if (crowFeed(c)) return true;
     }
@@ -197,7 +199,8 @@
       inspect(c);
       return true;
     }
-    if (chance(0.04) && snack(c)) return true;
+    const snackP = Nest.feed?.isFull?.(c) ? 0 : Nest.feed?.isHungry?.(c) ? 0.18 : 0.04;
+    if (snackP > 0 && chance(snackP) && snack(c)) return true;
     return false;
   };
 

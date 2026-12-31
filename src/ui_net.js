@@ -39,63 +39,63 @@
   }
 
   function netBoxTip(st) {
-    if (!st) return '正在查梯子连没连上，在哪个国家和 TUN 状态。';
+    if (!st) return '正在查梯子和出口在哪边。';
     if (st.blocked) {
       return st.mode === 'global'
-        ? '现在全电脑已暂停联网防裸连，点底下恢复就会松开。'
-        : '现在已按住 Antigravity，Discord，Chrome 和 Edge 防裸连，点底下恢复就会松开。';
+        ? '全电脑的网先按住了，防裸连，点底下恢复就松开。'
+        : '先帮你把 Antigravity，Discord，Chrome 和 Edge 按住了，防裸连，点底下恢复就松开。';
     }
     if (!st.proxyUp) {
       return st.guardInstalled
-        ? '梯子现在断着，点底下拉起重开，或点断网手动按住。'
-        : '梯子现在断着，去程序与授权放行一次后，断梯子会自动护着。';
+        ? '梯子断着，点底下拉起，或者点断网先按住。'
+        : '梯子断着，去程序与授权放行一次，以后断梯子我这边直接帮你按住。';
     }
     const place = st.countryName || st.country || '未知地区';
     const proxyLabel = st.activeProxyName || st.proxyName || '梯子';
     const tunPart = st.tunConflict
-      ? '同时开了两个 TUN，容易互相打架卡顿，先关掉一个代理'
-      : (st.tunUp ? 'TUN 已经开好' : 'TUN 还没开');
+      ? '两个 TUN 同时开着会打架，先关掉一个代理'
+      : (st.tunUp ? 'TUN 开着' : 'TUN 还没开');
     if (st.heart === 'drift') {
-      return `现在用${proxyLabel}连在${place}，偏离了锁定的${st.expectedName || st.expectedCountry}，${tunPart}。`;
+      return `现在用${proxyLabel}连在${place}，跑偏出锁着的${st.expectedName || st.expectedCountry}了，${tunPart}。`;
     }
-    return `${proxyLabel}连着${place}，${tunPart}。`;
+    return `${proxyLabel}连在${place}，${tunPart}。`;
   }
 
   ui.registerTips({
     netBox: () => netBoxTip(lastNet),
-    nBoot: '点进去管开机拉梯子和开机开 TUN 两个开关。',
-    nGuard: '点进去管梯子崩掉时自动防漏和拦截范围。',
+    nBoot: '开机自动拉梯子和开 TUN 都在里头设。',
+    nGuard: '梯子突然断了要不要自动按住网，还有拦哪些软件。',
     nLock: () => (lastNet && lastNet.expectedCountry
-      ? `现在盯着${lastNet.expectedName || lastNet.expectedCountry}，梯子跳去别的国家时墙上爱心会变蓝，点一下取消。`
-      : '现在不限地区，点一下就能锁住当前连着的国家。'),
+      ? `现在盯着${lastNet.expectedName || lastNet.expectedCountry}，跑去别的地区墙上爱心就变蓝，点一下取消。`
+      : '现在不限地区，点一下就能把当前连着的国家锁住。'),
     nSetup: () => (lastNet && lastNet.guardInstalled
-      ? '点进去看梯子软件位置和免弹窗管理员授权状态。'
-      : '还没做免弹窗授权，点进去同意一次，以后防漏和开机开 TUN 就不弹窗。'),
-    nRefresh: '立刻重查一次梯子连没连上，在哪个国家和 TUN 状态。',
+      ? '梯子软件路径和免弹窗授权都在里头。'
+      : '还没放行管理员授权，进去点一次，以后防漏和开 TUN 都不弹窗。'),
+    nRefresh: '马上重新查一遍梯子和地区。',
     nLaunch: () => (lastNet && lastNet.proxyUp && !lastNet.tunUp && lastNet.config && lastNet.config.autoTun !== false
-      ? '梯子开着但没开 TUN，点一下用管理员重开并把 TUN 拉起来。'
-      : '梯子没开时点一下拉起，开着 TUN 开关会免弹窗直接带上 TUN。'),
+      ? '梯子开着但 TUN 没起来，点一下直接带 TUN 重开。'
+      : '梯子没开就点这拉起，开着 TUN 开关会免弹窗一起带上。'),
     nKill: () => (lastNet && lastNet.blocked
-      ? '现在正按暂停防裸连，点一下松开就能正常上网。'
+      ? '正按着防裸连呢，点一下松开就能上网。'
       : lastNet && lastNet.mode === 'global'
-        ? '应急手动暂停全电脑联网，连 QQ 也会一起停，平时不用碰。'
-        : '应急手动暂停 Antigravity，Discord，Chrome 和 Edge 联网，QQ 不断，平时不用碰。'),
-    nbHeadRow: '这里管开电脑打开小窝时怎么自动拉起梯子。',
-    nbAuto: '亮金色时，开小窝若梯子没开，顺手帮你自动打开。',
-    nbTun: '亮金色时，开机拉梯子顺手用管理员打开 TUN 且不弹确认框，关掉则只开普通代理。',
-    nbBack: '退回代理主页。',
-    ngHeadRow: '这里管梯子突然崩掉时要不要自动暂停联网。',
-    ngSwitch: '亮金色时，梯子断了自动暂停联网防裸连，梯子连回来自己松开。',
+        ? '应急把全电脑网先按住，连 QQ 也会停，平时别乱点。'
+        : '应急先按住 Antigravity，Discord，Chrome 和 Edge，QQ 不断，平时不用碰。'),
+    nbHeadRow: '开机打开小窝时怎么帮你拉梯子，在这定。',
+    nbAuto: '亮着时开小窝顺手帮你把没开的梯子拉起来。',
+    nbTun: '亮着时开机顺手免弹窗把 TUN 打开，关了就只开普通代理。',
+    nbBack: '回代理主页。',
+    ngHeadRow: '梯子突然崩掉时要不要自动按住网防裸连。',
+    ngSwitch: '亮着时梯子一断就自动按住网，连回来自己松开。',
     ngMode: () => (lastNet && lastNet.mode === 'global'
-      ? '全局模式会在梯子断时全电脑断网，连 QQ 也停，点一下切回精准。'
-      : '精准模式只在梯子断时停 Antigravity，Discord，Chrome 和 Edge，QQ 不断，点一下切全局。'),
-    ngBack: '退回代理主页。',
-    nsExeRow: '默认开机拉起的梯子，平时 v2rayN 和 Clash Verge 都会自动盯着，想换默认程序再点选档。',
-    nsPick: '默认开机拉起的梯子，平时 v2rayN 和 Clash Verge 都会自动盯着，想换默认程序再点选档。',
+      ? '全局会在梯子断时全电脑停网，连 QQ 也停，点一下切回精准。'
+      : '精准只在梯子断时停 Antigravity，Discord，Chrome 和 Edge，QQ 不断，点一下切全局。'),
+    ngBack: '回代理主页。',
+    nsExeRow: '开机默认拉起的梯子，平时 v2rayN 和 Clash Verge 我都会盯着，想换默认再选档。',
+    nsPick: '开机默认拉起的梯子，平时 v2rayN 和 Clash Verge 我都会盯着，想换默认再选档。',
     nsAuth: () => (lastNet && lastNet.guardInstalled
-      ? '已经放行好了，以后断网防漏和开机开 TUN 都不会再弹确认框。'
-      : '点一下同意一次管理员授权，以后防漏和开机自动开 TUN 都免弹窗。'),
-    nsBack: '退回代理主页。',
+      ? '早就放行好了，以后防漏和开 TUN 都不会弹确认框。'
+      : '点一下同意一次授权，省得以后老弹确认框。'),
+    nsBack: '回代理主页。',
   });
 
   function renderNetState(st) {

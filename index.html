@@ -15,6 +15,7 @@
           <button id="bNet" class="barBtn"><canvas width="9" height="9"></canvas></button>
           <button id="bBot" class="barBtn"><canvas width="9" height="9"></canvas></button>
           <button id="bWardrobe" class="barBtn"><canvas width="9" height="9"></canvas></button>
+          <button id="bHealth" class="barBtn"><canvas width="9" height="9"></canvas></button>
           <button id="bLog" class="barBtn"><canvas width="9" height="9"></canvas></button>
           <button id="bManage" class="barBtn"><canvas width="9" height="9"></canvas></button>
         </div>
@@ -42,10 +43,56 @@
           </div>
         </div>
       </div>
+      <div id="health" class="panel" hidden>
+        <div id="hHeadRow" class="cfgRow">
+          <span class="botStatus">两只状态</span>
+          <span id="hSummary" class="bpTag dim">都挺好</span>
+        </div>
+        <div id="hList" class="hList">
+          <div id="hCardFish" class="hCard">
+            <div class="hAvatar"><canvas id="hAvFish" width="22" height="22"></canvas></div>
+            <div class="hInfo">
+              <div class="hTop">
+                <span class="hName">小鱼</span>
+                <span id="hFishTag" class="bpTag dim">不饿</span>
+              </div>
+              <div class="hRow">
+                <span class="hLab">饱食</span>
+                <div class="hBar"><div id="hFishFeedBar" class="hFill"></div></div>
+                <span id="hFishFeedNum" class="hNum">82</span>
+              </div>
+              <div class="hRow">
+                <span class="hLab">清醒</span>
+                <div class="hBar"><div id="hFishWakeBar" class="hFill sky"></div></div>
+                <span id="hFishWakeNum" class="hNum sky">90</span>
+              </div>
+            </div>
+          </div>
+          <div id="hCardCrow" class="hCard">
+            <div class="hAvatar"><canvas id="hAvCrow" width="22" height="22"></canvas></div>
+            <div class="hInfo">
+              <div class="hTop">
+                <span class="hName">乌鸦</span>
+                <span id="hCrowTag" class="bpTag dim">吃饱了</span>
+              </div>
+              <div class="hRow">
+                <span class="hLab">饱食</span>
+                <div class="hBar"><div id="hCrowFeedBar" class="hFill"></div></div>
+                <span id="hCrowFeedNum" class="hNum">85</span>
+              </div>
+              <div class="hRow">
+                <span class="hLab">清醒</span>
+                <div class="hBar"><div id="hCrowWakeBar" class="hFill sky"></div></div>
+                <span id="hCrowWakeNum" class="hNum sky">90</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
       <div id="manage" class="panel" hidden>
         <div id="mHeadRow" class="cfgRow">
           <span id="mHead" class="botStatus">桌面小窝</span>
-          <span id="mVer" class="bpTag dim">v0.2.31</span>
+          <span id="mVer" class="bpTag dim">v0.2.32</span>
         </div>
         <div class="tileGrid">
           <button id="pPin" class="botTile">
@@ -226,6 +273,7 @@
   <script src="src/props_crow_life.js"></script>
   <script src="src/props_fish.js"></script>
   <script src="src/trinkets.js"></script>
+  <script src="src/feed.js"></script>
   <script src="src/acts_more.js"></script>
   <script src="src/hat_acts.js"></script>
   <script src="src/ui_shell.js"></script>
@@ -233,6 +281,7 @@
   <script src="src/ui_bot.js"></script>
   <script src="src/ui_manage.js"></script>
   <script src="src/ui_wardrobe.js"></script>
+  <script src="src/ui_health.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>

@@ -301,6 +301,7 @@
     }], { water: true }, (w) => {
       if (!fed) { w.setState('swim'); w.swimFor = rnd(2, 4); return; }
       w.ateAt = Nest.clock;
+      Nest.feed?.eat?.(w, 24);
       seq(w, [
         {
           d: 1.5, img: 'fish_sly',
