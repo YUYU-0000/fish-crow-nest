@@ -128,18 +128,14 @@
 
   // 存今晚和昨晚醒过几次，还有白天被丢的分。
   const SAVE_KEY = 'nest.life';
-  const store = (() => { try { return window.localStorage; } catch { return null; } })();
-  const saved = (() => { try { return JSON.parse(store && store.getItem(SAVE_KEY)) || {}; } catch { return {}; } })();
+  const saved = Nest.store.get(SAVE_KEY, {}) || {};
   function save() {
-    if (!store) return;
     const counts = (c) => { const p = plan.get(c); return { wakes: p.wakes, own: p.own, pulls: p.pulls }; };
-    try {
-      store.setItem(SAVE_KEY, JSON.stringify({
-        day, at: Date.now(),
-        crow: counts(Nest.crow), fish: counts(Nest.fish),
-        romp: { crow: Nest.crow.romp || 0, fish: Nest.fish.romp || 0 },
-      }));
-    } catch {}
+    Nest.store.set(SAVE_KEY, {
+      day, at: Date.now(),
+      crow: counts(Nest.crow), fish: counts(Nest.fish),
+      romp: { crow: Nest.crow.romp || 0, fish: Nest.fish.romp || 0 },
+    });
   }
 
   const plan = new Map();

@@ -2,11 +2,12 @@
 (() => {
   const { rnd, clamp, drawRows } = Nest;
   const seq = (...a) => Nest.acts.seq(...a);
+  const watch = (...a) => Nest.acts.watch(...a);
   const floorPose = { floor: true };
   const waterPose = { water: true };
   const back = (w) => w.idle();
 
-  // 空中掉落或飞行的帽子，待上缸沿的双人锁，以及圣诞帽专属彩蛋用的袜子和临时亮片。
+  // 空中帽子，缸沿双人锁，以及挂袜子彩蛋的袜子和亮片状态。
   let airHat = null;
   let sockFx = null;
   let pendingRim = null;
@@ -48,8 +49,9 @@
     clearPendingRim(who);
     if (sockFx && (sockFx.crow === who || sockFx.fish === who)) sockFx = null;
   }
+  Nest.onDrop(onDrop);
 
-  // 一，戴上反应，拖到头顶或上方松手后帽子自动落下，乌鸦甩头叹气后偷偷脸红，小鱼缩一下再开心蹦两下。
+  // 一，戴上反应，松手后帽子落下，乌鸦甩头叹气再脸红，小鱼缩一下开心蹦两下。
   function wearReact(who, hatId, opts = {}) {
     if (airHat && airHat.kind === 'drop' && airHat.owner === who && airHat.hatId === hatId) return;
     const prevHat = Nest.hats.get(who);
@@ -169,7 +171,7 @@
     if (had) Nest.wardrobe?.playAnim?.(who, 'remove');
   }
 
-  // 二，扶帽子，小鱼戴着任何帽子时触发，乌鸦走近用嘴碰正她歪掉的帽子后脸红转身走开。
+  // 二，扶帽子，小鱼戴帽时乌鸦走近碰正歪掉的帽子后脸红走开。
   function hatAdjust(m, s = 1) {
     const c = Nest.crow, f = Nest.fish;
     if (!f.hat) return;
@@ -183,25 +185,20 @@
       const cs = c.x;
 
       seq(c, [
-        { d: 0.35, img: 'crow', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
-        { d: 0.12, img: 'crow_shut', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
-        { d: 0.23, img: 'crow', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
+        { d: 0.35, img: 'crow', tick: watch(fAlive) },
+        { d: 0.12, img: 'crow_shut', tick: watch(fAlive) },
+        { d: 0.23, img: 'crow', tick: watch(fAlive) },
         {
           d: 0.9, img: 'crow',
-          tick: (t, dt, w) => {
+          tick: watch(fAlive, (t, dt, w) => {
             const k = clamp(t / 0.9, 0, 1);
             w.x = cs + 10 * dir * k;
             w.pose.dy = Math.floor(t * 9) % 2 ? -1 : 0;
-            if (!fAlive()) w.act.dur = 0;
-          },
+          }),
         },
-        { d: 0.1, img: 'crow', dy: 0, tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
-        {
-          d: 0.45, img: 'crow', dx: dir,
-          on: () => { f.hatTilt = false; },
-          tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; },
-        },
-        { d: 0.35, img: 'crow', dx: 0, tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
+        { d: 0.1, img: 'crow', dy: 0, tick: watch(fAlive) },
+        { d: 0.45, img: 'crow', dx: dir, on: () => { f.hatTilt = false; }, tick: watch(fAlive) },
+        { d: 0.35, img: 'crow', dx: 0, tick: watch(fAlive) },
         {
           d: 0.7, img: 'crow', face: -dir,
           tick: (t, dt, w) => {
@@ -236,7 +233,7 @@
     });
   }
 
-  // 三，帽子飞走，仅乌鸦戴帽时触发，乌鸦一蹦帽子飞出去扣到小鱼头上，乌鸦愣住后脸红走开。
+  // 三，帽子飞走，仅乌鸦戴帽时一蹦把帽子甩到小鱼头上。
   function hatSlip(m, s = 1) {
     const c = Nest.crow, f = Nest.fish;
     if (!c.hat || f.hat) return;
@@ -330,7 +327,7 @@
     });
   }
 
-  // 四，帽尖碰碰，两只都戴帽且小鱼在缸里时触发，有尖的帽子帽尖碰乌鸦嘴，没尖的改帽檐轻碰。
+  // 四，帽尖碰碰，两只都戴帽且小鱼在缸里时帽尖或帽檐轻碰乌鸦嘴。
   function hatBoop(c, f) {
     if (!c.hat || !f.hat || f.state !== 'swim') return false;
     const B = Nest.BOWL;
@@ -421,7 +418,7 @@
     return true;
   }
 
-  // 五，圣诞帽专属彩蛋，两只都戴圣诞帽时乌鸦理毛叼出袜子挂到窗框，亮片落进鱼缸再收回翅膀。
+  // 五，圣诞帽专属彩蛋，两只都戴圣诞帽时乌鸦挂袜子到窗框并掉亮片进缸。
   function santaSock(c, f) {
     if (c.hat !== 'santa' || f.hat !== 'santa' || f.state !== 'swim' || !c.canCarry()) return false;
     const B = Nest.BOWL;
@@ -488,16 +485,16 @@
       ], waterPose, (w) => { sockFx = null; w.setState('swim'); w.swimFor = rnd(2, 4); });
 
       seq(c, [
-        { d: 0.2, img: 'crow', face: -1, tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
-        { d: 0.1, img: 'crow_shut', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
-        { d: 0.2, img: 'crow', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
-        { d: 0.3, img: 'crow_mid', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
+        { d: 0.2, img: 'crow', face: -1, tick: watch(fAlive) },
+        { d: 0.1, img: 'crow_shut', tick: watch(fAlive) },
+        { d: 0.2, img: 'crow', tick: watch(fAlive) },
+        { d: 0.3, img: 'crow_mid', tick: watch(fAlive) },
         { d: 0.8, img: 'crow_preen', tick: preenTick },
-        { d: 0.2, img: 'crow_mid', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
-        { d: 2.2, img: 'crow', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
-        { d: 1.2, img: 'crow_soft', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
-        { d: 0.6, img: 'crow', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
-        { d: 0.2, img: 'crow_mid', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
+        { d: 0.2, img: 'crow_mid', tick: watch(fAlive) },
+        { d: 2.2, img: 'crow', tick: watch(fAlive) },
+        { d: 1.2, img: 'crow_soft', tick: watch(fAlive) },
+        { d: 0.6, img: 'crow', tick: watch(fAlive) },
+        { d: 0.2, img: 'crow_mid', tick: watch(fAlive) },
         { d: 0.6, img: 'crow_preen', tick: preenTick },
         { d: 0.4, img: 'crow' },
       ], {}, (w) => { sockFx = null; w.offRim(); });
@@ -524,16 +521,7 @@
     }
   }
 
-  function drawSequin(ctx, x, y) {
-    const blink = Math.floor(Nest.clock * 6) % 2;
-    const rx = Math.round(x), ry = Math.round(y);
-    ctx.fillStyle = '#FFE27A';
-    ctx.fillRect(rx, ry, 2, 2);
-    if (blink) {
-      ctx.fillStyle = '#FFF6C8';
-      for (const [dx, dy] of [[-1, -1], [2, -1], [-1, 2], [2, 2]]) ctx.fillRect(rx + dx, ry + dy, 1, 1);
-    }
-  }
+  const drawSequin = (ctx, x, y) => Nest.fx.sequin(ctx, x, y, 6);
 
   function drawBack(ctx) {
     if (!sockFx) return;
@@ -580,7 +568,7 @@
     }
   }
 
-  // 接到 acts.js 预留的帽子筛选口子，地面碰面与缸沿看鱼按戴帽情况自动进入池子。
+  // 注册地面碰面与缸沿看鱼的帽子互动。
   Nest.meet.hatGroundPool = (m, s) => {
     const c = Nest.crow, f = Nest.fish;
     const pool = [];

@@ -1,8 +1,9 @@
 // 半夜醒着的各种醒法和下床转转，睡着被吵攒烦和起床气，还有两只一起醒着凑一块。
 // 预览可指定 leave，nudge，nudgeWake，lampOffNest，pullWake，startle，coax，back，backDelay，grumpy，grumpyKind，notice，together 和 togetherKind。
 (() => {
-  const { rnd, chance, other, roll, pick } = Nest;
+  const { rnd, chance, other, roll, pick, clamp } = Nest;
   const seq = (...a) => Nest.acts.seq(...a);
+  const watch = (...a) => Nest.acts.watch(...a);
   const life = () => Nest.life;
   const inNest = { nest: true }, ground = { floor: true };
   const pose = (c) => (c.inNest() ? inNest : ground);
@@ -256,7 +257,7 @@
     }
     if (what === 'bowl') return c.goTo(54, () => { c.face = -1; seq(c, dozeHere(c, 2), ground, rest); });
     if (what === 'stroll') {
-      const tx = Math.max(c.xMin, Math.min(c.xMax, c.x + (chance(0.5) ? 1 : -1) * rnd(12, 28)));
+      const tx = clamp(c.x + (chance(0.5) ? 1 : -1) * rnd(12, 28), c.xMin, c.xMax);
       return c.goTo(tx, () => seq(c, dozeHere(c, 1), ground, rest));
     }
     if (what === 'swim') {
@@ -329,7 +330,7 @@
       { d: 0.1, tick: still, kick: 1.2, on: dots },
       { d: 0.5, face: to, dx: to * 2, kick: -1.2 },
     ], bedPose(s), (w) => {
-      if (!w.floorBed) w.x = Math.max(n.x - 3, Math.min(n.x + 3, w.x + to * 2));
+      if (!w.floorBed) w.x = clamp(w.x + to * 2, n.x - 3, n.x + 3);
       back2sleep(w);
     });
     noticed(by);
@@ -547,29 +548,31 @@
       return join();
     }
     if (what === 'chase') return m.scenes.chase();
-    const mid = Math.max(30, Math.min(90, (c.x + f.x) / 2));
+    const mid = clamp((c.x + f.x) / 2, 30, 90);
     const side = c.x < f.x ? 1 : -1;
     m.gather(mid - 7 * side, mid + 6 * side, (cOk, fOk) => {
       c.face = side; f.face = -side;
       seq(c, [
-        { d: 0.3, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
-        { d: 0.12, kick: 1.4, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
-        { d: 0.25, img: 'crow_lean', kick: -1.4, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
-        { d: 0.22, dy: 1, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
-        { d: 0.22, dy: 0, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
-        { d: 0.22, dy: 1, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
-        { d: 0.22, dy: 0, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
-        { d: 0.22, dy: 1, on: () => { if (fOk()) Nest.fx.heart(f.x - 2, f.y - 16); }, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
+        { d: 0.3, tick: watch(fOk) },
+        { d: 0.12, kick: 1.4, tick: watch(fOk) },
+        { d: 0.25, img: 'crow_lean', kick: -1.4, tick: watch(fOk) },
+        { d: 0.22, dy: 1, tick: watch(fOk) },
+        { d: 0.22, dy: 0, tick: watch(fOk) },
+        { d: 0.22, dy: 1, tick: watch(fOk) },
+        { d: 0.22, dy: 0, tick: watch(fOk) },
+        { d: 0.22, dy: 1, on: () => { if (fOk()) Nest.fx.heart(f.x - 2, f.y - 16); }, tick: watch(fOk) },
         { d: 0.3, dy: 0 },
         { d: 0.5, img: null, kick: -1.4 },
       ], ground, rest);
       seq(f, [
-        { d: 0.7, tick: (t, dt, w) => { if (!cOk()) w.act.dur = 0; } },
-        { d: 1.6, img: 'fish_happy', kick: 1.2, tick: (t, dt, w) => { if (!cOk()) w.act.dur = 0; } },
+        { d: 0.7, tick: watch(cOk) },
+        { d: 1.6, img: 'fish_happy', kick: 1.2, tick: watch(cOk) },
         { d: 0.6, img: null },
       ], ground, rest);
     });
   };
+
+  Nest.onDrop(wake.onDrop);
 
   wake.kit = {
     seq, life, inNest, ground, pose, bedPose, half, drowsy, head, dots, question, exclaim, fume, shiver, still,

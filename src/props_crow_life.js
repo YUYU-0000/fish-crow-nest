@@ -1,16 +1,16 @@
-// 乌鸦日常与小物件的吃喂哄找互动，包含吃零食，哄小鱼开罐，撒鱼食，窝里翻盖子和发呆决策。
+// 乌鸦日常的小物件吃喂哄找互动，以及发呆时的小物件决策。
 // 预览可指定 snackJar，afterMeal 和 searchNest。
 (() => {
-  const { rnd, chance } = Nest;
+  const { rnd, chance, clamp } = Nest;
   const seq = (...a) => Nest.acts.seq(...a);
   const {
     SURF, SHELF_IDS, LID, items, mind, byId, cx, free, isLid, lidOf, jarOf,
-    setOpen, still, sprinkle, save, crowHelpers,
+    setOpen, still, save, crowHelpers,
   } = Nest.propsKit;
   const {
     shelfSet, layoutKey, shelfItems, tidyNow, atDesk, atStand, deskSpot, deskPose, curPose,
     onDesk, offDesk, onStand, offStand, backDown,
-    holdingProp, pickSteps, grab, deliver, fetchHome, inspect, arrange, openJar, closeJar,
+    holdingProp, pickSteps, grab, fetchHome, inspect, arrange, openJar, closeJar, pourFishFood,
   } = crowHelpers;
 
   // 吃零食，往缸里撒鱼食，以及小鱼哭时过去哄。
@@ -48,7 +48,7 @@
         });
       });
     });
-    grab(c, p, (w) => (holdingProp(w, p) ? onDesk(w, Math.max(SURF.desk.x0 + 6, Math.min(62, Math.round(w.x))), eat) : backDown(w)));
+    grab(c, p, (w) => (holdingProp(w, p) ? onDesk(w, clamp(Math.round(w.x), SURF.desk.x0 + 6, 62), eat) : backDown(w)));
     return true;
   }
 
@@ -99,18 +99,9 @@
     const jar = byId('fishfood'), s = SURF.stand;
     if (jar.on !== 'stand') return false;
     c.claim(jar, lidOf(jar));
-    const tip = {
-      d: 0.35, img: 'crow_lean', dy: 1, kick: 1.2,
-      on: (w) => { if (holdingProp(w, jar)) sprinkle(w.x - 9, w.y - 8, 3); },
-    };
-    const toRim = (w) => offStand(w, (q) => q.onRim(() => {
-      q.face = -1;
-      seq(q, [{ d: 0.4 }, tip, { d: 0.4, img: null, dy: 0 }, tip, { d: 0.6, img: null, dy: 0 }], {}, (m) =>
-        m.jumpTo(56, m.floor, 0.5, 10, () => deliver(m, jar, (u) => closeJar(u, jar, backDown))));
-    }));
     onStand(c, s.x1 + 6, (w) => openJar(w, jar, (q) => {
       if (!free(jar) || !q.canCarry(jar)) return backDown(q);
-      seq(q, pickSteps(jar, q), deskPose, (m) => (holdingProp(m, jar) ? toRim(m) : backDown(m)));
+      seq(q, pickSteps(jar, q), deskPose, (m) => (holdingProp(m, jar) ? pourFishFood(m, jar, offStand) : backDown(m)));
     }));
     return true;
   }
@@ -153,7 +144,7 @@
     ], { nest: true }, (w) => w.outOfNest(() => closeJar(w, jarOf(lid), backDown))));
   }
 
-  // 发呆时决定要不要收拾，盖盖，喂鱼，找盖子，收起地上掉落的礼物小物或者吃零食。
+  // 发呆时依次判断是否收拾，盖盖，喂鱼，找盖，收小物或吃零食。
   function newDay() {
     const d = new Date(Date.now() - 12 * 3600 * 1000).toDateString();
     if (d === mind.tasteDay) return;
@@ -185,7 +176,7 @@
       fetchHome(c, p, backDown);
       return true;
     }
-    if (chance(0.35) && Nest.actsMore?.tidyTrinket?.(c)) return true;
+    if (chance(0.35) && Nest.trinkets?.tidy?.(c)) return true;
     if (!tidyNow() && Nest.clock > lookAt && chance(0.3)) {
       if (mind.lastCrowLayout && layoutKey() !== mind.lastCrowLayout && Nest.props.userMoved) {
         Nest.props.userMoved = 0;

@@ -1,4 +1,4 @@
-// 本地 Discord 机器人状态检测，启停控制与频道权限读写，所有目录路径只存本机配置不进仓库。
+// 本地 Discord 机器人状态检测，启停控制与频道权限读写，目录路径只存本机。
 const fs = require('fs');
 const path = require('path');
 const { execFile, spawn } = require('child_process');

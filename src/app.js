@@ -1,5 +1,6 @@
 // 屋里的鼠标手势，抓拎抛放，以及画面主循环。
 (() => {
+  const { clamp } = Nest;
   const cvs = document.getElementById('room');
   const EDGE_ZONE = 12;
 
@@ -14,8 +15,8 @@
   const HOLD_SEC = 0.25, HOLD_MOVE = 2, MAX_V = 260;
   const HOLD = { x0: 10, x1: 110, y0: 3, y1: 66 };
   const clampHold = () => {
-    hand.x = Math.max(HOLD.x0, Math.min(HOLD.x1, hand.x));
-    hand.y = Math.max(HOLD.y0, Math.min(HOLD.y1, hand.y));
+    hand.x = clamp(hand.x, HOLD.x0, HOLD.x1);
+    hand.y = clamp(hand.y, HOLD.y0, HOLD.y1);
   };
 
   hand.down = (x, y) => {
@@ -25,7 +26,7 @@
     const dist = (h) => { const c = h.center(); return Math.hypot(c.x - x, c.y - y); };
     const hits = [
       Nest.shineActs.handle,
-      ...(Nest.actsMore?.trinketHandle ? [Nest.actsMore.trinketHandle] : []),
+      ...(Nest.trinkets?.handle ? [Nest.trinkets.handle] : []),
       ...[...Nest.creatures].reverse(),
       Nest.props.handle,
     ].filter((h) => h.hit(x, y));
@@ -75,8 +76,7 @@
     if (!who) return;
     hand.holding = null;
     const a = hand.trail[0], dt = Math.max(0.016, Nest.clock - a.t);
-    const clamp = (v) => Math.max(-MAX_V, Math.min(MAX_V, v));
-    who.throwAt(hand.x, hand.y - 1, clamp((hand.x - a.x) / dt), clamp((hand.y - a.y) / dt));
+    who.throwAt(hand.x, hand.y - 1, clamp((hand.x - a.x) / dt, -MAX_V, MAX_V), clamp((hand.y - a.y) / dt, -MAX_V, MAX_V));
   };
 
   const toCanvas = (ev) => {
@@ -93,7 +93,7 @@
     if (Nest.wardrobe?.tryGrabFromRoom?.(ev, rx, ry)) return;
     handPointer = ev.pointerId;
     hand.down(rx, ry);
-    cvs.setPointerCapture(ev.pointerId);
+    try { cvs.setPointerCapture(ev.pointerId); } catch {}
   });
   cvs.addEventListener('pointermove', (ev) => {
     if (handPointer !== null && ev.pointerId !== handPointer) return;
@@ -122,13 +122,14 @@
   };
   cvs.addEventListener('pointerup', endHand);
   cvs.addEventListener('pointercancel', endHand);
+  cvs.addEventListener('lostpointercapture', endHand);
   cvs.addEventListener('pointerleave', () => { if (handPointer === null) hand.inRoom = false; });
   document.addEventListener('mouseleave', () => { if (handPointer === null) hand.inRoom = false; });
   // 接收主进程同步的系统鼠标坐标，离开小屋或打开面板时立刻清空停驻状态。
   if (window.desk && window.desk.onCursor) {
     window.desk.onCursor((s) => {
       if (handPointer !== null) return;
-      if (!s || !s.inside || document.querySelector('.panel:not([hidden])')) {
+      if (!s || !s.inside || Nest.ui?.hasOpenPanel?.()) {
         hand.inRoom = false;
         return;
       }
@@ -178,6 +179,7 @@
     Nest.life.update(dt);
     Nest.shineActs.update(dt);
     Nest.props.update(dt);
+    Nest.trinkets?.update?.(dt);
     Nest.runTimers();
     Nest.meet.update(dt);
     Nest.actsMore?.update?.(dt);
@@ -189,7 +191,7 @@
   function drawCarried(ctx, who) {
     Nest.props.drawCarried?.(ctx, who);
     Nest.shineActs.drawCarried?.(ctx, who);
-    Nest.actsMore?.drawCarried?.(ctx, who);
+    Nest.trinkets?.drawCarried?.(ctx, who);
   }
 
   function creatureDepth(c) {
@@ -218,8 +220,8 @@
     const layers = ground.map((c) => ({ y: creatureDepth(c), draw: () => { c.draw(ctx); drawCarried(ctx, c); } }));
     const shineY = Nest.shineActs.floorY?.();
     if (shineY !== null && shineY !== undefined) layers.push({ y: shineY, draw: () => Nest.shineActs.draw(ctx, 'floor') });
-    for (const tr of Nest.actsMore?.floorTrinkets?.() || []) {
-      layers.push({ y: tr.y + 0.5, draw: () => Nest.actsMore.drawOne(ctx, tr) });
+    for (const tr of Nest.trinkets?.floorItems?.() || []) {
+      layers.push({ y: tr.y + 0.5, draw: () => Nest.trinkets.drawOne(ctx, tr) });
     }
     for (const item of Nest.props.floorItems?.() || []) {
       layers.push({ y: item.y, draw: () => Nest.props.drawOne(ctx, item) });
@@ -232,7 +234,7 @@
     }
     Nest.props.draw(ctx, 'front');
     Nest.shineActs.draw(ctx, 'front');
-    Nest.actsMore?.drawFront?.(ctx);
+    Nest.trinkets?.drawFront?.(ctx);
     Nest.hatActs?.drawFront?.(ctx);
     Nest.fx.draw(ctx);
     Nest.wardrobe?.draw?.();

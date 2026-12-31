@@ -1,4 +1,4 @@
-// 亮片的物理和互动，平常收在窝里凹陷处，需要时叼出来看，送给小鱼或中途被打断都会自然掉落。
+// 亮片的物理与互动，平常藏在窝里，叼出后遇打断会自然掉落。
 (() => {
   const { rnd, chance, clamp } = Nest;
   const seq = Nest.acts.seq;
@@ -48,10 +48,8 @@
   });
 
   const beakAt = (c) => {
-    const lift = c.state === 'hop' ? c.y - c.box().y1 : 0;
-    const p = c.state === 'act' ? c.pose : { dx: 0, dy: 0 };
-    if (c === Nest.crow) return { x: c.x + p.dx + c.face * 9 - (c.face < 0 ? 1 : 0), y: c.y + p.dy - lift - 11 };
-    return { x: c.x + p.dx + c.face * 8 - (c.face < 0 ? 1 : 0), y: c.y + p.dy - lift - 6 };
+    const b = c.beakPos(c === Nest.crow ? 11 : 6);
+    return { x: b.x - (c.face < 0 ? 1 : 0), y: b.y };
   };
   const toMouth = (c) => Object.assign(S(), beakAt(c));
   const busy = () => S() && ['held', 'falling', 'sinking'].includes(S().state);
@@ -94,7 +92,7 @@
     }
     if (s.vy > 0 && Nest.inNestCatch(s.x, y0, s.y)) {
       setState('hidden', { x: 98, y: 54, vx: 0, vy: 0 });
-      sparkle(98, 52);
+      Nest.fx.sparkle(98, 52, 0.35);
       return;
     }
     if (s.y >= FLOOR_Y) {
@@ -103,12 +101,6 @@
       else setState('floor', { vx: 0, vy: 0 });
     }
   }
-
-  const sparkle = (x, y) => {
-    for (const [dx, dy] of [[-2, -2], [3, -2], [-2, 3], [3, 3], [0, -3]]) {
-      Nest.fx.add({ x: x + dx, y: y + dy, vy: -3, life: 0.35, color: '#FFF6C8' });
-    }
-  };
 
   // 鼠标点选和拎起。
   const spot = (s) => (s.state === 'hidden' ? { x: 98, y: 54 } : { x: s.x + 1, y: s.y + 1 });
@@ -128,7 +120,7 @@
     throwAt(x, yTop, vx, vy) { setState('falling', { x: x - 1, y: yTop, vx, vy }); },
     poke() {
       const s = S(), p = spot(s);
-      sparkle(p.x, p.y);
+      Nest.fx.sparkle(p.x, p.y, 0.35);
       if (s.state === 'floor') { s.y = FLOOR_Y - 3; s.hop = 0.18; }
     },
   };
@@ -140,16 +132,9 @@
       dropFall(s);
     }
   };
+  Nest.onDrop(api.dropFrom);
 
-  function drawBright(ctx, s) {
-    const blink = Math.floor(Nest.clock * 4) % 2;
-    const x = Math.round(s.x), y = Math.round(s.y);
-    ctx.fillStyle = '#FFE27A'; ctx.fillRect(x, y, 2, 2);
-    if (blink) {
-      ctx.fillStyle = '#FFF6C8';
-      for (const [dx, dy] of [[-1, -1], [2, -1], [-1, 2], [2, 2]]) ctx.fillRect(x + dx, y + dy, 1, 1);
-    }
-  }
+  const drawBright = (ctx, s) => Nest.fx.sequin(ctx, s.x, s.y, 4);
 
   api.floorY = () => {
     const s = S();
@@ -285,7 +270,7 @@
     });
   };
 
-  // 小鱼偷偷把亮片翻出来，一半捉弄乌鸦找再拱还，一半走被抓包后乌鸦脸红装送她的分支。
+  // 小鱼偷翻亮片，一半捉弄后拱还，一半被抓包后乌鸦装作送她。
   api.sneak = (f) => {
     const c = Nest.crow;
     if (!S() || S().state !== 'hidden' || !f.canCarry(S())) return sit(2)(f);

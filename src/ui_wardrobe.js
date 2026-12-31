@@ -1,5 +1,6 @@
-// 衣柜面板，含红丝绒聚光小舞台实时 Q 弹互动，两排六格帽子翻页，以及精确头顶判定的拖拽戴帽和摘帽。
+// 衣柜面板，含红丝绒小舞台预览，两排六格翻页和拖拽戴摘帽。
 (() => {
+  const { clamp } = Nest;
   const ui = Nest.ui;
   const $ = (id) => document.getElementById(id);
 
@@ -33,7 +34,7 @@
   };
   let lastStageClock = 0;
 
-  // 预渲染四十六乘三十一的红丝绒聚光舞台静态底图，与乌鸦和小鱼共用同一套像素格。
+  // 预渲染红丝绒聚光舞台底图，与两只共用同一套像素格。
   const stageBg = document.createElement('canvas');
   stageBg.width = SW;
   stageBg.height = SH;
@@ -44,7 +45,7 @@
     const d = im.data;
     const FLOOR_Y = 23, APRON_Y = 29, CX = 22.5;
     const mix = (c1, c2, a) => {
-      const k = Math.max(0, Math.min(1, a));
+      const k = clamp(a, 0, 1);
       return [
         Math.round(c1[0] * (1 - k) + c2[0] * k),
         Math.round(c1[1] * (1 - k) + c2[1] * k),
@@ -111,12 +112,7 @@
   }
 
   function stepSprings(dt) {
-    for (const sp of Object.values(stageSpring)) {
-      if (!sp.sq && !sp.sqv) continue;
-      sp.sqv += (-220 * sp.sq - 7 * sp.sqv) * dt;
-      sp.sq = Math.max(-0.32, Math.min(0.42, sp.sq + sp.sqv * dt));
-      if (Math.abs(sp.sq) < 0.004 && Math.abs(sp.sqv) < 0.05) sp.sq = sp.sqv = 0;
-    }
+    for (const sp of Object.values(stageSpring)) Nest.stepSpring(sp, dt, -0.32, 0.42);
   }
 
   function playAnim(who, kind, hatId = null, dropDy = -6) {
@@ -125,9 +121,9 @@
     let dur = 1.6;
     if (kind === 'wear') dur = isCrow ? 2.9 : 2.7;
     else if (kind === 'remove') dur = 0.75;
-    else if (kind === 'poke') dur = isCrow ? 2.0 : 2.0;
+    else if (kind === 'poke') dur = 2.0;
 
-    const clampedDrop = Math.max(-12, Math.min(-6, Math.round(typeof dropDy === 'number' ? dropDy : -6)));
+    const clampedDrop = clamp(Math.round(typeof dropDy === 'number' ? dropDy : -6), -12, -6);
     stageAnim[who.name] = { kind, hatId, dropDy: clampedDrop, start: Nest.clock || 0, dur, landed: false, bounce2: false };
     if (kind === 'poke') {
       if (isCrow) kickStageSpring(who, 0.24, 0);
@@ -345,7 +341,7 @@
   function renderGrid() {
     const all = Nest.HAT_LIST || [];
     const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
-    page = Math.max(0, Math.min(page, pages - 1));
+    page = clamp(page, 0, pages - 1);
     wPage.textContent = `${page + 1}/${pages}`;
     wPrev.disabled = page === 0;
     wNext.disabled = page >= pages - 1;
@@ -410,7 +406,7 @@
     return null;
   }
 
-  // 小舞台拖帽放上去的命中范围，只要拖到舞台框内头顶上方任意高度松手就会自动落到头上。
+  // 小舞台拖帽放上去的范围，舞台内头顶上方任意高度松手都会自动落下。
   function hitStageDrop(clientX, clientY) {
     const sr = stageCvs.getBoundingClientRect();
     const br = stageBox.getBoundingClientRect();
@@ -421,7 +417,7 @@
     return { who: Nest.fish, dropDy: Math.min(-6, Math.round(ny - 13)) };
   }
 
-  // 小舞台只认头顶帽子本体的区域，手挪到帽子附近并拖开才摘帽，点身体绝不误摘也不闪烁。
+  // 小舞台摘帽判定，只认头顶帽子本体范围。
   function hitStageHat(clientX, clientY) {
     const pt = toStageCoords(clientX, clientY);
     if (!pt) return null;
@@ -431,7 +427,7 @@
     return null;
   }
 
-  // 小屋里拖帽放上去的命中范围，从角色头顶上方任意高度到脚底这一竖列松手都会自动掉到头上。
+  // 小屋拖帽放上去的范围，头顶上方到脚底这一竖列松手都会自动落下。
   function hitRoomDrop(clientX, clientY) {
     const pt = toRoomCoords(clientX, clientY);
     if (!pt || !Nest.creatures) return null;
@@ -544,7 +540,7 @@
     renderGrid();
   }
 
-  // 点小舞台身体直接演 Q 弹点击动画，只有按在帽子附近并真正拖开四像素才起拖摘帽。
+  // 点身体触发点击动画，按住帽子并拖开四像素才起拖摘帽。
   stageBox.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || drag || pendingGrab) return;
     const hatWho = hitStageHat(ev.clientX, ev.clientY);
@@ -569,6 +565,7 @@
   window.addEventListener('pointermove', moveDrag);
   window.addEventListener('pointerup', (ev) => endDrag(ev, false));
   window.addEventListener('pointercancel', (ev) => endDrag(ev, true));
+  window.addEventListener('blur', () => endDrag(null, true));
 
   wPrev.onclick = () => { if (page > 0) { page--; renderGrid(); } };
   wNext.onclick = () => {
@@ -612,6 +609,10 @@
   };
 
   Nest.hats.onChange(() => {
+    for (const who of [Nest.crow, Nest.fish]) {
+      const a = who && stageAnim[who.name];
+      if (a && a.kind === 'wear' && Nest.hats.get(who) !== a.hatId) stageAnim[who.name] = null;
+    }
     if (!panel.hidden) renderGrid();
   });
 

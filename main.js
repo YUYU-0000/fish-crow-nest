@@ -1,4 +1,4 @@
-// 主程序，负责固定尺寸透明窗口防抖动，记住位置与侧栏状态，置顶，开机自启，本地代理看护，本地机器人管理和自动更新。
+// 主程序，负责透明定尺寸窗口，记忆位置，置顶，开机自启，代理看护，机器人管理与更新。
 const { app, BrowserWindow, ipcMain, screen, powerMonitor, clipboard, dialog } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
@@ -9,7 +9,7 @@ const { createBotManager } = require('./bot');
 const APP_ID = 'com.fishcrownest.app';
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
-// 窗口固定宽三百二十七高二百二十四，左侧三十一像素留给滑槽，右侧二百九十六像素放小屋本体，展开收起不改尺寸，画面不会抖动。
+// 窗口宽三百二十七高二百二十四，左侧留给滑槽，右侧放小屋本体，收展不改尺寸。
 const BAR_W = 31;
 const CABIN_W = 288 + 8;
 const W = CABIN_W + BAR_W;
@@ -71,7 +71,7 @@ const onScreen = (x, y) => screen.getAllDisplays().some(({ workArea: b }) =>
 
 function startPos(prefs) {
   if (prefs.x == null || prefs.y == null) return corner();
-  // 读到老宽度配置时，往左补挪滑槽宽度，让小屋停在原位。
+  // 读到未带布局标记的窗口坐标时，按滑槽宽度偏移让小屋停在原位。
   const x = prefs.layoutVer === 2 ? prefs.x : (prefs.sidebarOpen ? prefs.x + (42 - BAR_W) : prefs.x - BAR_W);
   if (onScreen(x, prefs.y)) return { x: Math.round(x), y: Math.round(prefs.y) };
   return corner();

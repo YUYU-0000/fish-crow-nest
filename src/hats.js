@@ -1,4 +1,4 @@
-// 帽子资料登记表，持久化保存以及一比一像素贴图绘制，以后加新帽子只需在这里登记像素和配色。
+// 帽子资料登记表，本地保存与一比一像素贴图绘制。
 (() => {
   const STORE_KEY = 'nest.hats';
 
@@ -214,18 +214,15 @@
     return best;
   }
 
-  // 读写本地保存的帽子状态，重开小窝后保持两只戴着的样子。
-  const store = (() => { try { return window.localStorage; } catch { return null; } })();
+  // 读写本地保存的帽子状态。
   const listeners = [];
 
   function save() {
-    if (!store || !Nest.crow || !Nest.fish) return;
-    try {
-      store.setItem(STORE_KEY, JSON.stringify({
-        crow: Nest.crow.hat || null,
-        fish: Nest.fish.hat || null,
-      }));
-    } catch {}
+    if (!Nest.crow || !Nest.fish) return;
+    Nest.store.set(STORE_KEY, {
+      crow: Nest.crow.hat || null,
+      fish: Nest.fish.hat || null,
+    });
   }
 
   function notify() {
@@ -235,14 +232,12 @@
   }
 
   function load() {
-    if (!store || !Nest.crow || !Nest.fish) return;
-    try {
-      const raw = JSON.parse(store.getItem(STORE_KEY) || 'null');
-      if (raw && typeof raw === 'object') {
-        if (raw.crow && HATS[raw.crow]) Nest.crow.hat = raw.crow;
-        if (raw.fish && HATS[raw.fish]) Nest.fish.hat = raw.fish;
-      }
-    } catch {}
+    if (!Nest.crow || !Nest.fish) return;
+    const raw = Nest.store.get(STORE_KEY, null);
+    if (raw && typeof raw === 'object') {
+      if (raw.crow && HATS[raw.crow]) Nest.crow.hat = raw.crow;
+      if (raw.fish && HATS[raw.fish]) Nest.fish.hat = raw.fish;
+    }
     notify();
   }
 

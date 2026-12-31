@@ -1,7 +1,7 @@
 // 小鱼和小物件的互动，包含拱地上东西玩，撞柜子吃鱼食，以及被砸哭。
 // 预览可指定 toNest，bonk 和 comfort。
 (() => {
-  const { rnd, chance } = Nest;
+  const { rnd, chance, clamp } = Nest;
   const seq = (...a) => Nest.acts.seq(...a);
   const { SURF, FLAKE, NEST_SPOT, items, byId, cx, lidOf, setOpen, push, save } = Nest.propsKit;
 
@@ -22,7 +22,7 @@
         ], { nest: true }, (w) => w.outOfNest()));
       }
       if (k >= (toNest ? 8 : n)) return seq(f, [{ d: 0.8, img: 'fish_happy' }], { floor: true }, (w) => w.idle());
-      f.goTo(Math.max(f.xMin, Math.min(f.xMax, cx(p) - dir * 9)), () => {
+      f.goTo(clamp(cx(p) - dir * 9, f.xMin, f.xMax), () => {
         f.face = dir;
         seq(f, [
           { d: 0.25 },

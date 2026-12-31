@@ -4,7 +4,7 @@
   const seq = (...a) => Nest.acts.seq(...a);
   const {
     SURF, SHELF_IDS, DESK_Y, items, mind, byId, cx, free, lidOf,
-    setOpen, on, overlaps, fitX, push, release, drop, still, save,
+    setOpen, on, overlaps, fitX, push, release, drop, still, sprinkle, save,
   } = Nest.propsKit;
 
   // 架子摆法与桌上移动。
@@ -62,7 +62,7 @@
   // 鱼缸架站位避开鱼缸玻璃，偏左站左边朝右，偏右站右边朝左。
   function standPosFor(c, p) {
     if (cx(p) < Nest.BOWL.x) return { x: Math.max(c.xMin, Math.round(cx(p) - 4)), face: 1 };
-    return { x: Math.max(SURF.stand.x1 + 4, Math.min(c.xMax, Math.round(cx(p) + 9))), face: -1 };
+    return { x: clamp(Math.round(cx(p) + 9), SURF.stand.x1 + 4, c.xMax), face: -1 };
   }
 
   // 叼起，放下，推过去，以及架子整理。
@@ -276,9 +276,25 @@
     if (holding) go(c); else grab(c, lid, go);
   }
 
+  // 叼着鱼食罐上缸沿撒两下，再送回台面盖好盖子。
+  function pourFishFood(c, jar, leaveSurf, onPour = null) {
+    const tip = {
+      d: 0.36, img: 'crow_lean', dy: 1, kick: 1.2,
+      on: (w) => {
+        if (holdingProp(w, jar)) sprinkle(w.x - 9, w.y - 8, 3);
+        onPour?.(w);
+      },
+    };
+    leaveSurf(c, (q) => q.onRim(() => {
+      q.face = -1;
+      seq(q, [{ d: 0.35 }, tip, { d: 0.4, img: null, dy: 0 }, tip, { d: 0.55, img: null, dy: 0 }], {}, (m) =>
+        m.jumpTo(56, m.floor, 0.5, 10, () => deliver(m, jar, (u) => closeJar(u, jar, backDown))));
+    }));
+  }
+
   Nest.propsKit.crowHelpers = {
     shelfSet, layoutKey, shelfItems, tidyNow, atDesk, atStand, deskSpot, deskPose, curPose,
     onDesk, offDesk, onStand, offStand, backDown,
-    holdingProp, pickSteps, placeSteps, grab, deliver, fetchHome, inspect, arrange, openJar, closeJar,
+    holdingProp, pickSteps, placeSteps, grab, deliver, fetchHome, inspect, arrange, openJar, closeJar, pourFishFood,
   };
 })();

@@ -35,7 +35,7 @@ window.Nest = {};
   Nest.img = img;
   Nest.loadAll = () => Promise.all(NAMES.map((n) => loadOne(n)));
 
-  // 随机，数值夹紧，逐格像素绘制与定时小工具，预览时可以用 Nest.force 固定走向。
+  // 随机，数值夹紧，逐格像素绘制，弹簧物理，本地读写与定时工具。
   Nest.rnd = (a, b) => a + Math.random() * (b - a);
   Nest.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   Nest.chance = (p) => Math.random() < p;
@@ -50,6 +50,36 @@ window.Nest = {};
         ctx.fillRect(rx + c, ry + r, 1, 1);
       }
     });
+  };
+  Nest.stepSpring = (sp, dt, min = -0.35, max = 0.45) => {
+    if (!sp.sq && !sp.sqv) return;
+    sp.sqv += (-220 * sp.sq - 7 * sp.sqv) * dt;
+    sp.sq = Nest.clamp(sp.sq + sp.sqv * dt, min, max);
+    if (Math.abs(sp.sq) < 0.004 && Math.abs(sp.sqv) < 0.05) sp.sq = sp.sqv = 0;
+  };
+
+  // 角色被拎起或打断时的统一清理通知。
+  const dropHooks = [];
+  Nest.onDrop = (fn) => { if (typeof fn === 'function') dropHooks.push(fn); };
+  Nest.emitDrop = (who, isPickUp = false) => {
+    for (const fn of dropHooks) fn(who, isPickUp);
+  };
+
+  const rawStore = (() => { try { return window.localStorage; } catch { return null; } })();
+  Nest.store = {
+    get(key, fallback = null) {
+      if (!rawStore) return fallback;
+      try {
+        const v = JSON.parse(rawStore.getItem(key));
+        return v === null ? fallback : v;
+      } catch {
+        return fallback;
+      }
+    },
+    set(key, val) {
+      if (!rawStore) return;
+      try { rawStore.setItem(key, JSON.stringify(val)); } catch {}
+    },
   };
 
   Nest.force = {};
@@ -90,10 +120,9 @@ window.Nest = {};
   const guarding = (c) => c === Nest.crow && Nest.fish.inBed() && Math.abs(c.x - (c.nest.approach - 4)) < 2;
   const dozing = (c) => Nest.alert.awake(c) && (Nest.alert.half(c) || c.inNest());
 
-  const store = (() => { try { return window.localStorage; } catch { return null; } })();
-  let list = [];
-  try { list = JSON.parse(store && store.getItem(LOG_KEY)) || []; } catch {}
-  const save = () => { try { store && store.setItem(LOG_KEY, JSON.stringify(list)); } catch {} };
+  let list = Nest.store.get(LOG_KEY, []);
+  if (!Array.isArray(list)) list = [];
+  const save = () => Nest.store.set(LOG_KEY, list);
 
   const pad = (n) => String(n).padStart(2, '0');
   const stamp = (d = new Date()) => `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;

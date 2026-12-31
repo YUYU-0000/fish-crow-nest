@@ -97,38 +97,28 @@
     if (!el) continue;
     const g = el.getContext('2d');
     g.clearRect(0, 0, el.width, el.height);
-    spec.rows.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) {
-        const col = spec.pal[row[x]];
-        if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
-      }
-    });
+    Nest.drawRows(g, spec.rows, spec.pal, 0, 0);
   }
 
-  // 左侧按钮顺序读写与长按拖动排序，松手保存并在下次打开时恢复。
+  // 左侧按钮顺序读写与拖动排序。
   const BAR_ORDER_KEY = 'nest.barOrder';
   const barTop = document.getElementById('barTop');
-  const barStore = (() => { try { return window.localStorage; } catch { return null; } })();
 
   function applySavedBarOrder() {
-    if (!barTop || !barStore) return;
-    try {
-      const saved = JSON.parse(barStore.getItem(BAR_ORDER_KEY) || 'null');
-      if (!Array.isArray(saved) || !saved.length) return;
-      const byId = new Map([...barTop.children].map((el) => [el.id, el]));
-      for (const id of saved) {
-        const el = byId.get(id);
-        if (el) { barTop.appendChild(el); byId.delete(id); }
-      }
-      for (const el of byId.values()) barTop.appendChild(el);
-    } catch {}
+    if (!barTop) return;
+    const saved = Nest.store.get(BAR_ORDER_KEY, null);
+    if (!Array.isArray(saved) || !saved.length) return;
+    const byId = new Map([...barTop.children].map((el) => [el.id, el]));
+    for (const id of saved) {
+      const el = byId.get(id);
+      if (el) { barTop.appendChild(el); byId.delete(id); }
+    }
+    for (const el of byId.values()) barTop.appendChild(el);
   }
 
   function saveBarOrder() {
-    if (!barTop || !barStore) return;
-    try {
-      barStore.setItem(BAR_ORDER_KEY, JSON.stringify([...barTop.children].map((el) => el.id)));
-    } catch {}
+    if (!barTop) return;
+    Nest.store.set(BAR_ORDER_KEY, [...barTop.children].map((el) => el.id));
   }
 
   applySavedBarOrder();
@@ -185,7 +175,7 @@
         cv.getContext('2d').drawImage(srcCv, 0, 0);
         ghost.appendChild(cv);
       }
-      const gy = Math.max(st.minTop, Math.min(st.maxTop, st.cy - st.shellTop - st.grabOffY));
+      const gy = Nest.clamp(st.cy - st.shellTop - st.grabOffY, st.minTop, st.maxTop);
       ghost.style.left = `${Math.round(st.slotLeft)}px`;
       ghost.style.top = `${Math.round(gy)}px`;
       shellEl.appendChild(ghost);
@@ -196,7 +186,7 @@
     };
 
     const updateBarDragPos = (st, clientY) => {
-      const gy = Math.max(st.minTop, Math.min(st.maxTop, clientY - st.shellTop - st.grabOffY));
+      const gy = Nest.clamp(clientY - st.shellTop - st.grabOffY, st.minTop, st.maxTop);
       st.ghost.style.top = `${Math.round(gy)}px`;
 
       const centerY = gy + 12;
@@ -417,7 +407,7 @@
 
   function paginate(all, page, perPage, prevBtn, nextBtn) {
     const pages = Math.max(1, Math.ceil(all.length / perPage));
-    const cur = Math.max(0, Math.min(page, pages - 1));
+    const cur = Nest.clamp(page, 0, pages - 1);
     prevBtn.disabled = cur === 0;
     nextBtn.disabled = cur >= pages - 1;
     return { page: cur, slice: all.slice(cur * perPage, (cur + 1) * perPage) };
@@ -474,7 +464,7 @@
     const startDrag = (el, ev) => {
       edgePointer = ev.pointerId;
       if (desk.setIgnoreMouse) { lastIgnore = false; desk.setIgnoreMouse(false); }
-      el.setPointerCapture(ev.pointerId);
+      try { el.setPointerCapture(ev.pointerId); } catch {}
       desk.grab(ev.screenX, ev.screenY);
     };
     const moveDrag = (el, ev) => {
@@ -531,6 +521,7 @@
     setTile,
     setTag,
     paginate,
+    hasOpenPanel: () => panels.some((p) => !p.hidden),
     applySidebar,
     initWindowDrag,
     setNetAlert: (on) => bNet.classList.toggle('alert', !!on),

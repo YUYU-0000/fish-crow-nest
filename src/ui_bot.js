@@ -444,7 +444,7 @@
     fetchBotState();
   }
 
-  // 功能卡片列表按四格一页排开，后续新增功能往这里续加即可，单页奇数项自动拉满两列。
+  // 功能卡片按四格一页排开，单页奇数项自动拉满两列。
   function buildBotModules(st) {
     const cfg = !!(st && st.configured);
     const c = (st && st.counts) || { reply: 0, mention: 0, ignore: 0 };

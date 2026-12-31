@@ -1,7 +1,7 @@
 // 两只共用的身体，加上乌鸦和小鱼各自的走法和设定。
 (() => {
   const W = 120;
-  const { rnd } = Nest;
+  const { rnd, clamp } = Nest;
 
   // 蹦一下每一帧的离地高度，形态直接走逐帧像素图集不整体缩放。
   const HOP_LIFT = [0, 3, 7, 4, 0, 0];
@@ -44,7 +44,7 @@
       return Array.isArray(this.busy) && this.busy.includes(p);
     }
 
-    // 统一收尾当前占用，双人锁，嘴里叼的东西和回调，拎起与被打断共用这一条路。
+    // 统一收尾当前占用，双人锁，嘴里叼的东西和回调。
     clearActive(isPickUp = false) {
       this.task++;
       this.then = null;
@@ -53,12 +53,16 @@
       this.crying = false;
       this.hatTilt = false;
       if (isPickUp) this.napUntil = 0;
-      Nest.props.dropFrom(this);
-      Nest.shineActs.dropFrom(this);
-      Nest.actsMore?.onDrop?.(this);
-      Nest.hatActs?.onDrop?.(this);
-      Nest.wake?.onDrop?.(this);
+      Nest.emitDrop(this, isPickUp);
       this.carrying = null;
+    }
+
+    // 嘴部挂点坐标，供叼物模块共用。
+    beakPos(dyOff = 8) {
+      const lift = this.state === 'hop' ? this.y - this.box().y1 : 0;
+      const p = this.state === 'act' ? this.pose : { dx: 0, dy: 0 };
+      const reach = this.name === 'crow' ? 9 : 8;
+      return { x: this.x + p.dx + this.face * reach, y: this.y + p.dy - lift - dyOff };
     }
 
     // 手头弄的东西被拿走时作废旧安排，松嘴冒问号。
@@ -70,7 +74,7 @@
       else this.idle(Nest.rnd(0.8, 1.5));
     }
 
-    // 包一层保护，中间被拎起过就不再执行。
+    // 任务编号保护，中途被打断则回调自动失效。
     guard(fn) {
       const task = this.task;
       const g = (...a) => (this.task === task ? fn(...a) : undefined);
@@ -198,7 +202,7 @@
       if (Nest.inBowl(this.x, this.y - 4) && this.vy > 0) return this.dunk(2.2, true);
       if (this.vy > 0 && Nest.inNestCatch(this.x, this.y - this.vy * dt, this.y)) return this.caught();
       if (this.x < X_MIN || this.x > X_MAX) {
-        this.x = Math.max(X_MIN, Math.min(X_MAX, this.x));
+        this.x = clamp(this.x, X_MIN, X_MAX);
         this.sqv += Math.min(4, Math.abs(this.vx) / 120);
         if (Math.abs(this.vx) > 60) Nest.alert.jolt(this);
         this.vx = -this.vx * 0.6;
@@ -244,7 +248,7 @@
       this.sqv += Math.min(5, this.vy / 40);
       this.vy = 0;
       this.y = this.nest.y;
-      this.x = Math.max(92, Math.min(111, this.x));
+      this.x = clamp(this.x, 92, 111);
       Nest.wake.landedInNest(this);
       Nest.acts.seq(this, [{ d: 0.45 }], { nest: true }, () => {
         const n = this.nest;
@@ -375,10 +379,7 @@
       }
     }
     updateSquash(dt) {
-      if (!this.sq && !this.sqv) return;
-      this.sqv += (-220 * this.sq - 7 * this.sqv) * dt;
-      this.sq = Math.max(-0.35, Math.min(0.45, this.sq + this.sqv * dt));
-      if (Math.abs(this.sq) < 0.004 && Math.abs(this.sqv) < 0.05) this.sq = this.sqv = 0;
+      Nest.stepSpring(this, dt, -0.35, 0.45);
     }
 
     // 鼠标点中范围。

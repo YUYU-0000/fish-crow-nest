@@ -6,7 +6,7 @@
   const TIME_FADE = 40;
   const CLICK_FADE = 0.25;
 
-  // 深夜零到四点，凌晨四到六点，早晨六到九点，白天九到十六点，傍晚十六到十九点，晚上十九到二十四点。
+  // 按小时切分六个房间时段。
   function timeKey(h) {
     if (h < 4) return 'deep';
     if (h < 6) return 'dawn';
@@ -44,7 +44,7 @@
   };
   const roomName = () => `room_${room.time}_${room.curt}_${room.lamp}`;
 
-  // 鱼缸下的推拉小木柜，两道竖金拉手靠中间对称排开，拉开时左门滑进右门后面，右门停在原地不动。
+  // 鱼缸下的推拉小木柜，拉开时左门滑进右门后面。
   const CABINET_CLOSED_ART = {
     rows: [
       'hhhhhhhhhhvHHHHHHHHHHH',
@@ -171,7 +171,7 @@
   const lookCtx = lookBuf.getContext('2d', { alpha: false });
   const cleanRoomCache = new Map();
 
-  // 开窗底图自带的静态云在首次读取时抹平，避免拉窗帘或换天色渐变时闪出来。
+  // 首次读取开窗底图时抹平静态云，窗帘与天色过渡由动态云层负责。
   function roomImg(name) {
     const raw = Nest.img[name];
     if (!raw) return raw;
@@ -445,7 +445,7 @@
       if (!shoot && shootWait <= 0) {
         shoot = { x: rnd(14, 30), y: 11, age: 0 };
         shootWait = rnd(90, 240);
-        Nest.ambient.onShoot?.();
+        if (room.curt === 'open') Nest.ambient.onShoot?.();
         Nest.alert.sawStar();
       }
     }
@@ -567,15 +567,7 @@
         const a = FX_ART[p.art];
         if (!a) continue;
         ctx.globalAlpha = p.fade === false ? 1 : Math.max(0, 1 - p.age / p.life);
-        const x0 = Math.round(p.x), y0 = Math.round(p.y);
-        a.rows.forEach((row, dy) => {
-          for (let dx = 0; dx < row.length; dx++) {
-            const col = a.pal[row[dx]];
-            if (!col) continue;
-            ctx.fillStyle = col;
-            ctx.fillRect(x0 + dx, y0 + dy, 1, 1);
-          }
-        });
+        Nest.drawRows(ctx, a.rows, a.pal, p.x, p.y);
         ctx.globalAlpha = 1;
         continue;
       }
@@ -624,5 +616,19 @@
     },
     sigh(x, y, dir = 1) { addFx({ x, y, vx: dir * 5, vy: -3, life: 0.75, art: 'sigh' }); },
     feather(x, y, dir = 1) { addFx({ x, y, vx: -dir * 1.5, vy: 5.5, sway: 0.35, life: 1.4, art: 'feather', fade: false }); },
+    sparkle(x, y, life = 0.38) {
+      for (const [dx, dy] of [[-2, -2], [2, -2], [-2, 2], [2, 2], [0, -3]]) {
+        addFx({ x: x + dx, y: y + dy, vy: -3, life, color: '#FFF6C8' });
+      }
+    },
+    sequin(ctx, x, y, rate = 4) {
+      const rx = Math.round(x), ry = Math.round(y);
+      ctx.fillStyle = '#FFE27A';
+      ctx.fillRect(rx, ry, 2, 2);
+      if (Math.floor(Nest.clock * rate) % 2) {
+        ctx.fillStyle = '#FFF6C8';
+        for (const [dx, dy] of [[-1, -1], [2, -1], [-1, 2], [2, 2]]) ctx.fillRect(rx + dx, ry + dy, 1, 1);
+      }
+    },
   };
 })();

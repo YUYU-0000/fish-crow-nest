@@ -1,7 +1,7 @@
 // 编排好的日常动作，包含窝里动作，鱼缸互动，小动作与点击，开关灯窗帘，以及两只碰面。
 // 预览可指定 lampAtBed，curtainAtBed，lightUp 和 darkDay。
 (() => {
-  const { rnd, other, roll } = Nest;
+  const { rnd, other, roll, clamp } = Nest;
 
   // 按顺序演一串姿势，每步没写的字段沿用上一步。
   function seq(c, steps, pose, done) {
@@ -24,12 +24,16 @@
       done,
     });
   }
+  const watch = (alive, fn) => (t, dt, w) => {
+    if (!alive()) { w.act.dur = 0; return; }
+    fn?.(t, dt, w);
+  };
 
   const sit = (sec) => (c) => c.sitDown(sec);
   const back = (c) => c.idle();
   const inNest = { nest: true };
   const ground = { floor: true };
-  const acts = { seq };
+  const acts = { seq, watch };
 
   // 窝里被拽动的垫子。
   Nest.blanket = null;
@@ -212,7 +216,7 @@
     ], water, (w) => { w.wig = 0; w.dunkOut(true); });
   }
 
-  // 进窝以后的随机选择。
+  // 进窝后的随机选择。
   acts.inNestChoice = (c) => {
     if (c.night.pulled) { c.night.pulled = false; return Nest.wake.afterPull(c); }
     if (Nest.life.sleepy(c)) return c.settle();
@@ -509,7 +513,6 @@
     },
     follow() {
       const c = Nest.crow, f = Nest.fish;
-      const clamp = Nest.clamp;
       let dir = c.x >= f.x ? 1 : -1;
       if (dir > 0 && c.x > c.xMax - 28) dir = -1;
       if (dir < 0 && c.x < c.xMin + 28) dir = 1;
@@ -588,7 +591,7 @@
         const run = (lag, period, h, peerOk) => (t, dt, x) => {
           if (!peerOk()) { x.act.dur = 0; return; }
           const a = a0 + t * 2.2 - lag;
-          const blend = Math.max(0, Math.min(1, t / 0.25, (DUR - t) / 0.3));
+          const blend = clamp(Math.min(t / 0.25, (DUR - t) / 0.3), 0, 1);
           const orbitY = CY + Math.sin(a) * RY;
           x.x = CX + Math.cos(a) * RX;
           x.y = x.floor + (orbitY - x.floor) * blend;
@@ -638,7 +641,7 @@
     });
   }
 
-  // 帽子筛选口子，后面接入衣柜和帽子后直接往这里登记地面与缸沿双人动作。
+  // 地面与缸沿帽子互动的筛选入口。
   meet.hatGroundPool = () => [];
   meet.hatRimHook = null;
   meet.setCool = (sec) => { meet.coolUntil = Math.max(meet.coolUntil, Nest.clock + (sec ?? rnd(...COOL))); };
@@ -658,7 +661,7 @@
     if (near && !meet.wasNear && Nest.clock > meet.coolUntil && Math.random() < MEET_CHANCE) {
       meet.coolUntil = Nest.clock + rnd(...COOL);
       const s = c.x < f.x ? 1 : -1;
-      const m = Math.max(30, Math.min(95, (c.x + f.x) / 2));
+      const m = clamp((c.x + f.x) / 2, 30, 95);
       const pool = [
         ...Object.keys(scenes).map((name) => [() => scenes[name](m, s), 1]),
         ...(Nest.actsMore ? Nest.actsMore.groundPool(m, s) : []),

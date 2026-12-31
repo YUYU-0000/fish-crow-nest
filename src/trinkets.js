@@ -1,0 +1,212 @@
+// 窝里藏着的三样送礼小物，叼出后可掉落可拎起，最后能叼回窝里。
+(() => {
+  const { rnd, clamp, drawRows } = Nest;
+  const seq = (...a) => Nest.acts.seq(...a);
+  const floorPose = { floor: true };
+  const nestPose = { nest: true };
+
+  const ART = {
+    sequin: { rows: ['.a.', 'aWa', '.a.'], pal: { a: '#F6C45C', W: '#FFFFFF' } },
+    pebble: { rows: ['..kk.', '.kghk', 'kggdk', '.kkk.'], pal: { k: '#343038', g: '#C4BEB8', h: '#E8E4DE', d: '#8C8682' } },
+    flower: { rows: ['.ppp.', 'ppypp', '.ppp.', '..s..', '.ss..'], pal: { p: '#F496AA', y: '#FFD660', s: '#60A058' } },
+  };
+  const FLOOR_Y = 78;
+  const GRAV = 260;
+
+  const items = [
+    { id: 'gift_sequin', kind: 'sequin', state: 'nest', x: 97, y: 56, vx: 0, vy: 0, hop: 0, by: null, thanked: false },
+    { id: 'gift_pebble', kind: 'pebble', state: 'nest', x: 99, y: 56, vx: 0, vy: 0, hop: 0, by: null, thanked: false },
+    { id: 'gift_flower', kind: 'flower', state: 'nest', x: 101, y: 56, vx: 0, vy: 0, hop: 0, by: null, thanked: false },
+  ];
+  let active = null;
+
+  function take(c, tr) {
+    if (!tr || !c.canCarry(tr)) return false;
+    if (tr.by && tr.by !== c && tr.by.carrying === tr) tr.by.carrying = null;
+    tr.state = 'beak';
+    tr.by = c;
+    tr.vx = tr.vy = tr.hop = 0;
+    c.carrying = tr;
+    return true;
+  }
+
+  function release(tr, nextState, extra = null) {
+    if (!tr) return;
+    if (tr.by && tr.by.carrying === tr) tr.by.carrying = null;
+    tr.by = null;
+    tr.state = nextState;
+    if (extra) Object.assign(tr, extra);
+  }
+
+  function drop(tr) {
+    if (!tr) return;
+    if (active === tr) active = null;
+    release(tr, 'fall', {
+      x: clamp(tr.x, 10, 110),
+      y: Math.min(FLOOR_Y - 2, tr.y),
+      vx: rnd(-20, 20),
+      vy: -22,
+      hop: 0,
+      thanked: false,
+    });
+  }
+
+  function update(dt) {
+    for (const tr of items) {
+      if (tr.hop) tr.hop = Math.max(0, tr.hop - dt);
+      if (tr.state === 'beak') {
+        if (!tr.by || tr.by.carrying !== tr || !['walk', 'hop', 'jump', 'act', 'idle'].includes(tr.by.state)) {
+          drop(tr);
+        } else {
+          const b = tr.by.beakPos(7);
+          tr.x = b.x;
+          tr.y = b.y;
+        }
+      } else if (tr.state === 'held') {
+        tr.x = Nest.hand.x;
+        tr.y = Nest.hand.y + 2;
+      } else if (tr.state === 'fall') {
+        const y0 = tr.y;
+        tr.vy += GRAV * dt;
+        tr.x += tr.vx * dt;
+        tr.y += tr.vy * dt;
+        if (tr.x < 8 || tr.x > 112) {
+          tr.x = clamp(tr.x, 8, 112);
+          tr.vx = -tr.vx * 0.5;
+        }
+        if (tr.y < 3) {
+          tr.y = 3;
+          tr.vy = Math.abs(tr.vy) * 0.4;
+        }
+        if (tr.vy > 0 && Nest.inBowl(tr.x, tr.y - 1)) {
+          Nest.fx.splash(tr.x, Nest.BOWL.y - Nest.BOWL.r + 3, 4);
+          tr.vx = tr.x < Nest.BOWL.x ? -35 : 35;
+          tr.vy = -55;
+          tr.y = Nest.BOWL.y - Nest.BOWL.r;
+          continue;
+        }
+        if (tr.vy > 0 && Nest.inNestCatch(tr.x, y0, tr.y)) {
+          release(tr, 'nest', { x: 99, y: 56, vx: 0, vy: 0, hop: 0, thanked: false });
+          Nest.fx.sparkle(98, 52);
+          continue;
+        }
+        if (tr.y >= FLOOR_Y) {
+          tr.y = FLOOR_Y;
+          if (tr.vy > 45) {
+            tr.vy = -tr.vy * 0.35;
+            tr.vx *= 0.55;
+          } else {
+            release(tr, 'floor', { vx: 0, vy: 0 });
+          }
+        }
+      }
+    }
+  }
+
+  function returnToNest(c, tr) {
+    const inside = () => {
+      if (tr.state !== 'beak' || tr.by !== c) return c.outOfNest();
+      c.face = c.nest.face;
+      seq(c, [
+        { d: 0.14, img: 'crow_lean', dy: 1, kick: -1.4 },
+        {
+          d: 0.2, img: 'crow_lean_open', dy: 0, kick: 1.4,
+          on: () => {
+            if (tr.state === 'beak' && tr.by === c) {
+              release(tr, 'nest', { x: 99, y: 56, vx: 0, vy: 0, thanked: false });
+            }
+            if (active === tr) active = null;
+          },
+        },
+        { d: 0.3, img: 'crow' },
+      ], nestPose, (w) => w.outOfNest());
+    };
+    if (c.inNest()) return inside();
+    c.intoNest(inside);
+  }
+
+  function tidy(c) {
+    if (!c.canCarry()) return false;
+    const loose = items.filter((tr) => tr.state === 'floor' && tr !== active);
+    if (!loose.length) return false;
+    const tr = loose.sort((a, b) => Math.abs(a.x - c.x) - Math.abs(b.x - c.x))[0];
+    const dir = tr.x >= c.x ? 1 : -1;
+    const stand = clamp(tr.x - dir * 8, c.xMin, c.xMax);
+    c.claim(tr);
+    c.goTo(stand, () => {
+      if (tr.state !== 'floor' || tr === active || !c.canCarry(tr)) return c.idle();
+      c.face = tr.x >= c.x ? 1 : -1;
+      seq(c, [
+        { d: 0.12, kick: 1.6 },
+        { d: 0.2, img: 'crow_lean_open', dy: 1, kick: -1.4 },
+        { d: 0.22, img: 'crow_lean', dy: 0, kick: 1.4, on: () => { if (tr.state === 'floor') take(c, tr); } },
+        { d: 0.16, img: 'crow_peck' },
+      ], floorPose, (w) => (tr.state === 'beak' && tr.by === w ? returnToNest(w, tr) : w.idle()));
+    });
+    return true;
+  }
+
+  function pickForGift(forceKind = null) {
+    const avail = items.filter((t) => t.state === 'nest' || t.state === 'floor');
+    if (!avail.length) return null;
+    if (forceKind) return avail.find((t) => t.kind === forceKind) || null;
+    const inNest = avail.filter((t) => t.state === 'nest');
+    const pool = inNest.length ? inNest : avail;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function drawOne(ctx, tr) {
+    if (!tr || tr.state === 'nest') return;
+    const a = ART[tr.kind];
+    if (!a) return;
+    const x0 = Math.round(tr.x - a.rows[0].length / 2);
+    const y0 = Math.round(tr.y - a.rows.length - (tr.hop > 0.05 ? 2 : 0));
+    const blink = tr.kind === 'sequin' && Math.floor(Nest.clock * 4) % 3 === 0;
+    drawRows(ctx, a.rows, blink ? { ...a.pal, a: '#FFE8AA' } : a.pal, x0, y0);
+  }
+
+  let grabbed = null;
+  const handle = {
+    hit(x, y) {
+      grabbed = items.slice().reverse().find((tr) =>
+        (tr.state === 'floor' || tr.state === 'waiting') && Math.abs(x - tr.x) <= 4 && Math.abs(y - (tr.y - 2)) <= 4,
+      ) || null;
+      return !!grabbed;
+    },
+    center: () => ({ x: grabbed.x, y: grabbed.y - 2 }),
+    pickUp() {
+      const tr = grabbed;
+      if (active === tr) active = null;
+      release(tr, 'held', { hop: 0, thanked: false });
+      for (const c of Nest.creatures) {
+        if (c.busyWith(tr) || c.carrying === tr) c.interrupt();
+      }
+    },
+    throwAt(x, yTop, vx, vy) {
+      release(grabbed, 'fall', { x, y: yTop + 3, vx: vx * 0.65, vy: vy * 0.65, hop: 0 });
+    },
+    poke() {
+      const tr = grabbed;
+      tr.hop = 0.2;
+      Nest.fx.sparkle(tr.x, tr.y - 2, 0.4);
+      if (tr.state === 'waiting') tr.thanked = true;
+    },
+  };
+
+  Nest.onDrop((who) => {
+    for (const tr of items) if (tr.by === who) drop(tr);
+    if (who === Nest.crow && active) {
+      if (active.state === 'waiting') release(active, 'floor', { thanked: false });
+      active = null;
+    }
+  });
+
+  Nest.trinkets = {
+    FLOOR_Y, items, handle, update, take, release, drop, returnToNest, tidy, pickForGift, drawOne,
+    getActive: () => active,
+    setActive: (tr) => { active = tr; },
+    floorItems: () => items.filter((tr) => tr.state === 'floor' || tr.state === 'waiting'),
+    drawCarried: (ctx, who) => { for (const tr of items) if (tr.state === 'beak' && tr.by === who) drawOne(ctx, tr); },
+    drawFront: (ctx) => { for (const tr of items) if (tr.state === 'held' || tr.state === 'fall') drawOne(ctx, tr); },
+  };
+})();

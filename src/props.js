@@ -1,6 +1,6 @@
 // 能拿起来挪的小物件，包含浆果罐，绿植，花生罐，鱼食罐和盖子。
 (() => {
-  const { rnd, chance } = Nest;
+  const { rnd, chance, clamp } = Nest;
   const ART = Nest.PROP_ART;
   const kit = {};
 
@@ -45,22 +45,17 @@
   }
 
   // 读写摆放和乌鸦喜好。
-  const store = (() => { try { return window.localStorage; } catch { return null; } })();
   const mind = { taste: SHELF_IDS.slice().sort(() => Math.random() - 0.5), tasteDay: null, insisted: 0, lastCrowLayout: null };
 
   function save() {
-    if (!store) return;
-    try {
-      store.setItem(SAVE_KEY, JSON.stringify({
-        items: items.map((p) => ({ id: p.id, on: free(p) || p.on === 'jar' || p.on === 'nest' ? p.on : 'floor', x: Math.round(p.x), open: p.open })),
-        ...mind,
-      }));
-    } catch {}
+    Nest.store.set(SAVE_KEY, {
+      items: items.map((p) => ({ id: p.id, on: free(p) || p.on === 'jar' || p.on === 'nest' ? p.on : 'floor', x: Math.round(p.x), open: p.open })),
+      ...mind,
+    });
   }
 
   (function load() {
-    let s = null;
-    try { s = store && JSON.parse(store.getItem(SAVE_KEY)); } catch { s = null; }
+    const s = Nest.store.get(SAVE_KEY, null);
     if (!s) return;
     for (const q of s.items || []) {
       const p = byId(q.id);
@@ -86,7 +81,7 @@
   const inBowlSpan = (p, where, x) => where === 'stand' && x + p.w > 17 && x < 34;
   function fitX(p, where, x) {
     const s = SURF[where], list = on(where).filter((q) => q !== p);
-    x = Math.max(s.x0, Math.min(s.x1 - p.w, Math.round(x)));
+    x = clamp(Math.round(x), s.x0, s.x1 - p.w);
     for (let d = 0; d <= s.x1 - s.x0; d++) {
       for (const t of [x - d, x + d]) {
         if (t >= s.x0 && t <= s.x1 - p.w && !inBowlSpan(p, where, t) && !overlaps(p, t, list)) return t;
@@ -110,7 +105,7 @@
     p.vx = p.vy = 0;
     p.bonk = null;
     p.on = where; p.y = y;
-    p.x = where === 'floor' ? Math.max(SURF.floor.x0, Math.min(SURF.floor.x1 - p.w, Math.round(p.x))) : fitX(p, where, p.x);
+    p.x = where === 'floor' ? clamp(Math.round(p.x), SURF.floor.x0, SURF.floor.x1 - p.w) : fitX(p, where, p.x);
     p.hop = 0.15;
     save();
     if (p.onLand) { const fn = p.onLand; p.onLand = null; fn(p); }
@@ -119,7 +114,7 @@
   function fall(p, dt) {
     const y0 = p.y;
     p.vy += GRAV * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-    if (p.x < 4 || p.x + p.w > 116) { p.x = Math.max(4, Math.min(116 - p.w, p.x)); p.vx = -p.vx * 0.5; }
+    if (p.x < 4 || p.x + p.w > 116) { p.x = clamp(p.x, 4, 116 - p.w); p.vx = -p.vx * 0.5; }
     if (p.vy <= 0) return;
     if (Nest.inBowl(cx(p), p.y - 2)) {
       Nest.fx.splash(cx(p), Nest.BOWL.y - Nest.BOWL.r + 3, 6);
@@ -156,7 +151,7 @@
     const s = SURF[p.on];
     p.x += p.slide * dt;
     p.slide *= Math.exp(-7 * dt);
-    if (p.x < s.x0 || p.x + p.w > s.x1) { p.x = Math.max(s.x0, Math.min(s.x1 - p.w, p.x)); p.slide = 0; }
+    if (p.x < s.x0 || p.x + p.w > s.x1) { p.x = clamp(p.x, s.x0, s.x1 - p.w); p.slide = 0; }
     if (Math.abs(p.slide) < 3) {
       p.slide = 0;
       p.x = p.on === 'floor' ? Math.round(p.x) : fitX(p, p.on, p.x);
@@ -169,17 +164,14 @@
   // 叼着和拿着时的跟随晃动。
   const release = (p) => { if (p.by) p.by.carrying = null; p.by = null; };
   const drop = (p) => { release(p); Object.assign(p, { on: 'fall', vx: 0, vy: 0, lift: 0 }); };
-  const beak = (c) => {
-    const ps = c.state === 'act' ? c.pose : { dx: 0, dy: 0 };
-    return { x: c.x + ps.dx + c.face * 9, y: c.y + ps.dy - 8 };
-  };
+  const beak = (c) => c.beakPos(8);
   function follow(p, x, y, dt) {
     if (p.ax === null || dt <= 0) { p.ax = x; p.ay = y; p.avx = p.avy = 0; }
     const vx = (x - p.ax) / Math.max(dt, 1e-3), vy = (y - p.ay) / Math.max(dt, 1e-3);
     const fx = -(vx - p.avx) * 0.6, fy = -(vy - p.avy) * 0.6;
     p.ax = x; p.ay = y; p.avx = vx; p.avy = vy;
-    p.ovx += (-140 * p.ox - 9 * p.ovx + fx) * dt; p.ox = Math.max(-2, Math.min(2, p.ox + p.ovx * dt));
-    p.ovy += (-140 * p.oy - 9 * p.ovy + fy) * dt; p.oy = Math.max(-2, Math.min(2, p.oy + p.ovy * dt));
+    p.ovx += (-140 * p.ox - 9 * p.ovx + fx) * dt; p.ox = clamp(p.ox + p.ovx * dt, -2, 2);
+    p.ovy += (-140 * p.oy - 9 * p.ovy + fy) * dt; p.oy = clamp(p.oy + p.ovy * dt, -2, 2);
     p.x = Math.round(x - p.w / 2); p.y = Math.round(y) + p.lift;
   }
   const still = (p) => { p.ox = p.ovx = p.oy = p.ovy = 0; p.ax = null; };
@@ -319,6 +311,7 @@
       if (p.on === 'carried' && p.by === c) drop(p);
     }
   };
+  Nest.onDrop(api.dropFrom);
 
   api.bump = (x0, x1, dir) => {
     for (const p of items) {
