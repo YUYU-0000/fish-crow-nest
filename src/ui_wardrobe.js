@@ -119,7 +119,7 @@
     }
   }
 
-  function playAnim(who, kind, hatId = null) {
+  function playAnim(who, kind, hatId = null, dropDy = -6) {
     if (!who) return;
     const isCrow = who === Nest.crow;
     let dur = 1.6;
@@ -127,7 +127,8 @@
     else if (kind === 'remove') dur = 0.75;
     else if (kind === 'poke') dur = isCrow ? 2.0 : 2.0;
 
-    stageAnim[who.name] = { kind, hatId, start: Nest.clock || 0, dur, landed: false, bounce2: false };
+    const clampedDrop = Math.max(-12, Math.min(-6, Math.round(typeof dropDy === 'number' ? dropDy : -6)));
+    stageAnim[who.name] = { kind, hatId, dropDy: clampedDrop, start: Nest.clock || 0, dur, landed: false, bounce2: false };
     if (kind === 'poke') {
       if (isCrow) kickStageSpring(who, 0.24, 0);
       else kickStageSpring(who, -0.14, 0);
@@ -148,9 +149,11 @@
       if (t >= anim.dur) {
         stageAnim[who.name] = null;
       } else if (anim.kind === 'wear') {
+        const startDy = anim.dropDy || -6;
         if (isCrow) {
-          if (t < 0.22) {
-            dropHat = { hatId: anim.hatId, dy: -Math.round((1 - t / 0.22) * 6) };
+          if (t < 0.24) {
+            const k = t / 0.24;
+            dropHat = { hatId: anim.hatId, dy: Math.round((1 - k * k) * startDy) };
           } else {
             if (!anim.landed) { anim.landed = true; kickStageSpring(who, 0.22, 0); }
             if (t < 0.42) {
@@ -168,8 +171,9 @@
             }
           }
         } else {
-          if (t < 0.22) {
-            dropHat = { hatId: anim.hatId, dy: -Math.round((1 - t / 0.22) * 6) };
+          if (t < 0.24) {
+            const k = t / 0.24;
+            dropHat = { hatId: anim.hatId, dy: Math.round((1 - k * k) * startDy) };
           } else {
             if (!anim.landed) { anim.landed = true; kickStageSpring(who, 0.24, 0); }
             if (t < 0.55) {
@@ -372,7 +376,7 @@
         cv.getContext('2d').drawImage(ic, 0, 0);
         cell.appendChild(cv);
       }
-      ui.bindHoverTip(cell, `${hat.name}  拖到乌鸦或小鱼头上松手戴上，抓帽子拖回格子摘下。`);
+      ui.bindHoverTip(cell, `${hat.name}  拖到乌鸦或小鱼头顶上方松手就会自动落下戴上，摘下时要抓头上的帽子拖回格子。`);
       cell.addEventListener('pointerdown', (ev) => {
         if (ev.button !== 0 || drag || pendingGrab) return;
         ev.preventDefault();
@@ -396,7 +400,7 @@
     return [(clientX - r.left) * SW / r.width, (clientY - r.top) * SH / r.height];
   }
 
-  // 小舞台整体角色命中范围，用于拖帽松手戴上和点击互动。
+  // 小舞台点击互动的身体命中范围。
   function hitStageCreature(clientX, clientY) {
     const pt = toStageCoords(clientX, clientY);
     if (!pt) return null;
@@ -404,6 +408,17 @@
     if (nx >= 6 && nx <= 21 && ny >= 8 && ny <= 27) return Nest.crow;
     if (nx >= 24 && nx <= 39 && ny >= 12 && ny <= 28) return Nest.fish;
     return null;
+  }
+
+  // 小舞台拖帽放上去的命中范围，只要拖到舞台框内头顶上方任意高度松手就会自动落到头上。
+  function hitStageDrop(clientX, clientY) {
+    const sr = stageCvs.getBoundingClientRect();
+    const br = stageBox.getBoundingClientRect();
+    if (clientX < br.left - 4 || clientX > br.right + 2 || clientY < br.top - 4 || clientY > br.bottom + 4) return null;
+    const nx = (clientX - sr.left) * SW / sr.width;
+    const ny = (clientY - sr.top) * SH / sr.height;
+    if (nx < 23) return { who: Nest.crow, dropDy: Math.min(-6, Math.round(ny - 10)) };
+    return { who: Nest.fish, dropDy: Math.min(-6, Math.round(ny - 13)) };
   }
 
   // 小舞台只认头顶帽子本体的区域，手挪到帽子附近并拖开才摘帽，点身体绝不误摘也不闪烁。
@@ -416,20 +431,21 @@
     return null;
   }
 
-  function hitRoomCreature(clientX, clientY) {
+  // 小屋里拖帽放上去的命中范围，从角色头顶上方任意高度到脚底这一竖列松手都会自动掉到头上。
+  function hitRoomDrop(clientX, clientY) {
     const pt = toRoomCoords(clientX, clientY);
     if (!pt || !Nest.creatures) return null;
     const [x, y] = pt;
-    let best = null, bestD = Infinity;
+    let best = null, bestDx = Infinity;
     for (const c of [...Nest.creatures].reverse()) {
       if (c.state === 'held') continue;
       const b = c.box();
-      if (x >= b.x0 - 3 && x <= b.x1 + 3 && y >= b.y0 - 8 && y <= b.y1 + 2) {
-        const d = Math.hypot((b.x0 + b.x1) / 2 - x, (b.y0 + b.y1) / 2 - y);
-        if (d < bestD) { best = c; bestD = d; }
+      if (x >= b.x0 - 6 && x <= b.x1 + 6 && y >= 0 && y <= b.y1 + 2) {
+        const dx = Math.abs((b.x0 + b.x1) / 2 - x);
+        if (dx < bestDx) { best = c; bestDx = dx; }
       }
     }
-    return best;
+    return best ? { who: best, dropY: y } : null;
   }
 
   function overWardrobeDrop(clientX, clientY) {
@@ -479,8 +495,8 @@
     }
     if (!drag || ev.pointerId !== drag.pid) return;
     positionGhost(ev.clientX, ev.clientY);
-    const stWho = hitStageCreature(ev.clientX, ev.clientY);
-    drag.hoverStage = stWho && stWho !== drag.from ? stWho : null;
+    const stHit = hitStageDrop(ev.clientX, ev.clientY);
+    drag.hoverStage = stHit && stHit.who !== drag.from ? stHit.who : null;
     stageBox.classList.toggle('canDrop', !!drag.hoverStage);
     drawStage();
   }
@@ -503,19 +519,25 @@
     stageBox.classList.remove('canDrop');
 
     if (!cancelled && ev) {
-      const stageWho = hitStageCreature(ev.clientX, ev.clientY);
-      const dropBack = overWardrobeDrop(ev.clientX, ev.clientY);
-      const roomWho = !stageWho && !dropBack ? hitRoomCreature(ev.clientX, ev.clientY) : null;
-      const target = stageWho || roomWho;
+      const stageHit = hitStageDrop(ev.clientX, ev.clientY);
+      const dropBack = !stageHit && overWardrobeDrop(ev.clientX, ev.clientY);
+      const pr = panel.getBoundingClientRect();
+      const inPanel = ev.clientX >= pr.left && ev.clientX <= pr.right && ev.clientY >= pr.top && ev.clientY <= pr.bottom;
+      const roomHit = !stageHit && !dropBack && !inPanel ? hitRoomDrop(ev.clientX, ev.clientY) : null;
+      const target = stageHit ? stageHit.who : (roomHit ? roomHit.who : null);
+      const equipOpts = {
+        dropY: roomHit ? roomHit.dropY : null,
+        stageDropDy: stageHit ? stageHit.dropDy : -6,
+      };
 
       if (cur.from === 'slot') {
-        if (target) Nest.hatActs.equip(target, cur.hatId);
+        if (target) Nest.hatActs.equip(target, cur.hatId, equipOpts);
       } else {
         if (dropBack) {
           Nest.hatActs.unequip(cur.from);
         } else if (target && target !== cur.from) {
           Nest.hatActs.unequip(cur.from);
-          Nest.hatActs.equip(target, cur.hatId);
+          Nest.hatActs.equip(target, cur.hatId, equipOpts);
         }
       }
     }
@@ -577,7 +599,7 @@
   }, allowOutside);
 
   ui.registerTips({
-    wHeadRow: '给乌鸦和小鱼挑帽子，拖到头上松手戴上，抓帽子拖回格子摘下。',
+    wHeadRow: '给乌鸦和小鱼挑帽子，拖到头顶上方松手就会自动落下戴上，摘下时抓帽子拖回格子。',
     wStageBox: '点两只可以逗他们玩，戴着帽子时把鼠标挪到帽子上拖回右边就能摘下。',
     wPrev: '看上一页帽子。',
     wNext: '看下一页帽子。',

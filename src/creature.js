@@ -44,18 +44,27 @@
       return Array.isArray(this.busy) && this.busy.includes(p);
     }
 
-    // 手头弄的东西被拿走时作废旧安排，松嘴冒问号。
-    interrupt() {
-      if (!['idle', 'walk', 'hop', 'jump', 'act'].includes(this.state)) return;
+    // 统一收尾当前占用，双人锁，嘴里叼的东西和回调，拎起与被打断共用这一条路。
+    clearActive(isPickUp = false) {
       this.task++;
       this.then = null;
       this.busy = null;
       this.pair = null;
       this.crying = false;
       this.hatTilt = false;
+      if (isPickUp) this.napUntil = 0;
       Nest.props.dropFrom(this);
+      Nest.shineActs.dropFrom(this);
       Nest.actsMore?.onDrop?.(this);
       Nest.hatActs?.onDrop?.(this);
+      Nest.wake?.onDrop?.(this);
+      this.carrying = null;
+    }
+
+    // 手头弄的东西被拿走时作废旧安排，松嘴冒问号。
+    interrupt() {
+      if (!['idle', 'walk', 'hop', 'jump', 'act'].includes(this.state)) return;
+      this.clearActive(false);
       Nest.fx.question(this.x + 2 * this.face, this.y - this.img.height - 6);
       if (this.y < this.floor - 1) this.jumpTo(this.x, this.floor, 0.35, 4, () => this.idle());
       else this.idle(Nest.rnd(0.8, 1.5));
@@ -72,6 +81,7 @@
     asleep() { return this.state === 'sleep'; }
     inBed() { return this.state === 'sleep' || this.state === 'settle'; }
     asleepInNest() { return this.asleep() && !this.floorBed; }
+    canCarry(item = null) { return !this.carrying || (item && this.carrying === item); }
     isFree() { return ['idle', 'walk', 'hop'].includes(this.state) && !this.carrying && !this.pair; }
     sitDown(sec) { this.setState('sit'); this.sitFor = sec; }
 
@@ -166,20 +176,10 @@
 
     // 被拎起和丢出去。
     pickUp() {
-      this.task++;
       this.setState('held');
-      this.then = null;
-      this.busy = null;
-      this.pair = null;
-      this.crying = false;
-      this.hatTilt = false;
-      this.napUntil = 0;
+      this.clearActive(true);
       Nest.life.pickedUp(this);
-      Nest.shineActs.dropFrom(this);
-      Nest.props.dropFrom(this);
       Nest.acts.dropBlanket(this, true);
-      Nest.actsMore?.onDrop?.(this);
-      Nest.hatActs?.onDrop?.(this);
       this.heldKind = Math.floor(Math.random() * this.held.counts.length);
     }
     throwAt(x, yTop, vx, vy) {

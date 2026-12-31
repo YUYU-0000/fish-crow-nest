@@ -1,7 +1,7 @@
 // 作息计划和清醒值，管几点睡，几点醒，半夜醒着有多精神，还有白天发呆做什么。
 // 预览可指定 lampWake 和 dozeOff。
 (() => {
-  const { rnd, chance, other } = Nest;
+  const { rnd, chance, other, clamp } = Nest;
 
   // 清醒值从零到一百，十五以下睡，四十五以下半醒，七十以下醒透困眼，七十以上精神。
   const SLEEP_LINE = 15, HALF_LINE = 45, BRIGHT_LINE = 70;
@@ -17,7 +17,6 @@
   const CALM_SEC = 300;
   const GROGGY = [40, 100];
 
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const nature = (c) => NATURE[c.name];
   const alertFor = (sec) => (sec <= 60 ? SLEEP_LINE + sec * FAST : Math.min(100, HALF_LINE + (sec - 60) * SLOW));
 

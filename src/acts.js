@@ -497,19 +497,19 @@
   const scenes = {
     nuzzle(m, s) {
       const c = Nest.crow, f = Nest.fish;
-      gather(m - 7 * s, m + 7 * s, () => {
+      gather(m - 7 * s, m + 7 * s, (cOk, fOk) => {
         c.face = s; f.face = -s;
         const nz = (t) => Math.round(Math.sin(t * 8) * 1.5);
         seq(c, [{
-          d: 2.2, tick: (t, dt, w) => { w.pose.dx = nz(t); },
-          on: () => Nest.after(0.3, () => heart(m - 1, c.y - 22), c),
+          d: 2.2, tick: (t, dt, w) => { w.pose.dx = nz(t); if (!fOk()) w.act.dur = 0; },
+          on: () => Nest.after(0.3, () => heart(m - 1, c.y - 22), c, f),
         }], roamPose, back);
-        seq(f, [{ d: 2.2, tick: (t, dt, w) => { w.pose.dx = -nz(t); w.sq = 0.06 * Math.sin(t * 8); } }], roamPose, back);
+        seq(f, [{ d: 2.2, tick: (t, dt, w) => { w.pose.dx = -nz(t); w.sq = 0.06 * Math.sin(t * 8); if (!cOk()) w.act.dur = 0; } }], roamPose, back);
       });
     },
     follow() {
       const c = Nest.crow, f = Nest.fish;
-      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const clamp = Nest.clamp;
       let dir = c.x >= f.x ? 1 : -1;
       if (dir > 0 && c.x > c.xMax - 28) dir = -1;
       if (dir < 0 && c.x < c.xMin + 28) dir = 1;
@@ -534,31 +534,33 @@
     },
     snuggle(m, s) {
       const c = Nest.crow, f = Nest.fish;
-      gather(m - 7 * s, m + 7 * s, () => {
+      gather(m - 7 * s, m + 7 * s, (cOk, fOk) => {
         c.face = s; f.face = -s;
-        const sitDown = (who, dir) => (t, dt, x) => {
+        const sitDown = (who, dir, peerOk) => (t, dt, x) => {
+          if (!peerOk()) { x.act.dur = 0; return; }
           const k = Math.min(1, t / 0.3);
           x.pose.dx = Math.round(dir * k);
           x.sq = 0.1 * k + 0.03 * Math.sin(t * 2.2) * k; x.sqv = 0;
           if (t > 0.5) x.pose.img = who.shutName;
         };
-        seq(c, [{ d: 3.5, tick: sitDown(c, s), on: () => Nest.after(0.7, () => heart(m - 1, c.y - 20), c) }], roamPose, back);
-        seq(f, [{ d: 3.5, tick: sitDown(f, -s) }], roamPose, back);
+        seq(c, [{ d: 3.5, tick: sitDown(c, s, fOk), on: () => Nest.after(0.7, () => heart(m - 1, c.y - 20), c, f) }], roamPose, back);
+        seq(f, [{ d: 3.5, tick: sitDown(f, -s, cOk) }], roamPose, back);
       });
     },
     tease(m, s) {
       const c = Nest.crow, f = Nest.fish;
-      gather(m - 9 * s, m + 9 * s, () => {
+      gather(m - 9 * s, m + 9 * s, (cOk, fOk) => {
         c.face = s; f.face = -s;
         seq(c, [
-          { d: 0.25, img: 'crow_peck', dx: 2 * s },
-          { d: 1.6, img: null, dx: 0 },
+          { d: 0.25, img: 'crow_peck', dx: 2 * s, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
+          { d: 1.6, img: null, dx: 0, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
         ], roamPose, back);
         seq(f, [
-          { d: 0.2 },
+          { d: 0.2, tick: (t, dt, w) => { if (!cOk()) w.act.dur = 0; } },
           {
             d: 0.5,
             tick: (t, dt, w) => {
+              if (!cOk()) { w.act.dur = 0; return; }
               const k = t / 0.5;
               w.pose.dx = Math.round(8 * k * s); w.pose.dy = -Math.round(Math.sin(k * Math.PI) * 8);
               w.sq = -0.15 * (1 - k); w.sqv = 0;
@@ -567,12 +569,13 @@
           {
             d: 0.6,
             tick: (t, dt, w) => {
+              if (!cOk()) { w.act.dur = 0; return; }
               const k = t / 0.6;
               w.pose.dx = Math.round(8 * (1 - k) * s); w.pose.dy = -Math.round(Math.sin(k * Math.PI) * 6);
               w.sq = 0.12 * Math.sin(k * Math.PI * 2); w.sqv = 0;
             },
           },
-          { d: 0.8, dx: 0, dy: 0, on: (w) => { w.sq = 0.15; w.sqv = 0; } },
+          { d: 0.8, dx: 0, dy: 0, on: (w) => { w.sq = 0.15; w.sqv = 0; }, tick: (t, dt, w) => { if (!cOk()) w.act.dur = 0; } },
         ], roamPose, back);
       });
     },
@@ -580,9 +583,10 @@
       const c = Nest.crow, f = Nest.fish;
       const CX = 62, CY = 81, RX = 24, RY = 4, DUR = 5.71;
       const a0 = (c.x + f.x) / 2 < CX ? Math.PI : 0;
-      gather(CX + RX * Math.cos(a0 - 0.75), CX + RX * Math.cos(a0), () => {
+      gather(CX + RX * Math.cos(a0 - 0.75), CX + RX * Math.cos(a0), (cOk, fOk) => {
         const roam = { floor: true, roam: true };
-        const run = (lag, period, h) => (t, dt, x) => {
+        const run = (lag, period, h, peerOk) => (t, dt, x) => {
+          if (!peerOk()) { x.act.dur = 0; return; }
           const a = a0 + t * 2.2 - lag;
           const blend = Math.max(0, Math.min(1, t / 0.25, (DUR - t) / 0.3));
           const orbitY = CY + Math.sin(a) * RY;
@@ -592,15 +596,16 @@
           x.pose.dy = -Math.round(Math.sin((t % period) / period * Math.PI) * h);
         };
         const finish = (x) => { x.y = x.floor; x.pose = null; x.idle(); };
-        seq(f, [{ d: DUR, tick: run(0, 0.3, 5) }], roam, finish);
-        seq(c, [{ d: DUR, tick: run(0.75, 0.31, 4) }], roam, finish);
+        seq(f, [{ d: DUR, tick: run(0, 0.3, 5, cOk) }], roam, finish);
+        seq(c, [{ d: DUR, tick: run(0.75, 0.31, 4, fOk) }], roam, finish);
       });
     },
     greet(m, s) {
       const c = Nest.crow, f = Nest.fish;
-      gather(m - 9 * s, m + 9 * s, () => {
+      gather(m - 9 * s, m + 9 * s, (cOk, fOk) => {
         c.face = s; f.face = -s;
-        const jump = (t, dt, x) => {
+        const jump = (peerOk) => (t, dt, x) => {
+          if (!peerOk()) { x.act.dur = 0; return; }
           let h = 0;
           for (const t0 of [0.3, 1.4]) {
             if (t > t0 && t < t0 + 0.5) {
@@ -611,8 +616,8 @@
           for (const t0 of [0.8, 1.9]) if (t >= t0 && t < t0 + dt) { x.sq = 0.3; x.sqv = 0; }
           x.pose.dy = -Math.round(h);
         };
-        seq(c, [{ d: 2.8, tick: jump }], roamPose, back);
-        seq(f, [{ d: 2.8, tick: jump }], roamPose, back);
+        seq(c, [{ d: 2.8, tick: jump(fOk) }], roamPose, back);
+        seq(f, [{ d: 2.8, tick: jump(cOk) }], roamPose, back);
       });
     },
   };
@@ -640,7 +645,7 @@
 
   meet.update = () => {
     const c = Nest.crow, f = Nest.fish;
-    if (Nest.life.sleepy(c) || Nest.life.sleepy(f)) return;
+    if (Nest.life.sleepy(c) || Nest.life.sleepy(f) || Nest.alert.drowsy(c) || Nest.alert.drowsy(f)) return;
     if (f.state === 'swim' && meet.rimFor !== f.swimId) {
       meet.rimFor = f.swimId;
       if (c.isFree() && Nest.clock > meet.coolUntil && Math.random() < RIM_CHANCE) {

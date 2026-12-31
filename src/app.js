@@ -23,7 +23,12 @@
     hand.inRoom = true;
     hand.movedAt = Nest.clock;
     const dist = (h) => { const c = h.center(); return Math.hypot(c.x - x, c.y - y); };
-    const hits = [Nest.shineActs.handle, ...[...Nest.creatures].reverse(), Nest.props.handle].filter((h) => h.hit(x, y));
+    const hits = [
+      Nest.shineActs.handle,
+      ...(Nest.actsMore?.trinketHandle ? [Nest.actsMore.trinketHandle] : []),
+      ...[...Nest.creatures].reverse(),
+      Nest.props.handle,
+    ].filter((h) => h.hit(x, y));
     const who = hits.reduce((best, h) => (!best || dist(h) < dist(best) ? h : best), null);
     if (!who) { hand.press = { x, y }; return false; }
     hand.pending = { who, x, y, t: Nest.clock };
@@ -213,8 +218,9 @@
     const layers = ground.map((c) => ({ y: creatureDepth(c), draw: () => { c.draw(ctx); drawCarried(ctx, c); } }));
     const shineY = Nest.shineActs.floorY?.();
     if (shineY !== null && shineY !== undefined) layers.push({ y: shineY, draw: () => Nest.shineActs.draw(ctx, 'floor') });
-    const giftY = Nest.actsMore?.floorY?.();
-    if (giftY !== null && giftY !== undefined) layers.push({ y: giftY, draw: () => Nest.actsMore.draw(ctx) });
+    for (const tr of Nest.actsMore?.floorTrinkets?.() || []) {
+      layers.push({ y: tr.y + 0.5, draw: () => Nest.actsMore.drawOne(ctx, tr) });
+    }
     for (const item of Nest.props.floorItems?.() || []) {
       layers.push({ y: item.y, draw: () => Nest.props.drawOne(ctx, item) });
     }
@@ -226,6 +232,7 @@
     }
     Nest.props.draw(ctx, 'front');
     Nest.shineActs.draw(ctx, 'front');
+    Nest.actsMore?.drawFront?.(ctx);
     Nest.hatActs?.drawFront?.(ctx);
     Nest.fx.draw(ctx);
     Nest.wardrobe?.draw?.();

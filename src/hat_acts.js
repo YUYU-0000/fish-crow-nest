@@ -1,8 +1,7 @@
 // 帽子相关的五组互动，前四组按帽子资料表通用执行，挂袜子挂在圣诞帽专属彩蛋下。
 (() => {
-  const { rnd } = Nest;
+  const { rnd, clamp, drawRows } = Nest;
   const seq = (...a) => Nest.acts.seq(...a);
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const floorPose = { floor: true };
   const waterPose = { water: true };
   const back = (w) => w.idle();
@@ -23,18 +22,6 @@
   ];
   const SOCK_PAL = { o: '#5A2A1E', R: '#D8333A', Y: '#FFFFFF' };
   const SOCK_X = 14, SOCK_Y = 25;
-
-  function drawRows(ctx, rows, pal, x, y) {
-    const rx = Math.round(x), ry = Math.round(y);
-    rows.forEach((row, r) => {
-      for (let c = 0; c < row.length; c++) {
-        const col = pal[row[c]];
-        if (!col) continue;
-        ctx.fillStyle = col;
-        ctx.fillRect(rx + c, ry + r, 1, 1);
-      }
-    });
-  }
 
   function clearOwnedAir(who, restore = true) {
     if (!airHat) return;
@@ -62,8 +49,8 @@
     if (sockFx && (sockFx.crow === who || sockFx.fish === who)) sockFx = null;
   }
 
-  // 一，戴上反应，拖到身上后帽子从头顶落下，乌鸦甩头叹气后偷偷脸红，小鱼缩一下再开心蹦两下。
-  function wearReact(who, hatId) {
+  // 一，戴上反应，拖到头顶或上方松手后帽子自动落下，乌鸦甩头叹气后偷偷脸红，小鱼缩一下再开心蹦两下。
+  function wearReact(who, hatId, opts = {}) {
     if (airHat && airHat.kind === 'drop' && airHat.owner === who && airHat.hatId === hatId) return;
     const prevHat = Nest.hats.get(who);
     if (prevHat === hatId) {
@@ -84,6 +71,10 @@
 
     const isCrow = who === Nest.crow;
     const baseY = isCrow ? who.floor - 19 : who.floor - 16;
+    const dropY = opts && typeof opts.dropY === 'number' ? opts.dropY : null;
+    const startY = dropY !== null ? Math.min(baseY - 14, Math.max(2, Math.round(dropY - 3))) : baseY - 14;
+    const dropDist = Math.max(14, baseY - startY);
+    const dropDur = clamp(0.4 + (dropDist - 14) / 80, 0.4, 0.85);
     const flip = who.face !== who.nativeFace;
     who.hat = null;
     who.hatTilt = false;
@@ -94,7 +85,7 @@
       owner: who,
       restoreOnDrop: who,
       x: who.x - 8,
-      y: baseY - 14,
+      y: startY,
       flip,
     };
     airHat = drop;
@@ -108,10 +99,11 @@
     if (isCrow) {
       seq(who, [
         {
-          d: 0.4, img: 'crow',
+          d: dropDur, img: 'crow',
           tick: (t, dt, w) => {
             if (!airHat) return;
-            const d = Math.round((1 - clamp(t / 0.4, 0, 1)) * 14);
+            const k = clamp(t / dropDur, 0, 1);
+            const d = Math.round((1 - k * k) * dropDist);
             airHat.x = w.x - 8;
             airHat.y = w.floor - 19 - d;
             airHat.flip = w.face !== w.nativeFace;
@@ -134,10 +126,11 @@
     } else {
       seq(who, [
         {
-          d: 0.4, img: 'fish',
+          d: dropDur, img: 'fish',
           tick: (t, dt, w) => {
             if (!airHat) return;
-            const d = Math.round((1 - clamp(t / 0.4, 0, 1)) * 14);
+            const k = clamp(t / dropDur, 0, 1);
+            const d = Math.round((1 - k * k) * dropDist);
             airHat.x = w.x - 8;
             airHat.y = w.floor - 16 - d;
             airHat.flip = w.face !== w.nativeFace;
@@ -160,11 +153,11 @@
     }
   }
 
-  function equip(who, hatId) {
+  function equip(who, hatId, opts = {}) {
     if (!who || !hatId || !Nest.HATS[hatId]) return;
     const isNew = Nest.hats.get(who) !== hatId;
-    wearReact(who, hatId);
-    if (isNew) Nest.wardrobe?.playAnim?.(who, 'wear', hatId);
+    wearReact(who, hatId, opts);
+    if (isNew) Nest.wardrobe?.playAnim?.(who, 'wear', hatId, opts?.stageDropDy);
   }
 
   function unequip(who) {
@@ -430,7 +423,7 @@
 
   // 五，圣诞帽专属彩蛋，两只都戴圣诞帽时乌鸦理毛叼出袜子挂到窗框，亮片落进鱼缸再收回翅膀。
   function santaSock(c, f) {
-    if (c.hat !== 'santa' || f.hat !== 'santa' || f.state !== 'swim') return false;
+    if (c.hat !== 'santa' || f.hat !== 'santa' || f.state !== 'swim' || !c.canCarry()) return false;
     const B = Nest.BOWL;
     const token = {};
     c.pair = f.pair = token;

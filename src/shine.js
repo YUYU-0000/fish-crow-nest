@@ -1,15 +1,51 @@
-// 亮片的物理和互动，包括乌鸦藏起来和翻出来看，小鱼拱着玩和偷偷翻出来，以及送给她沉到缸底。
+// 亮片的物理和互动，平常收在窝里凹陷处，需要时叼出来看，送给小鱼或中途被打断都会自然掉落。
 (() => {
-  const { rnd, chance } = Nest;
+  const { rnd, chance, clamp } = Nest;
   const seq = Nest.acts.seq;
   const B = () => Nest.BOWL;
   const FLOOR_Y = 76;
   const BOWL_SPOT = { x: 22, y: 47 };
 
-  Nest.shine = null;
+  Nest.shine = { id: 'shine', x: 98, y: 54, state: 'hidden', vx: 0, vy: 0, hop: 0 };
   const S = () => Nest.shine;
-  const spawn = () => { Nest.shine = { x: Math.round(rnd(30, 80)), y: FLOOR_Y, state: 'floor' }; };
-  const onFloorAt = (x) => Object.assign(S(), { state: 'floor', x: Math.max(14, Math.min(106, Math.round(x))), y: FLOOR_Y });
+
+  function clearCarry(s) {
+    if (!s) return;
+    if (Nest.crow && Nest.crow.carrying === s) Nest.crow.carrying = null;
+    if (Nest.fish && Nest.fish.carrying === s) Nest.fish.carrying = null;
+  }
+
+  function setState(next, extra) {
+    const s = S();
+    if (!s) return false;
+    if (next === 'carried') {
+      if (!Nest.crow.canCarry(s)) return false;
+      clearCarry(s);
+      Nest.crow.carrying = s;
+    } else if (next === 'fishcarry') {
+      if (!Nest.fish.canCarry(s)) return false;
+      clearCarry(s);
+      Nest.fish.carrying = s;
+    } else {
+      clearCarry(s);
+    }
+    s.state = next;
+    if (extra) Object.assign(s, extra);
+    return true;
+  }
+
+  const spawn = () => {
+    clearCarry(S());
+    Nest.shine = { id: 'shine', x: Math.round(rnd(30, 80)), y: FLOOR_Y, state: 'floor', vx: 0, vy: 0, hop: 0 };
+  };
+  const onFloorAt = (x) => setState('floor', { x: clamp(Math.round(x), 14, 106), y: FLOOR_Y, vx: 0, vy: 0, hop: 0 });
+  const dropFall = (s) => setState('falling', {
+    x: clamp(s.x, 10, 108),
+    y: Math.min(FLOOR_Y - 2, s.y),
+    vx: rnd(-18, 18),
+    vy: -18,
+    hop: 0,
+  });
 
   const beakAt = (c) => {
     const lift = c.state === 'hop' ? c.y - c.box().y1 : 0;
@@ -27,38 +63,44 @@
   api.update = (dt) => {
     const s = S();
     if (!s) return;
-    if (s.state === 'carried') toMouth(Nest.crow);
-    if (s.state === 'fishcarry') toMouth(Nest.fish);
-    if (s.state === 'held') { s.x = Nest.hand.x - 1; s.y = Nest.hand.y - 1; }
+    if (s.state === 'carried') {
+      if (!['walk', 'hop', 'jump', 'act', 'idle'].includes(Nest.crow.state) || Nest.crow.carrying !== s) dropFall(s);
+      else toMouth(Nest.crow);
+    } else if (s.state === 'fishcarry') {
+      if (!['walk', 'hop', 'jump', 'act', 'idle', 'sit'].includes(Nest.fish.state) || Nest.fish.carrying !== s) dropFall(s);
+      else toMouth(Nest.fish);
+    } else if (s.state === 'held') {
+      s.x = Nest.hand.x - 1; s.y = Nest.hand.y - 1;
+    }
     if (s.hop) { s.hop -= dt; if (s.hop <= 0) { s.hop = 0; s.y = FLOOR_Y; } }
     if (s.state === 'falling') fall(s, dt);
     if (s.state === 'sinking') {
       s.t += dt;
       const k = Math.min(1, s.t / 1.2);
       s.x = s.fx + (BOWL_SPOT.x - s.fx) * k; s.y = s.fy + (BOWL_SPOT.y - s.fy) * k;
-      if (k >= 1) s.state = 'bowl';
+      if (k >= 1) setState('bowl');
     }
   };
 
   function fall(s, dt) {
     const y0 = s.y;
     s.vy += 260 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
-    if (s.x < 8 || s.x > 110) { s.x = Math.max(8, Math.min(110, s.x)); s.vx = -s.vx * 0.5; }
+    if (s.x < 8 || s.x > 110) { s.x = clamp(s.x, 8, 110); s.vx = -s.vx * 0.5; }
     if (s.y < 2) { s.y = 2; s.vy = Math.abs(s.vy) * 0.4; }
     if (s.vy > 0 && Nest.inBowl(s.x, s.y)) {
       Nest.fx.splash(s.x, B().y - B().r + 3, 5);
-      Object.assign(s, { state: 'sinking', t: 0, fx: s.x, fy: B().y - 4 });
+      setState('sinking', { t: 0, fx: s.x, fy: B().y - 4 });
       return;
     }
     if (s.vy > 0 && Nest.inNestCatch(s.x, y0, s.y)) {
-      s.state = 'hidden';
+      setState('hidden', { x: 98, y: 54, vx: 0, vy: 0 });
       sparkle(98, 52);
       return;
     }
     if (s.y >= FLOOR_Y) {
       s.y = FLOOR_Y;
       if (s.vy > 40) { s.vy = -s.vy * 0.4; s.vx *= 0.6; }
-      else Object.assign(s, { state: 'floor', vx: 0, vy: 0 });
+      else setState('floor', { vx: 0, vy: 0 });
     }
   }
 
@@ -80,10 +122,10 @@
     center: () => spot(S()),
     pickUp() {
       const s = S();
-      if (s.state === 'hidden') Object.assign(s, { x: 97, y: 53 });
-      Object.assign(s, { state: 'held', hop: 0 });
+      const wasHidden = s.state === 'hidden';
+      setState('held', wasHidden ? { x: 97, y: 53, hop: 0 } : { hop: 0 });
     },
-    throwAt(x, yTop, vx, vy) { Object.assign(S(), { state: 'falling', x: x - 1, y: yTop, vx, vy }); },
+    throwAt(x, yTop, vx, vy) { setState('falling', { x: x - 1, y: yTop, vx, vy }); },
     poke() {
       const s = S(), p = spot(s);
       sparkle(p.x, p.y);
@@ -93,7 +135,10 @@
 
   api.dropFrom = (c) => {
     const s = S();
-    if (s && ((s.state === 'carried' && c === Nest.crow) || (s.state === 'fishcarry' && c === Nest.fish))) onFloorAt(s.x);
+    if (!s) return;
+    if ((s.state === 'carried' && c === Nest.crow) || (s.state === 'fishcarry' && c === Nest.fish)) {
+      dropFall(s);
+    }
   };
 
   function drawBright(ctx, s) {
@@ -131,12 +176,7 @@
       if (layer === 'back') drawBright(ctx, s);
       return;
     }
-    if (s.state === 'hidden') {
-      if (layer === 'hidden' && Math.floor(Nest.clock * 2) % 7 === 0) {
-        ctx.fillStyle = '#FFE27A'; ctx.fillRect(98, 54, 1, 1);
-      }
-      return;
-    }
+    if (s.state === 'hidden') return;
     if (s.state === 'floor') {
       if (layer === 'floor') drawBright(ctx, s);
       return;
@@ -148,32 +188,32 @@
 
   // 乌鸦捡起来藏进窝或者翻出来看。
   function pickUp(c, then) {
-    if (busy()) return c.idle();
-    if (!S() || S().state !== 'floor') spawn();
+    if (busy() || !c.canCarry(S()) || !S() || S().state !== 'floor') return c.idle();
     const sx = Math.round(S().x);
     let side = sx > c.x ? -1 : 1;
     if (sx + 9 * side < c.xMin || sx + 9 * side > c.xMax) side = -side;
     c.goTo(sx + 9 * side, () => {
-      if (!S() || S().state !== 'floor') return c.idle();
+      if (!S() || S().state !== 'floor' || !c.canCarry(S())) return c.idle();
       c.face = -side;
       seq(c, [
         { d: 0.12, kick: 1.8 },
         { d: 0.2, img: 'crow_lean_open', dy: 1, kick: -1.4 },
-        { d: 0.15, img: 'crow_lean', kick: 1.4, on: () => { S().state = 'carried'; }, tick: carry },
+        { d: 0.15, img: 'crow_lean', kick: 1.4, on: () => { if (S().state === 'floor') setState('carried'); }, tick: carry },
         { d: 0.3, img: 'crow_peck', dy: 0, kick: -2.8, tick: carry },
         { d: 0.3, tick: carry },
-      ], { floor: true }, then);
+      ], { floor: true }, (w) => (S().state === 'carried' ? then(w) : w.idle()));
     });
   }
 
   function tuck(c) {
     const n = c.nest;
     const inside = () => {
+      if (!S() || S().state !== 'carried') return sit(2)(c);
       c.face = n.face;
       seq(c, [
         { d: 0.12, img: 'crow_peck', kick: 1.8, tick: carry },
         { d: 0.25, img: 'crow_lean', dy: 1, kick: -1.4, tick: carry },
-        { d: 0.15, img: 'crow_lean_open', kick: 1.8, on: () => { S().state = 'hidden'; } },
+        { d: 0.15, img: 'crow_lean_open', kick: 1.8, on: () => { setState('hidden', { x: 98, y: 54 }); } },
         { d: 0.35, img: 'crow', dy: 0, kick: -2.4 },
         { d: 0.6, img: 'crow_happy' },
       ], { nest: true }, sit(2));
@@ -184,17 +224,18 @@
   api.hide = (c) => pickUp(c, tuck);
 
   function peek(c) {
+    if (!S() || S().state !== 'hidden' || !c.canCarry(S())) return sit(1.5)(c);
     const f = c.face = c.nest.face;
     const look = (t, dt, w) => { w.face = Math.floor(t / 0.35) % 2 ? -f : f; toMouth(w); };
     seq(c, [
       { d: 0.12, kick: 1.8 },
       { d: 0.25, img: 'crow_lean_open', dy: 1, kick: -1.4 },
-      { d: 0.15, img: 'crow_lean', kick: 1.4, on: () => { S().state = 'carried'; }, tick: carry },
+      { d: 0.15, img: 'crow_lean', kick: 1.4, on: () => { if (S().state === 'hidden') setState('carried'); }, tick: carry },
       { d: 0.5, img: 'crow_peck_sparkle', dy: -1, kick: -3.5, tick: carry },
       { d: 1.4, tick: look },
       { d: 0.12, face: f, kick: 1.8, tick: carry },
       { d: 0.25, img: 'crow_lean', dy: 1, kick: -1.4, tick: carry },
-      { d: 0.15, img: 'crow_lean_open', kick: 1.8, on: () => { S().state = 'hidden'; } },
+      { d: 0.15, img: 'crow_lean_open', kick: 1.8, on: () => { setState('hidden', { x: 98, y: 54 }); } },
       { d: 0.35, img: 'crow_happy', dy: 0, kick: -2.4 },
     ], { nest: true }, sit(1.5));
   }
@@ -202,6 +243,7 @@
   // 小鱼在地上拱着玩，乌鸦闲着会走去叼走。
   api.nudge = (f) => {
     const s = S();
+    if (!s || s.state !== 'floor') return f.idle();
     const dir = s.x < 60 ? 1 : -1;
     f.goTo(s.x - dir * 9, () => {
       if (!S() || S().state !== 'floor') return f.idle();
@@ -211,15 +253,16 @@
       for (let i = 0; i < n; i++) {
         shove.push(
           { d: 0.14, img: 'fish_push', kick: 1.4 },
-          { d: 0.16, dx: dir, kick: -1.4, on: () => { S().x += dir * 3; S().y = FLOOR_Y - 1; } },
-          { d: 0.22, dx: 0, on: () => { S().y = FLOOR_Y; f.x += dir * 3; } },
+          { d: 0.16, dx: dir, kick: -1.4, on: () => { if (S().state === 'floor') { S().x += dir * 3; S().y = FLOOR_Y - 1; } } },
+          { d: 0.22, dx: 0, on: () => { if (S().state === 'floor') { S().y = FLOOR_Y; f.x += dir * 3; } } },
         );
       }
       seq(f, [...shove, { d: 0.8, img: 'fish_happy', kick: 1.8 }], { floor: true }, (w) => {
-        S().x = Math.max(14, Math.min(106, S().x));
+        if (S() && S().state === 'floor') S().x = clamp(S().x, 14, 106);
         const c = Nest.crow;
-        if (!c.isFree() || !chance(0.6)) return w.idle();
+        if (!c.isFree() || !S() || S().state !== 'floor' || !chance(0.6)) return w.idle();
         api.hide(c);
+        const cAlive = c.guard(() => true);
         let seen = false;
         w.play({
           dur: 12, pose: { floor: true },
@@ -230,8 +273,11 @@
               x.sq = 0.2; x.sqv = 0;
               Nest.fx.exclaim(x.x - 1, x.y - 18);
               x.act.dur = t + 1.4;
+              return;
             }
-            if (!seen && !c.isFree() && c.state !== 'act') x.act.dur = 0;
+            if (!seen && (!cAlive() || c.state === 'idle' || !S() || (S().state !== 'floor' && S().state !== 'carried'))) {
+              x.act.dur = 0;
+            }
           },
           done: (x) => x.idle(),
         });
@@ -242,6 +288,7 @@
   // 小鱼偷偷把亮片翻出来，一半捉弄乌鸦找再拱还，一半走被抓包后乌鸦脸红装送她的分支。
   api.sneak = (f) => {
     const c = Nest.crow;
+    if (!S() || S().state !== 'hidden' || !f.canCarry(S())) return sit(2)(f);
     if (c.isFree() && !Nest.life.sleepy(c) && Nest.actsMore?.hideCaught && chance(0.5)) {
       return Nest.actsMore.hideCaught(c, f);
     }
@@ -249,10 +296,11 @@
     seq(f, [
       { d: 0.4, img: 'fish_sly' },
       { d: 0.12, kick: 1.8 },
-      { d: 0.25, dx: 1, dy: 1, kick: -1.4, on: () => { S().state = 'fishcarry'; }, tick: carry },
+      { d: 0.25, dx: 1, dy: 1, kick: -1.4, on: () => { if (S().state === 'hidden') setState('fishcarry'); }, tick: carry },
       { d: 0.35, dx: 0, dy: -1, kick: -2.8, tick: carry },
       { d: 1.2, img: 'fish_delight', dy: 0, tick: carry },
     ], { nest: true }, (w) => {
+      if (!S() || S().state !== 'fishcarry') return sit(2)(w);
       if (!c.isFree()) return putBack(w);
       w.sitDown(20);
       c.intoNest(() => search(c, w));
@@ -262,7 +310,7 @@
   function putBack(f) {
     seq(f, [
       { d: 0.12, img: 'fish_sly', kick: 1.8, tick: carry },
-      { d: 0.25, dx: 1, dy: 1, kick: -1.4, on: () => { S().state = 'hidden'; } },
+      { d: 0.25, dx: 1, dy: 1, kick: -1.4, on: () => { setState('hidden', { x: 98, y: 54 }); } },
       { d: 0.4, img: 'fish_happy', dx: 0, dy: 0, kick: -2.4 },
     ], { nest: true }, sit(2));
   }
@@ -286,9 +334,9 @@
       { d: 1.6, img: 'fish_sly' },
       { d: 0.4, img: 'fish_happy' },
       { d: 0.12, img: 'fish_push', kick: 1.8 },
-      { d: 0.15, dx: 2, kick: -1.4, on: () => { S().state = 'floor'; Object.assign(S(), { x: 101, y: 52 }); } },
-      { d: 0.15, on: () => { S().x = 99; } },
-      { d: 0.15, dx: 0, on: () => { S().state = 'carried'; } },
+      { d: 0.15, dx: 2, kick: -1.4, on: () => { setState('floor', { x: 101, y: 52 }); } },
+      { d: 0.15, on: () => { if (S().state === 'floor') S().x = 99; } },
+      { d: 0.15, dx: 0, on: () => { if (S().state === 'floor') setState('carried'); } },
       { d: 0.9, img: 'fish_happy', kick: 1.8 },
     ], { nest: true }, sit(2));
   }
@@ -296,12 +344,15 @@
   // 乌鸦把亮片送给小鱼，小鱼叼进鱼缸沉到缸底。
   api.gift = (c) => {
     const f = Nest.fish;
+    if (!c.canCarry(S())) return c.idle();
     const bring = () => {
+      if (!S() || S().state !== 'carried') return c.idle();
       if (!f.isFree() && f.state !== 'idle') return tuck(c);
       f.idle(30);
       const side = c.x < f.x ? 1 : -1;
-      const stand = Math.max(c.xMin, Math.min(c.xMax, f.x - side * 16));
+      const stand = clamp(f.x - side * 16, c.xMin, c.xMax);
       c.goTo(stand, () => {
+        if (!S() || S().state !== 'carried') return c.idle();
         if (f.state !== 'idle') return tuck(c);
         c.face = side; f.face = -side;
         seq(c, [
@@ -331,11 +382,12 @@
             },
           },
           { d: 0.12, img: 'fish_push', kick: 1.8 },
-          { d: 0.2, dx: f0, dy: 1, kick: -1.4, on: () => { S().state = 'fishcarry'; }, tick: carry },
+          { d: 0.2, dx: f0, dy: 1, kick: -1.4, on: () => { if (S().state === 'floor') setState('fishcarry'); }, tick: carry },
           { d: 0.3, img: 'fish_delight', dx: 0, dy: 0, tick: carry },
         ], { floor: true }, (w) => {
+          if (!S() || S().state !== 'fishcarry') return w.idle();
           w.goTo(44, () => w.jumpTo(B().x, B().y + 6, 0.5, 14, () => {
-            Object.assign(S(), { state: 'bowl', x: BOWL_SPOT.x, y: BOWL_SPOT.y });
+            setState('bowl', { x: BOWL_SPOT.x, y: BOWL_SPOT.y });
             w.dunk(rnd(5, 10));
           }));
         });
@@ -344,11 +396,12 @@
     const s = S();
     if (s && s.state === 'hidden') {
       return c.intoNest(() => {
+        if (!S() || S().state !== 'hidden' || !c.canCarry(S())) return c.outOfNest();
         c.face = c.nest.face;
         seq(c, [
           { d: 0.12, kick: 1.8 },
           { d: 0.25, img: 'crow_lean_open', dy: 1, kick: -1.4 },
-          { d: 0.3, img: 'crow_peck', dy: 0, kick: -2.4, on: () => { S().state = 'carried'; }, tick: carry },
+          { d: 0.3, img: 'crow_peck', dy: 0, kick: -2.4, on: () => { if (S().state === 'hidden') setState('carried'); }, tick: carry },
         ], { nest: true }, (w) => w.jumpTo(w.nest.approach, w.floor, 0.45, 10, bring));
       });
     }
@@ -367,9 +420,8 @@
   }
 
   api.outOfBowl = (f) => {
-    if (f !== Nest.fish || !S() || S().state !== 'bowl' || !chance(0.25)) return false;
-    S().state = 'fishcarry';
-    return true;
+    if (f !== Nest.fish || !S() || S().state !== 'bowl' || !f.canCarry(S()) || !chance(0.25)) return false;
+    return setState('fishcarry');
   };
   api.landed = (f) => {
     if (f === Nest.fish && S() && S().state === 'fishcarry') onFloorAt(f.x + f.face * 10);
@@ -377,7 +429,7 @@
 
   api.crowPlay = (c) => {
     const s = S();
-    if (busy()) return c.goSit(rnd(3, 5));
+    if (busy() || !c.canCarry(s)) return c.goSit(rnd(3, 5));
     if (s && s.state === 'bowl') return sulk(c);
     if (s && s.state === 'fishcarry') return c.goSit(rnd(3, 5));
     const f = Nest.fish;
@@ -388,7 +440,7 @@
 
   api.decide = (c) => {
     const s = S();
-    if (!s) return false;
+    if (!s || !c.canCarry(s)) return false;
     if (s.state === 'hidden' && c === Nest.fish && Nest.crow.isFree() && !Nest.life.sleepy(Nest.crow) &&
       Nest.clock > Nest.meet.coolUntil && chance(0.12) && Nest.actsMore?.stack?.()) {
       return true;
@@ -399,6 +451,6 @@
     return false;
   };
 
-  api.kit = { S, spawn, onFloorAt, toMouth, carry, sit, busy };
+  api.kit = { S, spawn, setState, onFloorAt, toMouth, carry, sit, busy };
   Nest.shineActs = api;
 })();

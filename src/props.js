@@ -80,16 +80,19 @@
     mind.lastCrowLayout = s.lastCrowLayout || null;
   })();
 
-  // 台面排布，叠住了往最近空位让一让。
+  // 台面排布，叠住了往最近空位让一让，鱼缸架上顺手避开鱼缸玻璃中间。
   const on = (where) => items.filter((p) => p.on === where).sort((a, b) => a.x - b.x);
   const overlaps = (p, x, list) => list.some((q) => q !== p && x < q.x + q.w + 1 && q.x < x + p.w + 1);
+  const inBowlSpan = (p, where, x) => where === 'stand' && x + p.w > 17 && x < 34;
   function fitX(p, where, x) {
     const s = SURF[where], list = on(where).filter((q) => q !== p);
     x = Math.max(s.x0, Math.min(s.x1 - p.w, Math.round(x)));
     for (let d = 0; d <= s.x1 - s.x0; d++) {
-      for (const t of [x - d, x + d]) if (t >= s.x0 && t <= s.x1 - p.w && !overlaps(p, t, list)) return t;
+      for (const t of [x - d, x + d]) {
+        if (t >= s.x0 && t <= s.x1 - p.w && !inBowlSpan(p, where, t) && !overlaps(p, t, list)) return t;
+      }
     }
-    return x;
+    return where === 'stand' ? (x < Nest.BOWL.x ? s.x0 : s.x1 - p.w) : x;
   }
 
   // 下落，落定和滑动。
@@ -235,7 +238,7 @@
       if (p.on === 'fall') fall(p, dt);
       else if (p.on === 'held') { follow(p, Nest.hand.x, Nest.hand.y + p.h / 2, dt); if (p.id === 'fishfood') shake(p); }
       else if (p.on === 'carried') {
-        if (!['walk', 'hop', 'jump', 'act'].includes(p.by.state)) drop(p);
+        if (!p.by || p.by.carrying !== p || !['walk', 'hop', 'jump', 'act'].includes(p.by.state)) drop(p);
         else { const b = beak(p.by); follow(p, b.x, b.y, dt); }
       } else if (p.slide) {
         if (SURF[p.on]) slide(p, dt);
@@ -291,7 +294,7 @@
     center: () => (grabbed.on === 'nest' ? { x: NEST_SPOT.x + 2, y: NEST_SPOT.y } : { x: cx(grabbed), y: grabbed.y - grabbed.h / 2 }),
     pickUp() {
       const p = grabbed;
-      Object.assign(p, { on: 'held', hop: 0, slide: 0, heldAt: Nest.clock });
+      Object.assign(p, { on: 'held', hop: 0, slide: 0, bonk: null, onLand: null, parkedBy: null, heldAt: Nest.clock });
       still(p);
       for (const c of Nest.creatures) {
         if (c.busyWith(p) || c.carrying === p) c.interrupt();
@@ -310,7 +313,12 @@
     },
   };
 
-  api.dropFrom = (c) => { for (const p of items) if (p.on === 'carried' && p.by === c) drop(p); };
+  api.dropFrom = (c) => {
+    for (const p of items) {
+      if (p.parkedBy === c) p.parkedBy = null;
+      if (p.on === 'carried' && p.by === c) drop(p);
+    }
+  };
 
   api.bump = (x0, x1, dir) => {
     for (const p of items) {

@@ -43,7 +43,7 @@
       on: (w) => {
         const h = head(w), e = backEye(w);
         Nest.fx.tilde(h.x, h.y - 2);
-        Nest.after(0.3, () => Nest.fx.tear(e.x, e.y));
+        Nest.after(0.3, () => Nest.fx.tear(e.x, e.y), w);
       },
     },
     { d: 0.15, on: (w) => { w.sq = 0.18; w.sqv = 0; } },
@@ -158,7 +158,7 @@
     const jiggle = () => {
       if (!c.asleep()) return;
       c.wig = 1;
-      Nest.after(0.12, () => { c.wig = 0; });
+      Nest.after(0.12, () => { c.wig = 0; }, c);
     };
     const push = { d: 0.25, img: 'fish_push', dx: 2, kick: -1.8, on: jiggle };
     const back = { d: 0.3, img: drowsy(f), dx: 0 };
@@ -447,6 +447,26 @@
 
   // 两只都醒透时凑到一块看星星，下缸，看亮片，挤着坐，理毛或者追着玩。
   let togetherAt = 0;
+  let starWatch = null;
+  let pendingSqueeze = null;
+
+  wake.onDrop = (who) => {
+    if (starWatch) {
+      if (who === Nest.crow) starWatch.c = false;
+      if (who === Nest.fish) starWatch.f = false;
+      if (!starWatch.c && !starWatch.f) {
+        Nest.ambient.onShoot = null;
+        starWatch = null;
+      }
+    }
+    if (pendingSqueeze && (pendingSqueeze.crow === who || pendingSqueeze.fish === who)) {
+      const { token, crow: c, fish: f } = pendingSqueeze;
+      pendingSqueeze = null;
+      if (c.pair === token) c.pair = null;
+      if (f.pair === token) f.pair = null;
+    }
+  };
+
   wake.canGather = (c) => {
     const o = other(c);
     return Nest.clock > togetherAt && Nest.alert.drowsy(o) && !half(o) && o.isFree();
@@ -460,56 +480,92 @@
       ['squeeze', 2], ['preen', 2], ['chase', 2],
     ], 'togetherKind');
     if (what === 'stars') {
-      return m.gather(46, 36, () => {
+      return m.gather(46, 36, (cOk, fOk) => {
         c.face = f.face = -1;
         Nest.ambient.starSoon();
-        Nest.ambient.onShoot = () => { exclaim(c); exclaim(f); };
+        const watch = { c: true, f: true };
+        starWatch = watch;
+        Nest.ambient.onShoot = () => {
+          if (starWatch !== watch) return;
+          if (watch.c && cOk()) exclaim(c);
+          if (watch.f && fOk()) exclaim(f);
+          if ((!watch.c || !cOk()) && (!watch.f || !fOk())) {
+            Nest.ambient.onShoot = null;
+            starWatch = null;
+          }
+        };
         const sec = rnd(9, 14);
-        const gaze = (who) => seq(who, [{
+        const gaze = (who, key, peerOk) => seq(who, [{
           d: sec, img: drowsy(who),
-          tick: (t, dt, w) => { w.pose.img = t % 3.1 > 2.85 ? w.shutName : drowsy(w); },
+          tick: (t, dt, w) => {
+            if (!peerOk()) { w.act.dur = 0; return; }
+            w.pose.img = t % 3.1 > 2.85 ? w.shutName : drowsy(w);
+          },
         }], ground, (w) => {
-          Nest.ambient.onShoot = null;
+          if (starWatch === watch) {
+            watch[key] = false;
+            if (!watch.c && !watch.f) {
+              Nest.ambient.onShoot = null;
+              starWatch = null;
+            }
+          }
           rest(w);
         });
-        gaze(c); gaze(f);
+        gaze(c, 'c', fOk); gaze(f, 'f', cOk);
       });
     }
     if (what === 'bowl') {
       const b = Nest.BOWL;
       return f.goTo(44, () => f.jumpTo(b.x, b.y + 6, 0.6, 10, () => {
         f.dunk(rnd(8, 12));
-        Nest.after(0.8, () => { if (f.state === 'swim' && !c.inNest()) m.rim(); }, c, f);
+        Nest.after(0.8, () => { if (f.state === 'swim' && !c.inNest() && c.isFree()) m.rim(); }, c, f);
       }));
     }
     if (what === 'shine') return Nest.shineActs.crowPlay(c);
     if (what === 'squeeze') {
+      const token = {};
+      c.pair = f.pair = token;
+      pendingSqueeze = { token, crow: c, fish: f };
       f.goSit(rnd(12, 16));
       let tries = 0;
+      const clearSq = () => {
+        if (pendingSqueeze && pendingSqueeze.token === token) pendingSqueeze = null;
+        if (c.pair === token) c.pair = null;
+        if (f.pair === token) f.pair = null;
+      };
       const join = () => {
-        if (f.state === 'sit') return c.intoNest(() => Nest.acts.squeeze(c));
+        if (!pendingSqueeze || pendingSqueeze.token !== token) return;
+        if (f.state === 'sit') {
+          clearSq();
+          return c.intoNest(() => Nest.acts.squeeze(c));
+        }
         if (++tries < 15) Nest.after(0.4, join, c, f);
+        else { clearSq(); c.idle(); }
       };
       c.idle(8);
+      c.pair = token;
       return join();
     }
     if (what === 'chase') return m.scenes.chase();
     const mid = Math.max(30, Math.min(90, (c.x + f.x) / 2));
     const side = c.x < f.x ? 1 : -1;
-    m.gather(mid - 7 * side, mid + 6 * side, () => {
+    m.gather(mid - 7 * side, mid + 6 * side, (cOk, fOk) => {
       c.face = side; f.face = -side;
       seq(c, [
-        { d: 0.3 },
-        { d: 0.12, kick: 1.4 },
-        { d: 0.25, img: 'crow_lean', kick: -1.4 },
-        { d: 0.22, dy: 1 }, { d: 0.22, dy: 0 },
-        { d: 0.22, dy: 1 }, { d: 0.22, dy: 0 },
-        { d: 0.22, dy: 1, on: () => Nest.fx.heart(f.x - 2, f.y - 16) }, { d: 0.3, dy: 0 },
+        { d: 0.3, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
+        { d: 0.12, kick: 1.4, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
+        { d: 0.25, img: 'crow_lean', kick: -1.4, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
+        { d: 0.22, dy: 1, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
+        { d: 0.22, dy: 0, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
+        { d: 0.22, dy: 1, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
+        { d: 0.22, dy: 0, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
+        { d: 0.22, dy: 1, on: () => { if (fOk()) Nest.fx.heart(f.x - 2, f.y - 16); }, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
+        { d: 0.3, dy: 0 },
         { d: 0.5, img: null, kick: -1.4 },
       ], ground, rest);
       seq(f, [
-        { d: 0.7 },
-        { d: 1.6, img: 'fish_happy', kick: 1.2 },
+        { d: 0.7, tick: (t, dt, w) => { if (!cOk()) w.act.dur = 0; } },
+        { d: 1.6, img: 'fish_happy', kick: 1.2, tick: (t, dt, w) => { if (!cOk()) w.act.dur = 0; } },
         { d: 0.6, img: null },
       ], ground, rest);
     });

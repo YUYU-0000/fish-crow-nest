@@ -35,10 +35,22 @@ window.Nest = {};
   Nest.img = img;
   Nest.loadAll = () => Promise.all(NAMES.map((n) => loadOne(n)));
 
-  // 随机与定时小工具，预览时可以用 Nest.force 固定走向。
+  // 随机，数值夹紧，逐格像素绘制与定时小工具，预览时可以用 Nest.force 固定走向。
   Nest.rnd = (a, b) => a + Math.random() * (b - a);
+  Nest.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   Nest.chance = (p) => Math.random() < p;
   Nest.other = (c) => (c === Nest.crow ? Nest.fish : Nest.crow);
+  Nest.drawRows = (ctx, rows, pal, x, y) => {
+    const rx = Math.round(x), ry = Math.round(y);
+    rows.forEach((row, r) => {
+      for (let c = 0; c < row.length; c++) {
+        const col = pal[row[c]];
+        if (!col) continue;
+        ctx.fillStyle = col;
+        ctx.fillRect(rx + c, ry + r, 1, 1);
+      }
+    });
+  };
 
   Nest.force = {};
   Nest.roll = (p, key) => (key && key in Nest.force ? Nest.force[key] : Math.random() < p);

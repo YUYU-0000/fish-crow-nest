@@ -1,11 +1,10 @@
-// 乌鸦和小物件的互动，包含摆架子，开盖盖盖，吃零食，喂鱼食，哄小鱼和找盖子。
-// 预览可指定 snackJar，afterMeal 和 searchNest。
+// 乌鸦在小物件台面上的移动，取放，开盖盖盖与整理架子逻辑。
 (() => {
-  const { rnd, chance } = Nest;
+  const { clamp } = Nest;
   const seq = (...a) => Nest.acts.seq(...a);
   const {
-    SURF, SHELF_IDS, LID, DESK_Y, items, mind, byId, cx, free, isLid, lidOf, jarOf,
-    setOpen, on, overlaps, fitX, push, release, drop, still, sprinkle, save,
+    SURF, SHELF_IDS, DESK_Y, items, mind, byId, cx, free, lidOf,
+    setOpen, on, overlaps, fitX, push, release, drop, still, save,
   } = Nest.propsKit;
 
   // 架子摆法与桌上移动。
@@ -30,7 +29,7 @@
 
   const atDesk = (c) => Math.abs(c.y - DESK_Y) < 1;
   const atStand = (c) => Math.abs(c.y - SURF.stand.y) < 1;
-  const deskSpot = (x) => Math.max(SURF.desk.x0 + 6, Math.min(SURF.desk.x1 - 4, Math.round(x - 9)));
+  const deskSpot = (x) => clamp(Math.round(x - 9), SURF.desk.x0 + 6, SURF.desk.x1 - 4);
   const deskPose = {};
   const curPose = (c) => (c.y < c.floor - 1 ? deskPose : { floor: true });
 
@@ -41,18 +40,29 @@
     c.goTo(x + (c.x < x ? -8 : 8), () => c.jumpTo(x, DESK_Y, 0.5, 10, done));
   }
   const offDesk = (c, then = (w) => w.idle()) => c.jumpTo(Math.min(c.xMax, c.x + 12), c.floor, 0.45, 6, () => then(c));
-  const offStand = (c, then = (w) => w.idle()) => c.jumpTo(SURF.stand.x1 + 14, c.floor, 0.45, 6, () => then(c));
+  const offStand = (c, then = (w) => w.idle()) => {
+    const landX = c.x < Nest.BOWL.x ? Math.max(c.xMin, c.x) : SURF.stand.x1 + 14;
+    return c.jumpTo(landX, c.floor, 0.45, 6, () => then(c));
+  };
   const backDown = (c) => {
     if (atDesk(c)) return offDesk(c);
     if (atStand(c)) return offStand(c);
     if (c.y < c.floor - 1) return c.jumpTo(Math.min(c.xMax, c.x + 10), c.floor, 0.45, 6, () => c.idle());
     c.idle();
   };
-  function onStand(c, x, then) {
-    const done = () => { c.face = -1; then(c); };
+
+  function onStand(c, x, then, face = -1) {
+    const done = () => { c.face = face; then(c); };
+    const approach = x < Nest.BOWL.x ? Math.max(c.xMin, x) : SURF.stand.x1 + 14;
     if (atStand(c)) return Math.abs(c.x - x) < 1 ? done() : c.jumpTo(x, SURF.stand.y, 0.3, 2, done);
     const up = () => c.jumpTo(x, SURF.stand.y, 0.5, 8, done);
-    return atDesk(c) ? offDesk(c, (w) => w.goTo(SURF.stand.x1 + 14, up)) : c.goTo(SURF.stand.x1 + 14, up);
+    return atDesk(c) ? offDesk(c, (w) => w.goTo(approach, up)) : c.goTo(approach, up);
+  }
+
+  // 鱼缸架站位避开鱼缸玻璃，偏左站左边朝右，偏右站右边朝左。
+  function standPosFor(c, p) {
+    if (cx(p) < Nest.BOWL.x) return { x: Math.max(c.xMin, Math.round(cx(p) - 4)), face: 1 };
+    return { x: Math.max(SURF.stand.x1 + 4, Math.min(c.xMax, Math.round(cx(p) + 9))), face: -1 };
   }
 
   // 叼起，放下，推过去，以及架子整理。
@@ -62,7 +72,7 @@
     {
       d: 0.25, img: 'crow_lean', dy: -1, kick: -1.6,
       on: () => {
-        if (!free(p)) return;
+        if (!free(p) || !c.canCarry(p)) return;
         p.on = 'carried'; p.by = c; c.carrying = p; p.lift = 2; still(p);
       },
     },
@@ -90,16 +100,19 @@
 
   function grab(c, p, then) {
     const pick = (w) => {
-      if (!free(p)) return then(w);
+      if (!free(p) || !w.canCarry(p)) return then(w);
       seq(w, pickSteps(p, w), curPose(w), then);
     };
-    if (!free(p)) return then(c);
+    if (!free(p) || !c.canCarry(p)) return then(c);
     if (p.on === 'floor') {
       const side = cx(p) - 9 >= c.xMin ? -1 : 1;
       const walk = (w) => w.goTo(cx(p) + side * 9, () => { w.face = -side; pick(w); });
       return atDesk(c) ? offDesk(c, walk) : atStand(c) ? offStand(c, walk) : walk(c);
     }
-    if (p.on === 'stand') return onStand(c, Math.min(c.xMax, cx(p) + 9), pick);
+    if (p.on === 'stand') {
+      const sp = standPosFor(c, p);
+      return onStand(c, sp.x, pick, sp.face);
+    }
     onDesk(c, p.on === 'shelf' ? deskSpot(cx(p)) : Math.max(SURF.desk.x0 + 6, cx(p) - 9), pick);
   }
 
@@ -114,6 +127,7 @@
     onDesk(c, deskSpot(x + p.w / 2), (w) => seq(w, placeSteps(w, p, 'shelf', x), deskPose, then));
   }
   const fetchHome = (c, p, then) => {
+    if (!c.canCarry(p)) return then(c);
     c.claim(p);
     grab(c, p, (w) => deliver(w, p, then));
   };
@@ -171,7 +185,7 @@
   // 开盖与盖盖，动作执行时重新核对罐子和盖子的当下位置。
   function openJar(c, jar, then) {
     const lid = lidOf(jar);
-    if (jar.open || lid.on !== 'jar' || !free(jar)) return then(c);
+    if (jar.open || lid.on !== 'jar' || !free(jar) || !c.canCarry(lid)) return then(c);
     c.claim(jar, lid);
     if (jar.id === 'berry') {
       const peck = { d: 0.22, img: 'crow_lean', dy: -1, kick: 1, on: () => Nest.fx.add({ x: cx(jar), y: jar.y - jar.h, vy: -3, life: 0.3, color: '#C9A04A' }) };
@@ -198,15 +212,13 @@
       {
         d: 0.25, img: 'crow_lean', dy: -1, kick: -1.6,
         on: () => {
-          if (jar.open || lid.on !== 'jar' || !free(jar)) return;
+          if (jar.open || lid.on !== 'jar' || !free(jar) || !c.canCarry(lid)) return;
           setOpen(jar, true); lid.on = 'carried'; lid.by = c; c.carrying = lid; lid.lift = 1; still(lid);
         },
       },
       { d: 0.3, img: null, dy: 0, kick: 1 },
       { d: 0.2, dx: 1 },
-      {
-        d: 0.12, kick: 1.4,
-      },
+      { d: 0.12, kick: 1.4 },
       {
         d: 0.3, img: 'crow_lean', dy: -1, kick: -1.2,
         on: () => {
@@ -226,6 +238,7 @@
     const lid = lidOf(jar);
     const holding = holdingProp(c, lid);
     if (!jar.open || lid.on === 'jar') { if (holding) drop(lid); return then(c); }
+    if (!holding && !c.canCarry(lid)) return then(c);
     c.claim(jar, lid);
     if (!holding && (lid.on === 'nest' || !free(lid) || !free(jar))) {
       return seq(c, [{ d: 0.12, kick: 1.2 }, { d: 1.2, on: (w) => Nest.fx.question(w.x + 3, w.y - 20) }], curPose(c), then);
@@ -253,216 +266,19 @@
       ], curPose(q), then);
       if (spot !== null) return onDesk(w, spot, cap);
       if (jar.on === 'floor') {
-        const walk = (q) => q.goTo(cx(jar) - 9, () => { q.face = 1; cap(q); });
+        const side = cx(jar) - 9 >= w.xMin ? -1 : 1;
+        const walk = (q) => q.goTo(cx(jar) + side * 9, () => { q.face = -side; cap(q); });
         return atDesk(w) ? offDesk(w, walk) : atStand(w) ? offStand(w, walk) : walk(w);
       }
-      return onStand(w, SURF.stand.x1 + 6, cap);
+      const sp = standPosFor(w, jar);
+      return onStand(w, sp.x, cap, sp.face);
     };
     if (holding) go(c); else grab(c, lid, go);
   }
 
-  // 吃零食，往缸里撒鱼食，以及小鱼哭时过去哄。
-  function snack(c) {
-    const jars = items.filter((p) => LID[p.id] && free(p));
-    if (!jars.length) return false;
-    const p = jars.find((q) => q.id === Nest.forced('snackJar', () => null)) || jars[Math.floor(Math.random() * jars.length)];
-    c.claim(p, lidOf(p));
-    const crumbs = p.id === 'berry' ? '#B5524A' : '#CDA574';
-    const peck = {
-      d: 0.25, img: 'crow_lean', dy: 1, kick: 1.2,
-      on: () => {
-        if (!free(p)) return;
-        Nest.fx.add({ x: cx(p) + rnd(-1, 1), y: p.y - p.h - 1, vy: -rnd(3, 6), vx: rnd(-6, 6), g: 40, life: 0.5, color: crumbs });
-      },
-    };
-    const up = { d: 0.3, img: null, dy: 0 };
-    const afterMeal = (w) => {
-      if (!free(p)) return backDown(w);
-      const r = Math.random();
-      const how = Nest.forced('afterMeal', () => (r < 0.7 ? 'close' : r < 0.85 ? 'forget' : 'leave'));
-      if (how === 'close') return closeJar(w, p, (q) => fetchHome(q, p, backDown));
-      if (how === 'forget') return fetchHome(w, p, backDown);
-      offDesk(w);
-    };
-    const eat = (w) => seq(w, placeSteps(w, p, 'desk', w.x + 9 - p.w / 2), deskPose, (q) => {
-      if (p.on !== 'desk') return backDown(q);
-      openJar(q, p, (m) => {
-        if (p.on !== 'desk') return backDown(m);
-        m.face = 1;
-        onDesk(m, Math.max(SURF.desk.x0 + 6, Math.round(cx(p) - 9)), (u) => {
-          if (p.on !== 'desk') return backDown(u);
-          seq(u, [{ d: 0.3 }, peck, up, peck, up, peck, up, peck, { d: 0.6, img: null, dy: 0, kick: -1.4 }], deskPose, afterMeal);
-        });
-      });
-    });
-    grab(c, p, (w) => (holdingProp(w, p) ? onDesk(w, Math.max(SURF.desk.x0 + 6, Math.min(62, Math.round(w.x))), eat) : backDown(w)));
-    return true;
-  }
-
-  function comfort(c, f) {
-    if (!f.crying || !c.isFree()) return;
-    const side = f.x + 12 <= c.xMax ? 1 : -1;
-    c.goTo(f.x + side * 12, () => {
-      if (!f.crying) return c.idle();
-      c.face = -side;
-      seq(c, [
-        { d: 0.6, img: 'crow_tilt' },
-        { d: 0.12, img: null, kick: 1.4 },
-        {
-          d: 1.4, dx: -side * 2, kick: -1.2,
-          tick: (t, dt, w) => { w.pose.dx = -side * 2 + Math.round(Math.sin(t * 8)); },
-          on: () => {
-            Nest.fx.heart(f.x - 2, f.y - 16);
-            seq(f, [{ d: 1.6, img: 'fish_happy', kick: 1.2 }], { floor: true }, (w) => { w.crying = false; Nest.propsKit.fishEat(w); });
-          },
-        },
-        { d: 0.4, dx: 0 },
-      ], { floor: true }, (w) => {
-        const jar = byId('fishfood'), lid = lidOf(jar);
-        if (jar.on !== 'floor' || jar.open || lid.on !== 'jar') return w.idle();
-        w.claim(jar, lid);
-        w.goTo(cx(jar) - side * 9, () => {
-          w.face = side;
-          seq(w, [
-            { d: 0.12, kick: 1.4 },
-            {
-              d: 0.25, img: 'crow_lean', dy: 1, kick: -1.6,
-              on: () => {
-                if (jar.on !== 'floor' || jar.open || lid.on !== 'jar') return;
-                setOpen(jar, true);
-                Object.assign(lid, { on: 'fall', x: jar.x, y: jar.y - jar.h, vx: side * 35, vy: -55 });
-                save();
-              },
-            },
-            { d: 0.4, img: null, dy: 0 },
-          ], { floor: true }, (q) => q.idle(rnd(2, 4)));
-        });
-      });
-    });
-  }
-
-  function crowFeed(c) {
-    const jar = byId('fishfood'), s = SURF.stand;
-    if (jar.on !== 'stand') return false;
-    c.claim(jar, lidOf(jar));
-    const tip = {
-      d: 0.35, img: 'crow_lean', dy: 1, kick: 1.2,
-      on: (w) => { if (holdingProp(w, jar)) sprinkle(w.x - 9, w.y - 8, 3); },
-    };
-    const toRim = (w) => offStand(w, (q) => q.onRim(() => {
-      q.face = -1;
-      seq(q, [{ d: 0.4 }, tip, { d: 0.4, img: null, dy: 0 }, tip, { d: 0.6, img: null, dy: 0 }], {}, (m) =>
-        m.jumpTo(56, m.floor, 0.5, 10, () => deliver(m, jar, (u) => closeJar(u, jar, backDown))));
-    }));
-    onStand(c, s.x1 + 6, (w) => openJar(w, jar, (q) => {
-      if (!free(jar)) return backDown(q);
-      seq(q, pickSteps(jar, q), deskPose, (m) => (holdingProp(m, jar) ? toRim(m) : backDown(m)));
-    }));
-    return true;
-  }
-
-  // 找不见的盖子，有时钻进窝里翻出来。
-  function searchLid(c, jar) {
-    const lid = lidOf(jar), f = Nest.fish;
-    c.claim(jar, lid);
-    const look = { d: 1.6, tick: (t, dt, w) => { w.face = Math.floor(t / 0.4) % 2 ? 1 : -1; } };
-    seq(c, [
-      { d: 0.12, kick: 1.2 },
-      look,
-      { d: 0.3, img: 'crow_lean', dy: 1 },
-      { d: 0.3, img: null, dy: 0 },
-      { d: 1.0, on: (w) => Nest.fx.question(w.x + 3, w.y - 20) },
-      { d: 1.4, on: (w) => { w.face = f.x > w.x ? 1 : -1; Nest.fx.dots(w.x + 2, w.y - 20); } },
-    ], curPose(c), (w) => {
-      if (lid.on === 'nest' && Nest.forced('searchNest', () => chance(0.5))) {
-        return atDesk(w) ? offDesk(w, (q) => nestFetch(q, lid)) : atStand(w) ? offStand(w, (q) => nestFetch(q, lid)) : nestFetch(w, lid);
-      }
-      backDown(w);
-    });
-  }
-
-  function nestFetch(c, lid) {
-    c.claim(lid, jarOf(lid));
-    c.intoNest(() => seq(c, [
-      { d: 0.12, kick: 1.4 },
-      {
-        d: 0.3, img: 'crow_lean', dy: 1, kick: -1.6,
-        on: () => {
-          if (lid.on !== 'nest') return;
-          Object.assign(lid, { on: 'carried', by: c, lift: 1 });
-          c.carrying = lid;
-          still(lid);
-        },
-      },
-      { d: 0.4, img: null, dy: 0 },
-    ], { nest: true }, (w) => w.outOfNest(() => closeJar(w, jarOf(lid), backDown))));
-  }
-
-  // 发呆时决定要不要收拾，盖盖，喂鱼，找盖子或者吃零食。
-  function newDay() {
-    const d = new Date(Date.now() - 12 * 3600 * 1000).toDateString();
-    if (d === mind.tasteDay) return;
-    if (mind.tasteDay && chance(0.25)) mind.taste = SHELF_IDS.slice().sort(() => Math.random() - 0.5);
-    mind.tasteDay = d;
-    save();
-  }
-
-  let lookAt = 0;
-  Nest.props.crowDecide = (c) => {
-    newDay();
-    const loose = items.filter((p) => !p.slide && !isLid(p) && (p.on === 'floor' || p.on === 'desk' ||
-      (p.on === 'stand' && p.id !== 'fishfood') || (p.on === 'shelf' && p.id === 'fishfood')));
-    const lids = items.filter((p) => isLid(p) && free(p) && !p.slide);
-    if (lids.length && chance(0.35)) {
-      const lid = lids[Math.floor(Math.random() * lids.length)];
-      closeJar(c, jarOf(lid), backDown);
-      return true;
-    }
-    if (Nest.fish.state === 'swim' && chance(0.16)) {
-      if (chance(0.5) && Nest.actsMore?.feedFishBeg?.(c)) return true;
-      if (crowFeed(c)) return true;
-    }
-    const nested = items.find((p) => p.on === 'nest');
-    if (nested && chance(0.3)) { searchLid(c, jarOf(nested)); return true; }
-    if (loose.length && chance(0.4)) {
-      const p = loose.sort((a, b) => Math.abs(cx(a) - c.x) - Math.abs(cx(b) - c.x))[0];
-      fetchHome(c, p, backDown);
-      return true;
-    }
-    if (!tidyNow() && Nest.clock > lookAt && chance(0.3)) {
-      if (mind.lastCrowLayout && layoutKey() !== mind.lastCrowLayout && Nest.props.userMoved) {
-        Nest.props.userMoved = 0;
-        if (++mind.insisted >= 2) {
-          const mine = shelfSet().map((p) => p.id);
-          mind.taste = mine.concat(SHELF_IDS.filter((id) => !mine.includes(id)));
-          mind.insisted = 0; mind.lastCrowLayout = layoutKey(); save();
-          lookAt = Nest.clock + rnd(60, 120);
-          c.claim(...shelfItems());
-          onDesk(c, deskSpot(SURF.shelf.x0 + 10), (w) => seq(w, [
-            { d: 1.2, dy: -1, on: (q) => Nest.fx.question(q.x + 3, q.y - 20) },
-            { d: 0.3, dy: 0 },
-          ], deskPose, arrange));
-          return true;
-        }
-      }
-      lookAt = Nest.clock + rnd(90, 240);
-      inspect(c);
-      return true;
-    }
-    if (chance(0.04) && snack(c)) return true;
-    return false;
+  Nest.propsKit.crowHelpers = {
+    shelfSet, layoutKey, shelfItems, tidyNow, atDesk, atStand, deskSpot, deskPose, curPose,
+    onDesk, offDesk, onStand, offStand, backDown,
+    holdingProp, pickSteps, placeSteps, grab, deliver, fetchHome, inspect, arrange, openJar, closeJar,
   };
-
-  Object.assign(Nest.props.demo, {
-    setTaste(t) { mind.taste = t; mind.lastCrowLayout = null; mind.insisted = 0; },
-    inspect: () => inspect(Nest.crow),
-    fetch: (id) => fetchHome(Nest.crow, byId(id), backDown),
-    snack: () => snack(Nest.crow),
-    close: (id) => closeJar(Nest.crow, byId(id), backDown),
-    nestFetch: () => nestFetch(Nest.crow, items.find((p) => p.on === 'nest')),
-    search: (id) => searchLid(Nest.crow, byId(id)),
-    feed: () => crowFeed(Nest.crow),
-  });
-  Nest.propsKit.comfort = comfort;
-  Nest.propsKit.crowHelpers = { onDesk, offDesk, onStand, offStand, backDown, grab, deliver, openJar, closeJar, pickSteps, holdingProp, deskPose };
 })();

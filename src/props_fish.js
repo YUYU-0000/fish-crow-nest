@@ -47,7 +47,7 @@
         w.pose.dy = Math.round(from[1] + (to[1] - from[1]) * k - Math.sin(k * Math.PI) * lift);
       };
       const tumble = () => {
-        if (jar.on !== 'stand') return;
+        if (jar.on !== 'stand' || f.state === 'held') return;
         const hit = Nest.forced('bonk', () => chance(0.3));
         const clear = (s.x1 + 2 - cx(jar)) / 0.2;
         Object.assign(jar, { on: 'fall', vx: Math.max(clear, ((hit ? f.x : f.x - 10) - cx(jar)) / 0.6), vy: -30 });
@@ -59,8 +59,8 @@
         for (const x of [s.x1 - 6, s.x1 - 1]) Nest.fx.add({ x, y: s.y - 1, vy: -rnd(3, 6), life: 0.35, color: '#C9A37A' });
         if (jar.on !== 'stand') return;
         jar.hop = 0.15;
-        Nest.after(0.3, () => { jar.hop = 0.15; });
-        if (tries >= 1 || chance(0.5)) Nest.after(0.6, tumble);
+        Nest.after(0.3, () => { if (jar.on === 'stand') jar.hop = 0.15; }, f);
+        if (tries >= 1 || chance(0.5)) Nest.after(0.6, tumble, f);
       };
       return f.goTo(s.x1 + 14, () => {
         f.face = -1;
