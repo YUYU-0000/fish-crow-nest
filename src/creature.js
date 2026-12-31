@@ -9,6 +9,7 @@
   const GRAV = 260;
   const X_MIN = 8, X_MAX = W - 8;
   const WATER = 'rgba(111,178,204,0.28)';
+  let swimSeq = 0;
 
   // 泡在水里时借这块小画布盖一层水色。
   const tmp = document.createElement('canvas');
@@ -266,6 +267,7 @@
       if (thrown) Nest.alert.splash(this);
       this.setState(this.bowl.flail ? 'flail' : 'swim');
       this.swimFor = swim;
+      this.swimId = ++swimSeq;
       Nest.acts.maybeBowlDuo();
     }
     updateWater(dt) {

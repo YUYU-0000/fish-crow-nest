@@ -647,7 +647,7 @@
       activeGift.x = b.x; activeGift.y = b.y + 2;
     }
     const h = Nest.hand;
-    if (!h.inRoom || h.holding || h.pending || activeGift) {
+    if (!h.inRoom || h.holding || h.pending || activeGift || Nest.wardrobe?.isDragging?.() || document.querySelector('.panel:not([hidden])')) {
       nearCrowT = 0;
       roomStillT = 0;
       return;

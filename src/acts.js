@@ -641,8 +641,8 @@
   meet.update = () => {
     const c = Nest.crow, f = Nest.fish;
     if (Nest.life.sleepy(c) || Nest.life.sleepy(f)) return;
-    if (f.state === 'swim' && meet.rimFor !== f.swimFor) {
-      meet.rimFor = f.swimFor;
+    if (f.state === 'swim' && meet.rimFor !== f.swimId) {
+      meet.rimFor = f.swimId;
       if (c.isFree() && Nest.clock > meet.coolUntil && Math.random() < RIM_CHANCE) {
         meet.coolUntil = Nest.clock + rnd(...COOL);
         if (meet.hatRimHook && meet.hatRimHook(c, f)) return;

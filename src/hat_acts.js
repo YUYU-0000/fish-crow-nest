@@ -7,9 +7,10 @@
   const waterPose = { water: true };
   const back = (w) => w.idle();
 
-  // 空中掉落或飞行的帽子，以及圣诞帽专属彩蛋用的袜子和临时亮片。
+  // 空中掉落或飞行的帽子，待上缸沿的双人锁，以及圣诞帽专属彩蛋用的袜子和临时亮片。
   let airHat = null;
   let sockFx = null;
+  let pendingRim = null;
 
   const SOCK_ROWS = [
     '.ooo..',
@@ -35,28 +36,41 @@
     });
   }
 
-  function clearOwnedAir(who) {
+  function clearOwnedAir(who, restore = true) {
     if (!airHat) return;
     if (airHat.owner === who || airHat.target === who) {
-      if (airHat.restoreOnDrop && airHat.hatId) {
+      if (restore && airHat.restoreOnDrop && airHat.hatId) {
         Nest.hats.set(airHat.restoreOnDrop, airHat.hatId);
       }
       airHat = null;
     }
   }
 
+  function clearPendingRim(who) {
+    if (!pendingRim) return;
+    if (pendingRim.crow !== who && pendingRim.fish !== who) return;
+    const { token, crow: c, fish: f } = pendingRim;
+    pendingRim = null;
+    if (c.pair === token) c.pair = null;
+    if (f.pair === token) f.pair = null;
+    if (f.state === 'swim') f.swimFor = Math.min(f.swimFor, f.t + 3);
+  }
+
   function onDrop(who) {
-    clearOwnedAir(who);
+    clearOwnedAir(who, true);
+    clearPendingRim(who);
     if (sockFx && (sockFx.crow === who || sockFx.fish === who)) sockFx = null;
   }
 
   // 一，戴上反应，拖到身上后帽子从头顶落下，乌鸦甩头叹气后偷偷脸红，小鱼缩一下再开心蹦两下。
   function wearReact(who, hatId) {
+    if (airHat && airHat.kind === 'drop' && airHat.owner === who && airHat.hatId === hatId) return;
     const prevHat = Nest.hats.get(who);
     if (prevHat === hatId) {
       who.sqv += 2;
       return;
     }
+    clearOwnedAir(who, false);
     if (!who.isFree()) {
       Nest.hats.set(who, hatId);
       who.sqv += 2.5;
@@ -67,14 +81,13 @@
     who.then = null;
     who.busy = null;
     who.pair = null;
-    clearOwnedAir(who);
 
     const isCrow = who === Nest.crow;
     const baseY = isCrow ? who.floor - 19 : who.floor - 16;
     const flip = who.face !== who.nativeFace;
     who.hat = null;
     who.hatTilt = false;
-    airHat = {
+    const drop = {
       kind: 'drop',
       hatId,
       variant: isCrow ? 'crowAir' : 'fishAir',
@@ -84,8 +97,10 @@
       y: baseY - 14,
       flip,
     };
+    airHat = drop;
 
     const landHat = (w) => {
+      if (airHat !== drop) return;
       airHat = null;
       Nest.hats.set(w, hatId);
     };
@@ -152,7 +167,7 @@
 
   function unequip(who) {
     if (!who) return;
-    clearOwnedAir(who);
+    clearOwnedAir(who, false);
     Nest.hats.set(who, null);
     who.sqv += 1.5;
   }
@@ -236,6 +251,7 @@
       if (!hatId || f.hat) { c.idle(); f.idle(); return; }
       c.face = dir; f.face = -dir;
       const cs = c.x, fs = f.x;
+      let slipAir = null;
 
       seq(c, [
         { d: 0.25, img: 'crow', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
@@ -251,8 +267,9 @@
         {
           d: 0.2, img: 'crow',
           on: (w) => {
+            if (w.hat !== hatId) return;
             w.hat = null;
-            airHat = {
+            slipAir = {
               kind: 'arc',
               hatId,
               owner: c,
@@ -271,6 +288,7 @@
               cFlip: c.face !== c.nativeFace,
               fFlip: f.face !== f.nativeFace,
             };
+            airHat = slipAir;
           },
           tick: (t, dt, w) => {
             w.pose.dy = -Math.round(Math.sin(clamp((t + 0.2) / 0.4, 0, 1) * Math.PI) * 5);
@@ -297,6 +315,7 @@
         {
           d: 0.1, img: 'fish_push', dy: 1,
           on: (w) => {
+            if (!slipAir || airHat !== slipAir) return;
             airHat = null;
             Nest.hats.set(c, null, { save: false });
             Nest.hats.set(w, hatId);
@@ -320,6 +339,7 @@
     const B = Nest.BOWL;
     const token = {};
     c.pair = f.pair = token;
+    pendingRim = { token, crow: c, fish: f };
     f.swimFor = Math.max(f.swimFor, f.t + 12);
     const cAlive = c.guard(() => true);
     const fAlive = f.guard(() => true);
@@ -327,6 +347,7 @@
     const riseY = hasTip ? B.y + 2 : B.y + 1;
 
     c.onRim(() => {
+      if (pendingRim && pendingRim.token === token) pendingRim = null;
       if (!fAlive() || f.state !== 'swim' || !c.hat || !f.hat) {
         if (c.pair === token) c.pair = null;
         if (f.pair === token) f.pair = null;
@@ -409,11 +430,13 @@
     const B = Nest.BOWL;
     const token = {};
     c.pair = f.pair = token;
+    pendingRim = { token, crow: c, fish: f };
     f.swimFor = Math.max(f.swimFor, f.t + 14);
     const cAlive = c.guard(() => true);
     const fAlive = f.guard(() => true);
 
     c.onRim(() => {
+      if (pendingRim && pendingRim.token === token) pendingRim = null;
       if (!fAlive() || f.state !== 'swim' || c.hat !== 'santa' || f.hat !== 'santa') {
         if (c.pair === token) c.pair = null;
         if (f.pair === token) f.pair = null;
