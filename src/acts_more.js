@@ -26,9 +26,16 @@
     const shieldX = clamp(f.x + dir * 12, 22, 98);
     const fishBack = clamp(shieldX - dir * 14, 14, 106);
 
+    const fishDy0 = (f.state === 'act' && f.pose && f.pose.dy) || 0;
     seq(f, [
-      { d: 0.4, img: 'fish_shut', tick: watch(cAlive, (t, dt, w) => { w.sq = 0.08; w.sqv = 0; }) },
-      { d: 6.5, img: 'fish_shut', tick: watch(cAlive) },
+      {
+        d: 0.4, img: 'fish_shut',
+        tick: watch(cAlive, (t, dt, w) => {
+          w.sq = 0.08; w.sqv = 0;
+          w.pose.dy = fishDy0 ? Math.round(fishDy0 * Math.max(0, 1 - t / 0.15)) : 0;
+        }),
+      },
+      { d: 6.5, img: 'fish_shut', dy: 0, tick: watch(cAlive) },
     ], floorPose, back);
 
     c.face = f.x >= c.x ? 1 : -1;
@@ -567,7 +574,8 @@
         { d: 0.35, img: 'crow', tick: watch(fAlive) },
         { d: 0.9, img: 'crow_shut', tick: watch(fAlive, (t, dt, w) => { w.pose.dy = Math.floor(t / 0.12) % 2 === 0 ? -1 : 0; }) },
         { d: 0.7, img: 'crow', dy: 0, on: (w) => Nest.fx.feather(w.x + dir * 8, w.y - 11, dir), tick: watch(fAlive) },
-        { d: 1.3, img: 'crow_soft', face: -dir, dx: -2 * dir },
+        { d: 1.1, img: 'crow_soft', face: -dir, dx: -2 * dir },
+        { d: 0.2, img: 'crow_soft', dx: 0 },
       ], floorPose, back);
     });
   }

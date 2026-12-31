@@ -126,7 +126,7 @@
 
     if (st.blocked) ui.setTag(netTunTag, '防漏中', 'alert');
     else if (st.tunConflict) ui.setTag(netTunTag, 'TUN冲突', 'alert');
-    else if (st.tunUp) ui.setTag(netTunTag, 'TUN已开');
+    else if (st.tunUp) ui.setTag(netTunTag, 'TUN已开', 'dim');
     else ui.setTag(netTunTag, 'TUN未开', 'dim');
 
     // 主页四块分区格。
@@ -137,7 +137,7 @@
         : autoTun
           ? (authed ? '梯子开  TUN开' : '梯子开  TUN待授权')
           : '只开梯子  不开TUN',
-      subCls: autoLaunch && autoTun ? (authed ? 'gold' : 'alert') : '',
+      subCls: autoLaunch && autoTun && !authed ? 'alert' : '',
     });
 
     const modeName = isGlobal ? '全局' : '精准';
@@ -150,7 +150,7 @@
     ui.setTile(nLockT, nLockS, {
       titleCls: st.expectedCountry ? 'gold' : '',
       sub: st.expectedCountry ? `盯着 ${st.expectedName || st.expectedCountry}` : '不限地区',
-      subCls: st.expectedCountry ? 'sky' : '',
+      subCls: '',
     });
 
     const appName = st.proxyName || shortExe(cfg.proxyExe).replace(/\.exe$/i, '') || '代理';
@@ -169,12 +169,12 @@
     ui.setTile(nbAutoT, nbAutoS, {
       titleCls: autoLaunch ? 'gold' : '',
       sub: autoLaunch ? '已开 随小窝自启' : '已关 仅手动拉起',
-      subCls: autoLaunch ? 'gold' : '',
+      subCls: '',
     });
     ui.setTile(nbTunT, nbTunS, {
       titleCls: autoTun ? 'gold' : '',
       sub: !autoTun ? '已关 普通代理' : authed ? '已开 免弹窗启动' : '已开 需先授权',
-      subCls: !autoTun ? '' : authed ? 'gold' : 'alert',
+      subCls: autoTun && !authed ? 'alert' : '',
     });
 
     // 断网防漏二级页。
@@ -182,13 +182,13 @@
     ui.setTile(ngSwitchT, ngSwitchS, {
       titleCls: killSwitch ? 'gold' : '',
       sub: killSwitch ? '已开 断梯子护着' : '已关 不拦联网',
-      subCls: killSwitch ? 'gold' : '',
+      subCls: '',
     });
     ui.setTile(ngModeT, ngModeS, {
       title: isGlobal ? '全局拦截' : '精准拦截',
       titleCls: isGlobal ? 'gold' : '',
       sub: isGlobal ? '全电脑暂停联网' : 'Discord 与 Chrome 等',
-      subCls: isGlobal ? 'sky' : '',
+      subCls: '',
     });
 
     // 程序与授权二级页。
@@ -200,7 +200,7 @@
         : authed
           ? '已放行 断网与开 TUN 免确认'
           : '未授权 点一下放行防漏与开 TUN',
-      subCls: netAuthBusy ? 'sky' : authed ? 'gold' : 'alert',
+      subCls: !netAuthBusy && !authed ? 'alert' : '',
     });
 
     ui.refreshTip();

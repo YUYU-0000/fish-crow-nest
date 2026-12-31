@@ -50,7 +50,7 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 0;
+  padding: 3px 0;
   background: var(--wood-light);
   border: 3px solid var(--line);
   border-right: none;
@@ -69,9 +69,10 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
 }
 .barBtn, .barFold {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -85,6 +86,17 @@ html, body {
 .barFold { width: 24px; height: 18px; }
 .barBtn:hover, .barFold:hover { background: var(--hi); }
 .barBtn.on { background: var(--hi); }
+#bManage.hasUpdate::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 5px;
+  height: 5px;
+  background: var(--alert);
+  border: 1px solid var(--line);
+  pointer-events: none;
+}
 .barBtn.dragSlot {
   background: #4b2e1e;
   box-shadow: inset 1px 1px 0 #3e2619;
@@ -185,6 +197,12 @@ html, body {
 .panel button:disabled { color: var(--hi); cursor: default; background: var(--wood); }
 .panel button.on { color: var(--gold); }
 .panel button.warn { color: var(--alert); }
+.panel button[hidden], .wPager[hidden] { display: none !important; }
+#pUpdate.hasUpdate {
+  border-color: var(--gold);
+  color: var(--gold);
+  box-shadow: inset 1px 1px 0 #9f7932;
+}
 #pQuit:hover, #logClear:hover { background: var(--red); }
 
 .panelBar {
@@ -255,6 +273,27 @@ html, body {
   padding: 2px 7px !important;
   text-align: left;
   min-width: 0;
+}
+.botTile.hasIcon {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px !important;
+}
+.btIcon {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.btText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
 }
 .botTile.wide { grid-column: span 2; }
 .btTitle {
@@ -415,10 +454,16 @@ html, body {
   flex: 1;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   padding: 6px;
   text-align: center;
   word-break: normal;
   overflow-wrap: break-word;
+}
+.logNap {
+  width: 60px;
+  height: 32px;
+  image-rendering: pixelated;
 }
 
 /* 衣柜面板，左边红丝绒聚光小舞台，右边两排共六格小方格和底栏翻页。 */
@@ -521,7 +566,7 @@ html, body {
 }
 #hatGhost[hidden] { display: none; }
 
-/* 左侧小叶子健康状态面板，上下两张长卡分开展示小鱼和乌鸦的饱食和清醒条。 */
+/* 左侧小苗健康状态面板，上下两张长卡分开展示小鱼和乌鸦的饱食和清醒条。 */
 #health {
   min-height: 0;
   gap: 3px;
@@ -630,3 +675,104 @@ html, body {
 .hNum.alert { color: var(--alert); }
 .hNum.sky { color: var(--sky); }
 .hNum.dim { color: var(--dim); }
+
+/* 节日彩蛋收藏册面板，左边循环预览小窗，右边标题说明与重看键，底栏翻页。 */
+#egg {
+  min-height: 0;
+  gap: 4px;
+}
+#egg #eHeadRow {
+  padding: 2px 5px;
+}
+.eBody {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+.eViewBox {
+  flex: 0 0 112px;
+  width: 112px;
+  height: 144px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #19120d;
+  border: 2px solid var(--line);
+  overflow: hidden;
+}
+#ePreview {
+  display: block;
+  width: 108px;
+  height: 140px;
+  image-rendering: pixelated;
+}
+.eCard {
+  flex: 1;
+  min-width: 0;
+  height: 144px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+.eTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.eTitle {
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1.1;
+  color: var(--gold);
+}
+.eTitle.locked { color: #8c6d54; }
+#eIcon {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+}
+.eDate {
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--dim);
+}
+.eRule {
+  height: 2px;
+  background: #3b2316;
+  margin: 1px 0;
+}
+.eDesc {
+  flex: 1;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--text);
+  white-space: pre-line;
+  overflow: hidden;
+}
+.eDesc.locked { color: #8c6d54; }
+#ePlay {
+  height: 22px;
+  font-size: 11px;
+}
+.ePager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ePager button {
+  flex: 0 0 46px;
+  height: 20px;
+  font-size: 11px;
+}
+#ePage {
+  flex: 1;
+  text-align: center;
+  font-size: 11px;
+  color: var(--dim);
+}

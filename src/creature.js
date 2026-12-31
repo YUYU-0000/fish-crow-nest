@@ -129,14 +129,19 @@
       if (this.t > this.sitFor) this.outOfNest();
     }
 
-    // 地上走和蹦。
+    // 地上走和蹦，半空换目标时保留当前腾空弧线不往下掉。
     goTo(tx, then = null) {
       if (!Number.isFinite(tx)) return this.idle();
       this.tx = tx;
       this.then = then;
-      if (Math.abs(tx - this.x) < 1) return this.arrive();
+      if (Math.abs(tx - this.x) < 1) {
+        if (this.state === 'hop' && this.hopLift() > 0) { this.tx = this.x; return; }
+        return this.arrive();
+      }
       this.face = tx > this.x ? 1 : -1;
-      this.setState(this.chooseGait(Math.abs(tx - this.x)));
+      const gait = this.chooseGait(Math.abs(tx - this.x));
+      if (this.state === 'hop' && gait === 'hop' && this.hopLift() > 0) return;
+      this.setState(gait);
     }
     reached() { return (this.x - this.tx) * this.face >= 0; }
     arrive() {
@@ -411,12 +416,17 @@
       return ['idle', 'walk', 'hop', 'fall', 'shake'].includes(this.state) ||
         (this.state === 'jump' && this.jump.ty >= this.floor - 1);
     }
-    blit(ctx, im, sx0, sy0, w, h, ax, ay, ox, oy, scaleX, scaleY, flip) {
-      const dw = Math.max(1, Math.round(w * scaleX)), dh = Math.max(1, Math.round(h * scaleY));
+    blit(ctx, im, sx0, sy0, w, h, ax, ay, ox, oy, scaleX, scaleY, flip, cacheKey = null, rowAt = 0.62, colAt = 0.45) {
+      const dw = Math.max(3, Math.round(w * scaleX)), dh = Math.max(3, Math.round(h * scaleY));
       const left = Math.round(ax - ox * dw / w), top = Math.round(ay - oy * dh / h);
       ctx.save();
       if (flip) { ctx.translate(Math.round(ax) * 2, 0); ctx.scale(-1, 1); }
-      ctx.drawImage(im, sx0, sy0, w, h, left, top, dw, dh);
+      if (dw === w && dh === h) {
+        ctx.drawImage(im, sx0, sy0, w, h, left, top, w, h);
+      } else {
+        const sqIm = Nest.squash(im, dw, dh, cacheKey, sx0, sy0, w, h, rowAt, colAt);
+        ctx.drawImage(sqIm, left, top);
+      }
       ctx.restore();
     }
     groundY() { return this.state === 'act' && this.pose.roam ? Math.round(this.y) : this.floor; }
@@ -444,20 +454,21 @@
         ctx.rotate(pose.q * Math.PI / 2 * this.face);
         if (flip) ctx.scale(-1, 1);
         const dw = Math.max(1, Math.round(s.width * scaleX)), dh = Math.max(1, Math.round(s.height * scaleY));
-        ctx.drawImage(s, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
+        const sqIm = Nest.squash(s, dw, dh, name);
+        ctx.drawImage(sqIm, -Math.round(sqIm.width / 2), -Math.round(sqIm.height / 2));
         return ctx.restore();
       }
-      const dh = Math.max(1, Math.round(s.height * scaleY));
+      const dh = Math.max(3, Math.round(s.height * scaleY));
       const topY = Math.round(ay - dh);
       if (!this.inWater()) {
-        this.blit(ctx, s, 0, 0, s.width, s.height, ax, ay, ox, s.height, scaleX, scaleY, flip);
+        this.blit(ctx, s, 0, 0, s.width, s.height, ax, ay, ox, s.height, scaleX, scaleY, flip, name);
         if (pose && pose.blush) this.drawBlushDot(ctx, ax, topY, flip);
         Nest.hats?.drawOnBody(ctx, this, ax, topY, flip, name);
         return;
       }
       tctx.clearRect(0, 0, 48, 48);
       const bx0 = Math.round(ax) - 24, oy = Math.round(ay) - 40;
-      this.blit(tctx, s, 0, 0, s.width, s.height, ax - bx0, ay - oy, s.width / 2, s.height, scaleX, scaleY, flip);
+      this.blit(tctx, s, 0, 0, s.width, s.height, ax - bx0, ay - oy, s.width / 2, s.height, scaleX, scaleY, flip, name);
       if (pose && pose.blush) this.drawBlushDot(tctx, ax - bx0, topY - oy, flip);
       Nest.hats?.drawOnBody(tctx, this, ax - bx0, topY - oy, flip, name);
       const b = Nest.BOWL;
@@ -479,7 +490,8 @@
       const wig = Math.round(Math.sin(sec * (lively ? 22 : 6)));
       const flip = lively && Math.floor(sec * 2) % 2 === 1;
       this.blit(ctx, Nest.img[this.held.sheet], frame * 32, this.heldKind * 32, 32, 32,
-        Nest.hand.x + wig, Nest.hand.y, 16, 7, (1 + sq * 0.8) * 0.94, (1 - sq) * 1.08, flip);
+        Nest.hand.x + wig, Nest.hand.y, 16, 7, (1 + sq * 0.8) * 0.94, (1 - sq) * 1.08, flip,
+        `${this.held.sheet}_${frame}_${this.heldKind}`, this.name === 'fish' ? 0.5 : 0.56, 0.5);
       Nest.hats?.drawOnHeld(ctx, this, Nest.hand.x + wig, Nest.hand.y, this.heldKind, flip);
     }
     shadowLift() {

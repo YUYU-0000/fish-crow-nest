@@ -1,4 +1,4 @@
-// 左侧小叶子健康状态面板，分开展示小鱼和乌鸦的饱食度，清醒值与按状态打招呼的实时头像。
+// 左侧小苗健康状态面板，分开展示小鱼和乌鸦的饱食度，清醒值与按状态打招呼的实时头像。
 (() => {
   const ui = Nest.ui;
   const $ = (id) => document.getElementById(id);
@@ -22,6 +22,8 @@
       blinkPeriod: 3.6,
       blinkOffset: 0.8,
       action: null,
+      idleIn: null,
+      lastIdle: null,
       fx: [],
       fxTimer: 0,
     },
@@ -40,6 +42,8 @@
       blinkPeriod: 4.3,
       blinkOffset: 2.1,
       action: null,
+      idleIn: null,
+      lastIdle: null,
       fx: [],
       fxTimer: 0,
     },
@@ -55,6 +59,7 @@
     if (except !== panel) {
       for (const cfg of Object.values(cards)) {
         cfg.action = null;
+        cfg.idleIn = null;
         cfg.fx.length = 0;
         cfg.fxTimer = 0;
       }
@@ -112,6 +117,7 @@
       if (!c) continue;
       cfg.fx.length = 0;
       cfg.fxTimer = 0;
+      cfg.idleIn = null;
       if (c.inBed()) {
         cfg.action = null;
         spawnFx(cfg, 'z');
@@ -133,6 +139,11 @@
     const feedVal = Nest.feed ? Nest.feed.value(c) : 80;
     if (key === 'fish' && !isFishTeary(c, feedVal)) spawnFx(cfg, 'bubble', 18, 12, 0.9, false);
     else if (key === 'crow') spawnFx(cfg, 'heart');
+    // 点了一只，另一只晚半拍看过来，乌鸦吃醋鼓毛再背过身，小鱼凑过来拱两下也要。
+    const otherKey = key === 'fish' ? 'crow' : 'fish';
+    const oc = cards[otherKey];
+    const o = oc.who();
+    if (o && !o.inBed() && !oc.action) oc.action = { kind: 'envy', mode: 'envy', t: -0.35, dur: 2.2, stage: 0 };
   }
 
   for (const [key, cfg] of Object.entries(cards)) {
@@ -171,6 +182,42 @@
         if (a.t < 0.88) return { img: 'crow_shut', dx: 0, dy: 0 };
         return { img: 'crow_soft', dx: 0, dy: 0 };
       }
+      if (a.kind === 'idle') {
+        const t = a.t;
+        if (a.mode === 'preen') {
+          if (t < 0.15 || t >= 1.25) return { img: 'crow_mid', dx: 0, dy: 0 };
+          return { img: Math.floor((t - 0.15) / 0.18) % 2 ? 'crow_preen2' : 'crow_preen', dx: 0, dy: 0 };
+        }
+        if (a.mode === 'stretch') {
+          if (t < 0.2) return { img: 'crow_shut', dx: 0, dy: 0 };
+          if (t < 1.0) return { img: 'crow_wings_shut', dx: 0, dy: t < 0.8 ? -1 : 0, ox: 10 };
+          return { img: 'crow_shut', dx: 0, dy: 0 };
+        }
+        if (a.mode === 'peck') {
+          const down = (t >= 0.2 && t < 0.42) || (t >= 0.62 && t < 0.84);
+          return { img: down ? 'crow_peck' : 'crow', dx: down ? 1 : 0, dy: down ? 1 : 0 };
+        }
+        if (a.mode === 'turn') {
+          if (t < 1.0) return { img: 'fish', dx: 0, dy: Math.floor(t / 0.3) % 2 ? -1 : 0, flip: true };
+          return { img: 'fish', dx: 0, dy: 0 };
+        }
+        if (a.mode === 'wiggle') return { img: 'fish_happy', dx: t < 0.9 ? Math.floor(t / 0.11) % 2 : 0, dy: 0 };
+        if (a.mode === 'blow') return { img: t < 0.5 ? 'fish_shut' : 'fish_delight', dx: 0, dy: 0 };
+      }
+      if (a.kind === 'envy') {
+        if (a.t < 0) return { img: c.spriteName, dx: 0, dy: 0 };
+        if (!isFish) {
+          if (a.t < 0.55) return { img: 'crow_lean', dx: 1, dy: 0 };
+          if (a.t < 1.35) return { img: 'crow_puff', dx: 0, dy: a.t < 0.65 ? -1 : 0 };
+          return { img: 'crow_snub', dx: 0, dy: 0 };
+        }
+        if (a.t < 0.4) return { img: 'fish_delight', dx: 0, dy: 0 };
+        if (a.t < 1.5) {
+          const k = Math.floor((a.t - 0.4) / 0.27) % 2;
+          return { img: 'fish_push', dx: k ? 2 : 1, dy: 0 };
+        }
+        return { img: 'fish_sly', dx: 1, dy: 0 };
+      }
       const p = a.t / a.dur;
       img = isFish ? 'fish_happy' : 'crow_tilt';
       dy = isFish ? (p < 0.25 ? -2 : p < 0.48 ? -1 : 0) : (p < 0.2 ? 1 : p < 0.55 ? -1 : 0);
@@ -199,13 +246,32 @@
     return { img, dx, dy };
   }
 
+  // 平时两只各自隔六到十秒随机做一个小动作，不连着重复，睡觉，犯困，饿着，刚吃完或生闷气时不做。
+  const IDLE_POOL = { fish: ['turn', 'wiggle', 'blow'], crow: ['preen', 'stretch', 'peck'] };
+  const IDLE_DUR = { turn: 1.25, wiggle: 1.0, blow: 1.5, preen: 1.4, stretch: 1.3, peck: 1.05 };
+
+  function tickIdle(cfg, c, feedVal, dt) {
+    const key = c === Nest.fish ? 'fish' : 'crow';
+    const calm = !c.inBed() && !c.dozy() && Nest.clock - (c.ateAt || -999) >= 8 && feedVal >= lines().hungry && !(c.state === 'act' && c.pose && c.pose.img === 'crow_snub');
+    if (cfg.action || !calm) { cfg.idleIn = null; return; }
+    if (cfg.idleIn == null) cfg.idleIn = 6 + Math.random() * 4;
+    cfg.idleIn -= dt;
+    if (cfg.idleIn > 0) return;
+    const pool = IDLE_POOL[key].filter((m) => m !== cfg.lastIdle);
+    const mode = pool[Math.floor(Math.random() * pool.length)];
+    cfg.lastIdle = mode;
+    cfg.idleIn = null;
+    cfg.action = { kind: 'idle', mode, t: 0, dur: IDLE_DUR[mode], stage: 0 };
+  }
+
   function stepFx(cfg, c, feedVal, dt) {
+    tickIdle(cfg, c, feedVal, dt);
     if (cfg.action) {
       const a = cfg.action;
       a.t += dt;
       if (a.kind === 'greet') {
         if (c === Nest.fish && a.mode === 'normal' && !isFishTeary(c, feedVal)) {
-          const specs = [[0.5, 18, 12, false], [0.74, 17, 11, true], [0.98, 18, 12, false]];
+          const specs = [[0.45, 18, 12, false], [0.88, 16, 11, true], [1.3, 19, 12, false]];
           while (a.stage < specs.length && a.t >= specs[a.stage][0]) {
             const [, bx, by, big] = specs[a.stage++];
             spawnFx(cfg, 'bubble', bx, by, 0.9, big);
@@ -214,8 +280,17 @@
           a.stage = 1;
           spawnFx(cfg, 'dots', 14, 3, 0.95);
         }
+      } else if (a.kind === 'idle' && a.mode === 'blow' && !isFishTeary(c, feedVal)) {
+        const specs = [[0.45, 19, 12, true], [0.9, 18, 12, false], [1.3, 20, 12, false]];
+        while (a.stage < specs.length && a.t >= specs[a.stage][0]) {
+          const [, bx, by, big] = specs[a.stage++];
+          spawnFx(cfg, 'bubble', bx, by, 1.0, big);
+        }
+      } else if (a.kind === 'envy' && c === Nest.crow && a.stage === 0 && a.t >= 1.35) {
+        a.stage = 1;
+        spawnFx(cfg, 'dots', 3, 3, 0.85);
       } else if (a.kind === 'poke' && c === Nest.fish && !isFishTeary(c, feedVal)) {
-        const specs = [[0.24, 17, 11, true], [0.48, 18, 12, false]];
+        const specs = [[0.2, 17, 11, true], [0.62, 19, 12, false]];
         while (a.stage < specs.length && a.t >= specs[a.stage][0]) {
           const [, bx, by, big] = specs[a.stage++];
           spawnFx(cfg, 'bubble', bx, by, 0.9, big);
@@ -269,15 +344,16 @@
 
     const ax = Math.floor(cvs.width / 2) + (frame.dx || 0);
     const topY = cfg.topPad + (frame.dy || 0);
-    const ox = im.width === 18 ? 8 : Math.floor(im.width / 2);
+    const ox = frame.ox ?? (im.width === 18 && frame.img !== 'crow_puff' ? 8 : Math.floor(im.width / 2));
+    const flip = frame.flip ? !cfg.flip : cfg.flip;
     g.save();
-    if (cfg.flip) {
+    if (flip) {
       g.translate(ax * 2, 0);
       g.scale(-1, 1);
     }
     g.drawImage(im, ax - ox, topY);
     g.restore();
-    Nest.hats?.drawOnBody?.(g, c, ax, topY, cfg.flip, frame.img);
+    Nest.hats?.drawOnBody?.(g, c, ax, topY, flip, frame.img);
 
     for (const fx of cfg.fx) drawMiniFx(g, fx);
   }

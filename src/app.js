@@ -85,12 +85,19 @@
     return [(ev.clientX - r.left) * 120 / r.width, (ev.clientY - r.top) * 90 / r.height];
   };
   const onHotspot = (x, y) =>
-    (x >= 12 && x <= 38 && y >= 53 && y <= 63) || (x >= 92 && x <= 111 && y >= 12 && y <= 27);
+    (x >= 12 && x <= 38 && y >= 53 && y <= 63) ||
+    (x >= 92 && x <= 111 && y >= 12 && y <= 27) ||
+    !!Nest.updateLetter?.hitLetter?.(x, y);
 
   let handPointer = null;
   cvs.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || Nest.onEdge(ev) || handPointer !== null) return;
     const [rx, ry] = toCanvas(ev);
+    if (Nest.eggs?.isPlaying?.()) return;
+    if (Nest.updateLetter?.hitLetter?.(rx, ry)) {
+      Nest.updateLetter.openLetter();
+      return;
+    }
     if (Nest.wardrobe?.tryGrabFromRoom?.(ev, rx, ry)) return;
     handPointer = ev.pointerId;
     hand.down(rx, ry);
@@ -172,6 +179,17 @@
 
   function update(dt) {
     Nest.clock += dt;
+    Nest.eggs?.update?.(dt);
+    if (Nest.eggs?.isPlaying?.()) {
+      Nest.room.update(dt);
+      return;
+    }
+    Nest.updateLetter?.update?.(dt);
+    if (Nest.updateLetter?.isActive?.()) {
+      Nest.room.update(dt);
+      Nest.ambient.update(dt);
+      return;
+    }
     Nest.hand.update();
     Nest.room.update(dt);
     Nest.ambient.update(dt);
@@ -202,6 +220,12 @@
   }
 
   function render() {
+    if (Nest.eggs?.isOpaque?.() && Nest.eggs.drawRoom(ctx)) {
+      Nest.wardrobe?.draw?.();
+      Nest.healthUi?.draw?.();
+      Nest.eggs?.drawAlbum?.();
+      return;
+    }
     Nest.room.draw(bgctx);
     ctx.drawImage(bg, 0, 0);
     Nest.ambient.draw(ctx, bg);
@@ -209,9 +233,10 @@
     Nest.props.draw(ctx, 'back');
     Nest.shineActs.draw(ctx, 'back');
     Nest.feed?.draw?.(ctx, 'back');
-    const nest = Nest.creatures.filter((c) => c.inNest());
-    const ground = Nest.creatures.filter((c) => !c.inNest() && c.state !== 'held');
-    const held = Nest.creatures.filter((c) => !c.inNest() && c.state === 'held');
+    const letterActive = !!Nest.updateLetter?.isActive?.();
+    const nest = letterActive ? [] : Nest.creatures.filter((c) => c.inNest());
+    const ground = letterActive ? [] : Nest.creatures.filter((c) => !c.inNest() && c.state !== 'held');
+    const held = letterActive ? [] : Nest.creatures.filter((c) => !c.inNest() && c.state === 'held');
     for (const c of nest) {
       c.draw(ctx);
       drawCarried(ctx, c);
@@ -222,6 +247,7 @@
     Nest.shineActs.draw(ctx, 'hidden');
     for (const c of ground) c.drawShadow(ctx);
     const layers = ground.map((c) => ({ y: creatureDepth(c), draw: () => { c.draw(ctx); drawCarried(ctx, c); } }));
+    if (letterActive) layers.push({ y: 72.5, draw: () => Nest.updateLetter.draw(ctx) });
     const shineY = Nest.shineActs.floorY?.();
     if (shineY !== null && shineY !== undefined) layers.push({ y: shineY, draw: () => Nest.shineActs.draw(ctx, 'floor') });
     for (const tr of Nest.trinkets?.floorItems?.() || []) {
@@ -245,8 +271,10 @@
     Nest.feed?.draw?.(ctx, 'front');
     Nest.hatActs?.drawFront?.(ctx);
     Nest.fx.draw(ctx);
+    if (Nest.eggs?.isPlaying?.() || Nest.eggs?.isFading?.()) Nest.eggs.drawRoom(ctx);
     Nest.wardrobe?.draw?.();
     Nest.healthUi?.draw?.();
+    Nest.eggs?.drawAlbum?.();
   }
 
   Nest.loadAll().then(() => {
@@ -255,6 +283,7 @@
       window.__ready = true;
       return;
     }
+    Nest.eggs?.checkAutoPlay?.();
     update(0);
     render();
     if (window.desk) window.desk.ready();

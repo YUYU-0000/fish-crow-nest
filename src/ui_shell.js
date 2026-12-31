@@ -82,15 +82,29 @@
     },
     bHealth: {
       rows: [
-        '....oooo.',
-        '...oFFSSo',
-        '..oFFSFFo',
-        '.oFFSFFo.',
-        '.oFSFFo..',
-        '..oFFo...',
-        '.o.oo....',
-        'o........',
         '.........',
+        '.oo...oo.',
+        'oFFo.oFFo',
+        'oFFFoFFFo',
+        '.ooFSFoo.',
+        '....S....',
+        '..ooooo..',
+        '..oSSSo..',
+        '...ooo...',
+      ],
+      pal: { o: '#2a1a10', F: '#f6e7d2', S: '#ffcf4a' },
+    },
+    bEgg: {
+      rows: [
+        '...ooo...',
+        '..oFFFo..',
+        '.oFFFFFo.',
+        '.oSFSFSo.',
+        'oSoSoSoSo',
+        'oFFFFFFFo',
+        'oFFFFFFFo',
+        '.oFFFFFo.',
+        '..ooooo..',
       ],
       pal: { o: '#2a1a10', F: '#f6e7d2', S: '#ffcf4a' },
     },
@@ -114,6 +128,132 @@
     Nest.drawRows(g, spec.rows, spec.pal, 0, 0);
   }
 
+  const TILE_PAL = { o: '#2a1a10', F: '#f6e7d2', S: '#ffcf4a' };
+  const TILE_ICONS = {
+    nBoot: [
+      '....F....',
+      '..o.F.o..',
+      '.o..F..o.',
+      'o...F...o',
+      'o.......o',
+      'o.......o',
+      '.o.....o.',
+      '..ooooo..',
+      '.........',
+    ],
+    nGuard: [
+      '.ooooooo.',
+      'oFFFFFFFo',
+      'oFFFSFFFo',
+      'oFFSSSFFo',
+      'oFFFSFFFo',
+      '.oFFFFFo.',
+      '..oFFFo..',
+      '...oFo...',
+      '....o....',
+    ],
+    nLock: [
+      '..ooo....',
+      '.oFFFo...',
+      'oFF.FFo..',
+      'oF...Fo..',
+      'oFF.FFo..',
+      '.oFFFoo..',
+      '..ooo.oo.',
+      '......oo.',
+      '.......o.',
+    ],
+    nSetup: [
+      '.........',
+      '..oooo...',
+      '.oFFFFo..',
+      '.oF..Fooo',
+      '.oFFFFoSo',
+      '..oooo.o.',
+      '.........',
+      '.........',
+      '.........',
+    ],
+    botCh: [
+      '.........',
+      '..F..F...',
+      '.FFFFFFF.',
+      '..F..F...',
+      '..F..F...',
+      '.FFFFFFF.',
+      '..F..F...',
+      '..F..F...',
+      '.........',
+    ],
+    botPro: [
+      '.ooooooo.',
+      'oFFFoFFFo',
+      'oFFFoFFFo',
+      'oFFFoFFFo',
+      'oFFFFFFFo',
+      'oFFFoFFFo',
+      '.ooooooo.',
+      '..oFo....',
+      '..oo.....',
+    ],
+    botUse: [
+      '.........',
+      '..ooooo..',
+      '.oSSSSSo.',
+      '..ooooo..',
+      '.oSSSSSo.',
+      '..ooooo..',
+      '.oSSSSSo.',
+      '..ooooo..',
+      '.........',
+    ],
+    botRestart: [
+      '.........',
+      '..oFFFo..',
+      '.oF...oS.',
+      'oF....SSS',
+      'oF.......',
+      'oF.....Fo',
+      '.oF...oF.',
+      '..oFFFo..',
+      '.........',
+    ],
+    pPin: [
+      '...ooo...',
+      '..oSSSo..',
+      '..oSSSo..',
+      '.ooSSSoo.',
+      'oSSSSSSSo',
+      '.ooooooo.',
+      '....o....',
+      '....o....',
+      '....o....',
+    ],
+    pAuto: [
+      '.ooooooo.',
+      'oFFFFFFFo',
+      'oF.....Fo',
+      'oF..S..Fo',
+      'oF.....Fo',
+      'oFFFFFFFo',
+      '.ooooooo.',
+      '...oFo...',
+      '..ooooo..',
+    ],
+  };
+
+  function drawTileIcon(canvas, key) {
+    const rows = TILE_ICONS[key];
+    if (!canvas || !rows) return;
+    const g = canvas.getContext('2d');
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    Nest.drawRows(g, rows, TILE_PAL, 0, 0);
+  }
+
+  for (const key of ['nBoot', 'nGuard', 'nLock', 'nSetup', 'pPin', 'pAuto']) {
+    drawTileIcon(document.querySelector(`#${key} canvas.btIcon`), key);
+  }
+
   // 左侧按钮顺序读写与拖动排序。
   const BAR_ORDER_KEY = 'nest.barOrder';
   const barTop = document.getElementById('barTop');
@@ -127,7 +267,11 @@
       const el = byId.get(id);
       if (el) { barTop.appendChild(el); byId.delete(id); }
     }
-    for (const el of byId.values()) barTop.appendChild(el);
+    for (const [id, el] of byId.entries()) {
+      const anchor = id === 'bEgg' ? document.getElementById('bHealth') : null;
+      if (anchor && anchor.parentNode === barTop) anchor.after(el);
+      else barTop.appendChild(el);
+    }
   }
 
   function saveBarOrder() {
@@ -422,9 +566,12 @@
   function paginate(all, page, perPage, prevBtn, nextBtn) {
     const pages = Math.max(1, Math.ceil(all.length / perPage));
     const cur = Nest.clamp(page, 0, pages - 1);
+    const single = pages <= 1;
+    prevBtn.hidden = single;
+    nextBtn.hidden = single;
     prevBtn.disabled = cur === 0;
     nextBtn.disabled = cur >= pages - 1;
-    return { page: cur, slice: all.slice(cur * perPage, (cur + 1) * perPage) };
+    return { page: cur, pages, slice: all.slice(cur * perPage, (cur + 1) * perPage) };
   }
 
   // 左侧工具栏与鱼缸下推拉小木柜联动滑出，小屋停在原位不动。
@@ -511,6 +658,7 @@
     bBot: 'Discord 那边的开关，主动追问和频道权限都在这。',
     bWardrobe: '给两只换帽子的衣柜。左边这些图标按住能自己调顺序。',
     bHealth: '看两只饿不饿，困不困，晃屋里罐子就能喂。',
+    bEgg: '节日彩蛋收藏册，攒着两只在特别日子演过的小戏。',
     bManage: '置顶，开机自启，查更新和关掉小窝都在这。',
     bFold: '把左边木条收回去，鱼缸下小柜子跟着一块合上。',
   });
@@ -525,6 +673,7 @@
   Nest.ui = {
     registerGroup,
     showPanel,
+    closePanels,
     toggleHome,
     registerTips,
     refreshTip,
@@ -535,6 +684,7 @@
     showNote,
     setTile,
     setTag,
+    drawTileIcon,
     paginate,
     hasOpenPanel: () => panels.some((p) => !p.hidden),
     applySidebar,

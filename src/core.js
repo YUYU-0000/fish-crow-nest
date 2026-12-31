@@ -7,7 +7,7 @@ window.Nest = {};
   const NAMES = [
     'crow_walk', 'crow', 'crow_shut', 'crow_peck', 'crow_peck_sparkle', 'crow_lean', 'crow_lean_open',
     'crow_happy', 'crow_soft', 'crow_angry', 'crow_preen', 'crow_preen2', 'crow_mid', 'crow_wings_shut',
-    'crow_tilt', 'crow_puzzled', 'crow_sulk', 'crow_bow', 'crow_puff',
+    'crow_tilt', 'crow_puzzled', 'crow_sulk', 'crow_bow', 'crow_bow_shut', 'crow_puff',
     'fish', 'fish_shut', 'fish_happy', 'fish_grin', 'fish_belly', 'fish_push', 'fish_stunned', 'fish_sly', 'fish_delight',
     'held_crow', 'held_fish',
     'crow_drowsy', 'crow_tuck', 'crow_walk_drowsy', 'fish_drowsy', 'fish_cry', 'fish_cry_back', 'fish_hungry', 'fish_wilt',
@@ -57,6 +57,69 @@ window.Nest = {};
     sp.sqv += (-220 * sp.sq - 7 * sp.sqv) * dt;
     sp.sq = Nest.clamp(sp.sq + sp.sqv * dt, min, max);
     if (Math.abs(sp.sq) < 0.004 && Math.abs(sp.sqv) < 0.05) sp.sq = sp.sqv = 0;
+  };
+
+  // 弹簧压扁拉长不缩放整张图，按目标宽高在身子中下段抽掉或复制整行整列，保住描边和五官。
+  const squashCache = new Map();
+  const squashTmp = document.createElement('canvas');
+  const squashTmpCtx = squashTmp.getContext('2d');
+  function pickLines(n, target, at) {
+    const idx = [];
+    for (let i = 0; i < n; i++) idx.push(i);
+    const k = Nest.clamp(Math.round(n * at), 0, Math.max(0, n - 1));
+    while (idx.length > target && idx.length > 3) idx.splice(Math.min(k, idx.length - 2), 1);
+    while (idx.length < target) idx.splice(k, 0, idx[k]);
+    return idx;
+  }
+  function toRuns(arr) {
+    const runs = [];
+    for (let i = 0; i < arr.length; ) {
+      const s0 = arr[i], d0 = i;
+      let len = 1;
+      while (i + len < arr.length && arr[i + len] === s0 + len) len++;
+      runs.push([s0, d0, len]);
+      i += len;
+    }
+    return runs;
+  }
+  Nest.squash = (im, dw, dh, cacheKey, sx0 = 0, sy0 = 0, sw = im.width, sh = im.height, rowAt = 0.62, colAt = 0.45) => {
+    if (sw <= 0 || sh <= 0) return im;
+    const isFull = sx0 === 0 && sy0 === 0 && sw === im.width && sh === im.height;
+    if (isFull && dw === sw && dh === sh) return im;
+    const atTag = rowAt === 0.62 && colAt === 0.45 ? '' : `:${rowAt},${colAt}`;
+    const key = cacheKey ? `${cacheKey}:${sx0},${sy0},${sw},${sh}:${dw}x${dh}${atTag}` : '';
+    if (key) {
+      const hit = squashCache.get(key);
+      if (hit) return hit;
+    }
+    const rows = pickLines(sh, dh, rowAt);
+    const cols = pickLines(sw, dw, colAt);
+    if (squashTmp.width < sw) squashTmp.width = sw;
+    if (squashTmp.height < rows.length) squashTmp.height = rows.length;
+    squashTmpCtx.imageSmoothingEnabled = false;
+    squashTmpCtx.clearRect(0, 0, sw, rows.length);
+    for (const [sy, dy, len] of toRuns(rows)) {
+      squashTmpCtx.drawImage(im, sx0, sy0 + sy, sw, len, 0, dy, sw, len);
+    }
+    const cv = document.createElement('canvas');
+    cv.width = cols.length;
+    cv.height = rows.length;
+    const g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    for (const [sx, dx, len] of toRuns(cols)) {
+      g.drawImage(squashTmp, sx, 0, len, rows.length, dx, 0, len, rows.length);
+    }
+    if (key) {
+      if (squashCache.size >= 1200) {
+        let drop = 400;
+        for (const k of squashCache.keys()) {
+          squashCache.delete(k);
+          if (--drop <= 0) break;
+        }
+      }
+      squashCache.set(key, cv);
+    }
+    return cv;
   };
 
   // 角色被拎起或打断时的统一清理通知。

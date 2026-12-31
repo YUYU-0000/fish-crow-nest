@@ -66,6 +66,7 @@
       Nest.fx.heart(who.x - 2, who.y - who.img.height - 8);
       return;
     }
+    const lift0 = who.state === 'hop' ? Math.round(who.hopLift()) : 0;
     who.task++;
     who.then = null;
     who.busy = null;
@@ -103,6 +104,7 @@
         {
           d: dropDur, img: 'crow',
           tick: (t, dt, w) => {
+            w.pose.dy = lift0 ? -Math.round(lift0 * Math.max(0, 1 - t / 0.14)) : 0;
             if (!airHat) return;
             const k = clamp(t / dropDur, 0, 1);
             const d = Math.round((1 - k * k) * dropDist);
@@ -130,6 +132,7 @@
         {
           d: dropDur, img: 'fish',
           tick: (t, dt, w) => {
+            w.pose.dy = lift0 ? -Math.round(lift0 * Math.max(0, 1 - t / 0.14)) : 0;
             if (!airHat) return;
             const k = clamp(t / dropDur, 0, 1);
             const d = Math.round((1 - k * k) * dropDist);

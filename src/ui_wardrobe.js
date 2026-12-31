@@ -15,6 +15,7 @@
   const wPrev = $('wPrev');
   const wNext = $('wNext');
   const wPage = $('wPage');
+  const wPager = panel.querySelector('.wPager');
   const ghost = $('hatGhost');
   const shell = $('shell');
   const roomCvs = $('room');
@@ -42,6 +43,7 @@
     wPage.textContent = `${page + 1}/${pages}`;
     wPrev.disabled = page === 0;
     wNext.disabled = page >= pages - 1;
+    if (wPager) wPager.hidden = pages <= 1;
 
     const slice = all.slice(page * PER_PAGE, (page + 1) * PER_PAGE);
     const wornSet = new Set([Nest.hats.get(Nest.crow), Nest.hats.get(Nest.fish)].filter(Boolean));
@@ -220,8 +222,12 @@
   stageBox.addEventListener('pointermove', (ev) => {
     if (drag || pendingGrab) return;
     stageBox.classList.toggle('canGrab', !!stage.hitHat(ev.clientX, ev.clientY));
+    stage.setPointerHover(stage.hitCreature(ev.clientX, ev.clientY));
   });
-  stageBox.addEventListener('pointerleave', () => stageBox.classList.remove('canGrab'));
+  stageBox.addEventListener('pointerleave', () => {
+    stageBox.classList.remove('canGrab');
+    stage.setPointerHover(null);
+  });
 
   window.addEventListener('pointermove', moveDrag);
   window.addEventListener('pointerup', (ev) => endDrag(ev, false));

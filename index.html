@@ -16,6 +16,7 @@
           <button id="bBot" class="barBtn"><canvas width="9" height="9"></canvas></button>
           <button id="bWardrobe" class="barBtn"><canvas width="9" height="9"></canvas></button>
           <button id="bHealth" class="barBtn"><canvas width="9" height="9"></canvas></button>
+          <button id="bEgg" class="barBtn"><canvas width="9" height="9"></canvas></button>
           <button id="bLog" class="barBtn"><canvas width="9" height="9"></canvas></button>
           <button id="bManage" class="barBtn"><canvas width="9" height="9"></canvas></button>
         </div>
@@ -89,19 +90,51 @@
           </div>
         </div>
       </div>
+      <div id="egg" class="panel" hidden>
+        <div id="eHeadRow" class="cfgRow">
+          <span class="botStatus">节日彩蛋</span>
+          <span id="eCount" class="bpTag dim">收藏 0/1</span>
+        </div>
+        <div class="eBody">
+          <div class="eViewBox">
+            <canvas id="ePreview" width="54" height="70"></canvas>
+          </div>
+          <div class="eCard">
+            <div class="eTop">
+              <span id="eTitle" class="eTitle locked">？？？</span>
+              <canvas id="eIcon" width="9" height="9"></canvas>
+            </div>
+            <div id="eDate" class="eDate">12 月 31 日 零点</div>
+            <div class="eRule"></div>
+            <div id="eDesc" class="eDesc locked">还没遇到这一页。</div>
+            <button id="ePlay">偷偷先看</button>
+          </div>
+        </div>
+        <div class="ePager">
+          <button id="ePrev">上页</button>
+          <span id="ePage">第 1 页</span>
+          <button id="eNext">下页</button>
+        </div>
+      </div>
       <div id="manage" class="panel" hidden>
         <div id="mHeadRow" class="cfgRow">
           <span id="mHead" class="botStatus">桌面小窝</span>
-          <span id="mVer" class="bpTag dim">v0.2.33</span>
+          <span id="mVer" class="bpTag dim">v0.2.34</span>
         </div>
         <div class="tileGrid">
-          <button id="pPin" class="botTile">
-            <span id="pPinT" class="btTitle">窗口置顶</span>
-            <span id="pPinS" class="btSub">已开 浮在最上层</span>
+          <button id="pPin" class="botTile hasIcon">
+            <canvas class="btIcon" width="9" height="9"></canvas>
+            <span class="btText">
+              <span id="pPinT" class="btTitle">窗口置顶</span>
+              <span id="pPinS" class="btSub">已开 浮在最上层</span>
+            </span>
           </button>
-          <button id="pAuto" class="botTile">
-            <span id="pAutoT" class="btTitle">开机自启</span>
-            <span id="pAutoS" class="btSub">已开 随电脑启动</span>
+          <button id="pAuto" class="botTile hasIcon">
+            <canvas class="btIcon" width="9" height="9"></canvas>
+            <span class="btText">
+              <span id="pAutoT" class="btTitle">开机自启</span>
+              <span id="pAutoS" class="btSub">已开 随电脑启动</span>
+            </span>
           </button>
         </div>
         <div class="panelBar">
@@ -164,21 +197,33 @@
           <span id="netTunTag" class="bpTag dim">TUN未开</span>
         </div>
         <div id="netGrid" class="tileGrid">
-          <button id="nBoot" class="botTile">
-            <span id="nBootT" class="btTitle">开机启动</span>
-            <span id="nBootS" class="btSub">梯子开  TUN开</span>
+          <button id="nBoot" class="botTile hasIcon">
+            <canvas class="btIcon" width="9" height="9"></canvas>
+            <span class="btText">
+              <span id="nBootT" class="btTitle">开机启动</span>
+              <span id="nBootS" class="btSub">梯子开  TUN开</span>
+            </span>
           </button>
-          <button id="nGuard" class="botTile">
-            <span id="nGuardT" class="btTitle">断网防漏</span>
-            <span id="nGuardS" class="btSub">精准防漏已开</span>
+          <button id="nGuard" class="botTile hasIcon">
+            <canvas class="btIcon" width="9" height="9"></canvas>
+            <span class="btText">
+              <span id="nGuardT" class="btTitle">断网防漏</span>
+              <span id="nGuardS" class="btSub">精准防漏已开</span>
+            </span>
           </button>
-          <button id="nLock" class="botTile">
-            <span id="nLockT" class="btTitle">锁区盯梢</span>
-            <span id="nLockS" class="btSub">不限地区</span>
+          <button id="nLock" class="botTile hasIcon">
+            <canvas class="btIcon" width="9" height="9"></canvas>
+            <span class="btText">
+              <span id="nLockT" class="btTitle">锁区盯梢</span>
+              <span id="nLockS" class="btSub">不限地区</span>
+            </span>
           </button>
-          <button id="nSetup" class="botTile">
-            <span id="nSetupT" class="btTitle">程序与授权</span>
-            <span id="nSetupS" class="btSub">等待检测</span>
+          <button id="nSetup" class="botTile hasIcon">
+            <canvas class="btIcon" width="9" height="9"></canvas>
+            <span class="btText">
+              <span id="nSetupT" class="btTitle">程序与授权</span>
+              <span id="nSetupS" class="btSub">等待检测</span>
+            </span>
           </button>
         </div>
         <div class="panelBar">
@@ -283,6 +328,8 @@
   <script src="src/ui_wardrobe_stage.js"></script>
   <script src="src/ui_wardrobe.js"></script>
   <script src="src/ui_health.js"></script>
+  <script src="src/eggs.js"></script>
+  <script src="src/update_letter.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>

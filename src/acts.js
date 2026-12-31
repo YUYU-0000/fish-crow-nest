@@ -132,7 +132,8 @@
       { d: 0.3, img: null, kick: 2.4 },
       { d: 0.9, dx: 1 },
       { d: 0.3, img: 'fish_happy', dx: 3, kick: 2.8, on: () => Nest.fx.heart(101, 40) },
-      { d: 1.0 },
+      { d: 0.85 },
+      { d: 0.15, dx: 0 },
     ], inNest, sit(2));
     seq(c, [
       { d: 1.0 },
@@ -185,7 +186,8 @@
       { d: 0.1, img: 'crow_soft', face: -1, kick: 2.1, tick: stillWater },
       { d: 1.65, tick: stillWater },
       { d: 0.15, tick: stillWater },
-      { d: 0.45, dy: -4, kick: -2.8 },
+      { d: 0.33, dy: -4, kick: -2.8 },
+      { d: 0.12, dy: 0 },
     ], water, (w) => { w.wig = 0; w.dunkOut(); });
   }
 
@@ -657,7 +659,8 @@
         return rim();
       }
     }
-    const near = c.isFree() && f.isFree() && Math.abs(c.x - f.x) < NEAR;
+    const grounded = (w) => w.state !== 'hop' || w.hopLift() === 0;
+    const near = c.isFree() && f.isFree() && grounded(c) && grounded(f) && Math.abs(c.x - f.x) < NEAR;
     if (near && !meet.wasNear && Nest.clock > meet.coolUntil && Math.random() < MEET_CHANCE) {
       meet.coolUntil = Nest.clock + rnd(...COOL);
       const s = c.x < f.x ? 1 : -1;

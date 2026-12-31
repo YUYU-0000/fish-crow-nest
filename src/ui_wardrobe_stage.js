@@ -14,9 +14,16 @@
     crow: { sq: 0, sqv: 0 },
     fish: { sq: 0, sqv: 0 },
   };
+  const lastOff = { crow: { dx: 0, dy: 0 }, fish: { dx: 0, dy: 0 } };
+  const easeOff = { crow: null, fish: null };
+  const mote1 = { dx: 0, dy: 0 };
   let lastStageClock = 0;
   let dragFrom = null;
   let hoverTarget = null;
+  let pointerHover = null;
+  let nextIdleAt = null;
+  let lastIdle = null;
+  const IDLE_ACTS = ['nudge', 'peek', 'chase'];
 
   const MOTES = [
     { x: 17, y: 8, ph: 0.2, col: '#FFF8D7' },
@@ -93,8 +100,8 @@
   function pushBubbleTrail(out, t, startT, baseY) {
     const specs = [
       [startT, 23, false],
-      [startT + 0.24, 22, true],
-      [startT + 0.48, 23, false],
+      [startT + 0.38, 21, true],
+      [startT + 0.76, 24, false],
     ];
     for (const [d0, x0, big] of specs) {
       const bt = t - d0;
@@ -104,14 +111,34 @@
     }
   }
 
+  function seedEase(name) {
+    const o = lastOff[name];
+    if (o && (o.dx || o.dy)) easeOff[name] = { dx: o.dx, dy: o.dy, t: 0, dur: 0.16 };
+  }
+
   function playAnim(who, kind, hatId = null, dropDy = -6) {
     if (!who) return;
     const isCrow = who === Nest.crow;
+    const prev = stageAnim[who.name];
+    const isIdleAct = IDLE_ACTS.includes(kind);
+    if (prev && prev.kind !== kind) {
+      seedEase(who.name);
+      if (!isIdleAct && IDLE_ACTS.includes(prev.kind)) {
+        const otherName = isCrow ? 'fish' : 'crow';
+        if (stageAnim[otherName] && stageAnim[otherName].kind === prev.kind) {
+          seedEase(otherName);
+          stageAnim[otherName] = null;
+        }
+      }
+    }
     let dur = 1.6;
     if (kind === 'wear') dur = isCrow ? 2.9 : 2.7;
     else if (kind === 'remove') dur = 0.75;
-    else if (kind === 'poke') dur = 2.0;
-    else if (kind === 'greet') dur = isCrow ? 1.85 : 1.65;
+    else if (kind === 'poke') dur = isCrow ? 2.0 : 2.35;
+    else if (kind === 'greet') dur = isCrow ? 2.7 : 3.4;
+    else if (kind === 'nudge') dur = 3.4;
+    else if (kind === 'peek') dur = 3.8;
+    else if (kind === 'chase') dur = 3.6;
 
     const clampedDrop = clamp(Math.round(typeof dropDy === 'number' ? dropDy : -6), -12, -6);
     stageAnim[who.name] = { kind, hatId, dropDy: clampedDrop, start: Nest.clock || 0, dur, landed: false, bounce2: false };
@@ -124,8 +151,27 @@
     stageAnim.crow = stageAnim.fish = null;
     stageSpring.crow.sq = stageSpring.crow.sqv = 0;
     stageSpring.fish.sq = stageSpring.fish.sqv = 0;
+    lastOff.crow.dx = lastOff.crow.dy = 0;
+    lastOff.fish.dx = lastOff.fish.dy = 0;
+    easeOff.crow = easeOff.fish = null;
+    mote1.dx = mote1.dy = 0;
     dragFrom = null;
     hoverTarget = null;
+    pointerHover = null;
+    nextIdleAt = null;
+  }
+
+  // 两只都闲着时每隔五到八秒随机演一个小动作，不连着重复，拖帽子或指着它们时往后推。
+  function tickIdle(now) {
+    if (stageAnim.crow || stageAnim.fish || dragFrom || hoverTarget || pointerHover) { nextIdleAt = null; return; }
+    if (nextIdleAt === null) { nextIdleAt = now + 5 + Math.random() * 3; return; }
+    if (now < nextIdleAt) return;
+    const pool = IDLE_ACTS.filter((k) => k !== lastIdle);
+    const kind = pool[Math.floor(Math.random() * pool.length)];
+    lastIdle = kind;
+    nextIdleAt = null;
+    playAnim(Nest.crow, kind);
+    playAnim(Nest.fish, kind);
   }
 
   function clearStaleWear() {
@@ -177,31 +223,106 @@
         if (t < 0.25) dy = -Math.round(Math.sin((t / 0.25) * Math.PI));
       } else if (anim.kind === 'greet') {
         if (isCrow) {
-          // 乌鸦本来转头理毛，听见动静立刻转回正身愣半拍，轻点头后偷偷脸红。
-          if (t < 0.18) imgName = 'crow_preen';
-          else if (t < 0.34) imgName = 'crow_preen2';
-          else if (t < 0.44) imgName = 'crow_mid';
-          else if (t < 0.68) {
-            if (!anim.landed) { anim.landed = true; kickSpring(who, -0.14, 0); }
-            if (t < 0.56) dy = -1;
-          } else if (t < 0.96) {
-            if (!anim.bounce2) { anim.bounce2 = true; kickSpring(who, 0.16, 0); }
-            imgName = 'crow_lean';
+          // 谢幕时乌鸦理毛被打断，吓一小跳转回来，站直绷住，鞠一躬，抬起来偷偷脸红。
+          if (t < 0.22) imgName = 'crow_preen';
+          else if (t < 0.36) imgName = 'crow_preen2';
+          else if (t < 0.52) { imgName = 'crow_mid'; dy = t < 0.44 ? -1 : 0; }
+          else if (t < 0.8) {
+            if (!anim.landed) { anim.landed = true; kickSpring(who, -0.16, 0); }
+            imgName = 'crow';
+          } else if (t < 1.45) {
+            if (!anim.bounce2) { anim.bounce2 = true; kickSpring(who, 0.2, 0); }
+            imgName = 'crow_bow_shut';
             dy = 1;
-          } else imgName = 'crow_soft';
+          } else if (t < 1.7) imgName = 'crow';
+          else if (t < 1.82) imgName = 'crow_shut';
+          else imgName = 'crow_soft';
         } else {
-          // 小鱼先亮眼发现你，再欢快连蹦两下吐一串泡泡。
+          // 小鱼先亮眼发现你，蹦一下，乌鸦鞠躬时愣住看它，回过神再欢快蹦一下吐泡泡。
           if (t < 0.32) imgName = 'fish_delight';
           else if (t < 0.72) {
             imgName = 'fish_happy';
             dy = -Math.round(Math.sin(((t - 0.32) / 0.4) * Math.PI) * 4);
-          } else {
+          } else if (t < 0.9) {
             if (!anim.landed) { anim.landed = true; kickSpring(who, 0.24, 0); }
             imgName = 'fish_happy';
-            if (t >= 0.86 && t < 1.14) dy = -Math.round(Math.sin(((t - 0.86) / 0.28) * Math.PI) * 2);
-            else if (t >= 1.14 && !anim.bounce2) { anim.bounce2 = true; kickSpring(who, 0.14, 0); }
-            pushBubbleTrail(bubbles, t, 0.62, 21);
+          } else if (t < 1.5) {
+            imgName = 'fish_stunned';
+          } else {
+            if (!anim.bounce2) { anim.bounce2 = true; kickSpring(who, 0.18, 0); }
+            imgName = 'fish_happy';
+            if (t < 1.82) dy = -Math.round(Math.sin(((t - 1.5) / 0.32) * Math.PI) * 3);
+            pushBubbleTrail(bubbles, t, 1.7, 21);
           }
+        }
+      } else if (anim.kind === 'nudge') {
+        if (isCrow) {
+          // 小鱼拱过来，乌鸦被挤得晃一下，闭眼装镇定再偷偷软下来。
+          if (t >= 0.95 && t < 1.25) {
+            if (!anim.landed) { anim.landed = true; kickSpring(who, 0.14, 0); }
+            dx = -1;
+          } else if (t >= 1.25 && t < 1.95) imgName = 'crow_shut';
+          else if (t >= 1.95) imgName = 'crow_soft';
+        } else {
+          // 小鱼一蹦一蹦挪到乌鸦身边，拿头拱它蹭两下，再蹦回原位。
+          if (t < 0.9) {
+            const k = t / 0.9;
+            dx = -Math.round(k * 4);
+            dy = -Math.round(Math.abs(Math.sin(k * Math.PI * 2)) * 2);
+          } else if (t < 1.95) {
+            if (!anim.landed) { anim.landed = true; kickSpring(who, 0.16, 0); }
+            imgName = 'fish_push';
+            dx = t < 1.25 ? -5 : (Math.floor((t - 1.25) / 0.18) % 2 === 0 ? -4 : -5);
+          } else if (t < 2.7) {
+            const k = (t - 1.95) / 0.75;
+            imgName = 'fish_happy';
+            dx = -4 + Math.round(k * 4);
+            dy = -Math.round(Math.abs(Math.sin(k * Math.PI * 2)) * 2);
+          } else {
+            if (!anim.bounce2) { anim.bounce2 = true; kickSpring(who, 0.14, 0); }
+            imgName = 'fish_happy';
+          }
+        }
+      } else if (anim.kind === 'peek') {
+        if (isCrow) {
+          // 小鱼一扭头，乌鸦就探身偷看，小鱼转回来它立刻假装理毛。
+          if (t >= 0.6 && t < 1.9) { imgName = 'crow_lean'; dx = 1; }
+          else if (t >= 1.9 && t < 2.02) {
+            if (!anim.landed) { anim.landed = true; kickSpring(who, -0.14, 0); }
+            imgName = 'crow_mid';
+          } else if (t >= 2.02 && t < 3.3) imgName = Math.floor((t - 2.02) / 0.18) % 2 ? 'crow_preen2' : 'crow_preen';
+          else if (t >= 3.3) imgName = 'crow_shut';
+        } else {
+          // 小鱼转过去看灯光里的小亮点，转回来后眯眼坏笑。
+          if (t >= 0.3 && t < 1.9) {
+            flip = true;
+            dx = 2;
+            dy = Math.floor((t - 0.3) / 0.4) % 2 ? -1 : 0;
+          } else if (t >= 1.9 && t < 2.4) {
+            if (!anim.bounce2) { anim.bounce2 = true; kickSpring(who, 0.14, 0); }
+          } else if (t >= 2.4) imgName = 'fish_sly';
+        }
+      } else if (anim.kind === 'chase') {
+        if (isCrow) {
+          // 乌鸦一直在旁边看小鱼扑亮点，被小鱼回头一看立刻别开脸闭眼装没看。
+          if (t >= 0.4 && t < 1.9) imgName = 'crow_soft';
+          else if (t >= 1.9 && t < 2.15) imgName = 'crow';
+          else if (t >= 2.15 && t < 3.1) { flip = true; imgName = t < 2.3 ? 'crow' : 'crow_shut'; }
+        } else {
+          // 小鱼盯上灯光里的小亮点，往上一扑没扑着，落地愣住后回头看乌鸦。
+          if (t < 0.5) imgName = 'fish_delight';
+          else if (t < 1.05) {
+            const k = (t - 0.5) / 0.55;
+            imgName = 'fish_happy';
+            dx = Math.round(k * 2);
+            dy = -Math.round(Math.sin(k * Math.PI) * 7);
+          } else if (t < 1.7) {
+            if (!anim.landed) { anim.landed = true; kickSpring(who, 0.24, 0); }
+            imgName = 'fish_stunned';
+            dx = 2;
+          } else if (t < 2.9) {
+            dx = t < 1.9 ? 2 : 1;
+          } else imgName = 'fish_sly';
         }
       } else if (anim.kind === 'poke') {
         if (isCrow) {
@@ -232,6 +353,14 @@
       if (phase < 0.13) imgName = isCrow ? 'crow_shut' : 'fish_shut';
     }
 
+    const e = easeOff[who.name];
+    if (e) {
+      const rem = Math.max(0, 1 - e.t / e.dur);
+      dx += Math.round(e.dx * rem);
+      dy += Math.round(e.dy * rem);
+    }
+    lastOff[who.name].dx = dx;
+    lastOff[who.name].dy = dy;
     return { imgName, dx, dy, flip, blush, heart, sigh, dropHat, bubbles };
   }
 
@@ -239,16 +368,17 @@
     const isCrow = who === Nest.crow;
     const st = evalActor(who, now);
     const im = Nest.img[st.imgName] || Nest.img[isCrow ? 'crow' : 'fish'];
-    if (!im) return;
+    if (!im) return null;
 
     const sp = stageSpring[who.name];
     const scaleX = 1 + sp.sq * 0.8;
     const scaleY = 1 - sp.sq;
-    const dw = Math.max(1, Math.round(im.width * scaleX));
-    const dh = Math.max(1, Math.round(im.height * scaleY));
+    const dw = Math.max(3, Math.round(im.width * scaleX));
+    const dh = Math.max(3, Math.round(im.height * scaleY));
+    const ox = st.imgName === 'crow_puff' ? 9 : 8;
     const ax = baseX + 8 + st.dx;
     const ay = baseBottom + st.dy;
-    const drawLeft = Math.round(ax - 8 * dw / im.width);
+    const drawLeft = Math.round(ax - ox * dw / im.width);
     const topY = Math.round(ay - dh);
 
     if (hoverTarget === who) {
@@ -261,7 +391,7 @@
       sctx.translate(Math.round(ax) * 2, 0);
       sctx.scale(-1, 1);
     }
-    sctx.drawImage(im, 0, 0, im.width, im.height, drawLeft, topY, dw, dh);
+    sctx.drawImage(Nest.squash(im, dw, dh, st.imgName), drawLeft, topY);
     if (st.blush) {
       sctx.fillStyle = '#F07A8E';
       sctx.fillRect(Math.round(ax) + (isCrow ? 2 : -3), topY + 5, 1, 1);
@@ -275,7 +405,11 @@
     } else if (wornHat) {
       Nest.hats.drawPose(sctx, who, wornHat, ax, topY, st.flip, st.imgName);
     }
+    return st;
+  }
 
+  function drawActorFx(st) {
+    if (!st) return;
     if (st.sigh && st.sigh.a > 0) {
       sctx.globalAlpha = st.sigh.a;
       Nest.drawRows(sctx, SIGH_ROWS, { o: '#EEEEEE' }, st.sigh.x, st.sigh.y);
@@ -299,18 +433,52 @@
     const dt = Math.max(0, Math.min(0.05, now - lastStageClock));
     lastStageClock = now;
     for (const sp of Object.values(stageSpring)) Nest.stepSpring(sp, dt, -0.32, 0.42);
+    for (const name of ['crow', 'fish']) {
+      if (!easeOff[name]) continue;
+      easeOff[name].t += dt;
+      if (easeOff[name].t >= easeOff[name].dur) easeOff[name] = null;
+    }
+    tickIdle(now);
 
     sctx.drawImage(stageBg, 0, 0);
-    drawActor(Nest.crow, 6, 27, now);
-    drawActor(Nest.fish, 24, 28, now);
+    const crowSt = drawActor(Nest.crow, 6, 27, now);
+    const fishSt = drawActor(Nest.fish, 24, 28, now);
+    drawActorFx(crowSt);
+    drawActorFx(fishSt);
 
-    for (const m of MOTES) {
-      const a = 0.38 + 0.36 * Math.sin(now * 2.1 + m.ph);
-      const dy = Math.round(Math.sin(now * 1.1 + m.ph) * 0.6);
+    // 小鱼扑亮点时，被盯上的那颗亮点往上一闪躲开，中途被打断也会平滑飘回原处。
+    const ch = stageAnim.fish && stageAnim.fish.kind === 'chase' ? now - stageAnim.fish.start : -1;
+    let m1Tx = 0, m1Ty = 0;
+    if (ch >= 0.5) {
+      if (ch < 2.4) {
+        const k = Math.min(1, (ch - 0.5) / 0.3);
+        m1Tx = k * 3;
+        m1Ty = -k * 4;
+      } else {
+        const k = Math.min(1, (ch - 2.4) / 1.0);
+        m1Tx = (1 - k) * 3;
+        m1Ty = -(1 - k) * 4;
+      }
+    }
+    const mBlend = Math.min(1, dt * 14);
+    mote1.dx += (m1Tx - mote1.dx) * mBlend;
+    mote1.dy += (m1Ty - mote1.dy) * mBlend;
+    if (Math.abs(mote1.dx) < 0.05 && m1Tx === 0) mote1.dx = 0;
+    if (Math.abs(mote1.dy) < 0.05 && m1Ty === 0) mote1.dy = 0;
+
+    MOTES.forEach((m, i) => {
+      let a = 0.38 + 0.36 * Math.sin(now * 2.1 + m.ph);
+      let dy = Math.round(Math.sin(now * 1.1 + m.ph) * 0.6);
+      let dx = 0;
+      if (i === 1) {
+        if (ch >= 0 && ch < 2.4) a = 0.95;
+        dx = Math.round(mote1.dx);
+        dy += Math.round(mote1.dy);
+      }
       sctx.globalAlpha = a;
       sctx.fillStyle = m.col;
-      sctx.fillRect(m.x, m.y + dy, 1, 1);
-    }
+      sctx.fillRect(m.x + dx, m.y + dy, 1, 1);
+    });
     sctx.globalAlpha = 1;
   }
 
@@ -356,6 +524,7 @@
     clearStaleWear,
     syncClock: () => { lastStageClock = Nest.clock || 0; },
     setDragState: (from, hover) => { dragFrom = from; hoverTarget = hover; },
+    setPointerHover: (who) => { pointerHover = who || null; },
     hitCreature,
     hitDrop,
     hitHat,

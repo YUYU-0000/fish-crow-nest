@@ -111,6 +111,7 @@
     crow_lean:         { dx: 1, dy: -4 },
     crow_lean_open:    { dx: 1, dy: -4 },
     crow_bow:          { dx: 1, dy: -4 },
+    crow_bow_shut:     { dx: 1, dy: -4 },
     crow_tilt:         { dx: 1, dy: -4 },
     crow_puzzled:      { dx: 1, dy: -4 },
     crow_preen:        { dx: 0, dy: -5, preen: true },

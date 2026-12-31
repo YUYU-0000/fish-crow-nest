@@ -333,6 +333,11 @@
     const bring = () => {
       if (!S() || S().state !== 'carried') return c.idle();
       if (!f.isFree() && f.state !== 'idle') return tuck(c);
+      if (f.state === 'hop' && f.hopLift() > 0) {
+        const cGuard = c.guard(() => bring());
+        f.goTo(f.x, () => { f.idle(30); cGuard(); });
+        return;
+      }
       f.idle(30);
       const side = c.x < f.x ? 1 : -1;
       const stand = clamp(f.x - side * 16, c.xMin, c.xMax);

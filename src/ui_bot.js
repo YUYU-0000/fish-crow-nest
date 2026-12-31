@@ -462,6 +462,7 @@
 
     const list = [
       {
+        icon: 'botCh',
         title: '频道权限',
         sub: cfg ? `对话${c.reply} 仅@${c.mention}` : '先选目录',
         titleCls: '',
@@ -471,24 +472,27 @@
         click: () => openBotSub(botCh, () => { chPage = 0; renderBotChannels(); }),
       },
       {
+        icon: 'botPro',
         title: '主动追问',
         sub: cfg ? sched.tileText : '先选目录',
         titleCls: sched.tileAlert ? 'alert' : cfg ? 'gold' : '',
-        subCls: sched.tileSubCls,
+        subCls: sched.tileAlert ? 'alert' : '',
         disabled: !cfg,
         tip: '分开开关主动找你和聊一半追问，也能看下次时间和记录。',
         click: () => openBotSub(botPro, () => { bpPage = 0; renderBotProactive(); }),
       },
       {
+        icon: 'botUse',
         title: '缓存消耗',
         sub: useSub,
         titleCls: hitCls === 'alert' ? 'alert' : lt ? 'gold' : '',
-        subCls: hitCls,
+        subCls: hitCls === 'alert' ? 'alert' : '',
         disabled: !cfg,
         tip: '看每轮缓存命中和 token 消耗，掉缓存会变红提醒。',
         click: () => openBotSub(botUse, () => { buPage = 0; renderBotUsage(); }),
       },
       {
+        icon: 'botRestart',
         title: botBusyRestart ? '正在重启' : '重启服务',
         sub: botBusyRestart ? '稍等几秒上线' : '不丢聊天缓存',
         titleCls: '',
@@ -500,6 +504,7 @@
     ];
     if (!cfg) {
       list.unshift({
+        icon: 'nSetup',
         title: '选择目录',
         sub: '自动未找到，点此选档',
         titleCls: 'gold',
@@ -520,12 +525,24 @@
     ui.clearTipIfNotHovered(botGrid);
     botGrid.replaceChildren(...paged.slice.map((m, idx) => {
       const btn = document.createElement('button');
-      btn.className = 'botTile' + (oddLast && idx === paged.slice.length - 1 ? ' wide' : '');
+      btn.className = 'botTile' + (m.icon ? ' hasIcon' : '') + (oddLast && idx === paged.slice.length - 1 ? ' wide' : '');
       btn.disabled = !!m.disabled;
       const t = document.createElement('span');
       const s = document.createElement('span');
       ui.setTile(t, s, m);
-      btn.append(t, s);
+      if (m.icon) {
+        const cv = document.createElement('canvas');
+        cv.className = 'btIcon';
+        cv.width = 9;
+        cv.height = 9;
+        ui.drawTileIcon(cv, m.icon);
+        const textWrap = document.createElement('span');
+        textWrap.className = 'btText';
+        textWrap.append(t, s);
+        btn.append(cv, textWrap);
+      } else {
+        btn.append(t, s);
+      }
       btn.onclick = () => { ui.clearCustomTip(); m.click(); };
       ui.bindHoverTip(btn, m.tip);
       return btn;

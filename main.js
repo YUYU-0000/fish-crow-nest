@@ -269,18 +269,56 @@ ipcMain.handle('app:toggleAutoStart', () => {
   return on;
 });
 
-// 去仓库检查和下载新版本。
-autoUpdater.autoDownload = true;
+// 去仓库检查和下载新版本，后台定时检查只提示来信，点现在更新才开始下载安装。
+autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = true;
 
+const UPDATE_INIT_MS = 25 * 1000;
+const UPDATE_POLL_MS = 4 * 60 * 60 * 1000;
 let updating = false;
+let silentChecking = false;
+let silentCheckPromise = null;
+let pendingUpdate = null;
+let updateInitTimer = null;
+let updatePollTimer = null;
+
 function notifyUpdate(status) {
   if (win && !win.isDestroyed()) win.webContents.send('app:updateStatus', status);
 }
 
+function sendUpdateAvailable(info) {
+  const version = String((info && info.version) || '').trim();
+  if (!version) return;
+  pendingUpdate = { version };
+  if (win && !win.isDestroyed()) win.webContents.send('app:updateAvailable', pendingUpdate);
+}
+
+function silentCheckUpdate() {
+  if (!app.isPackaged || updating || silentChecking || pendingUpdate) return;
+  silentChecking = true;
+  silentCheckPromise = autoUpdater.checkForUpdates().catch(() => {}).finally(() => {
+    silentChecking = false;
+    silentCheckPromise = null;
+  });
+}
+
+function startUpdateWatch() {
+  if (!app.isPackaged) return;
+  updateInitTimer = setTimeout(() => {
+    updateInitTimer = null;
+    silentCheckUpdate();
+  }, UPDATE_INIT_MS);
+  updatePollTimer = setInterval(silentCheckUpdate, UPDATE_POLL_MS);
+}
+
 function setupUpdater() {
   autoUpdater.on('error', () => {});
-  autoUpdater.on('checking-for-update', () => notifyUpdate({ state: 'checking' }));
+  autoUpdater.on('checking-for-update', () => {
+    if (!silentChecking) notifyUpdate({ state: 'checking' });
+  });
+  autoUpdater.on('update-available', (info) => {
+    if (!updating) sendUpdateAvailable(info);
+  });
   autoUpdater.on('download-progress', (p) => notifyUpdate({ state: 'downloading', pct: Math.round(p.percent || 0) }));
   autoUpdater.on('update-downloaded', () => {
     notifyUpdate({ state: 'installing' });
@@ -288,32 +326,44 @@ function setupUpdater() {
   });
 }
 
+ipcMain.handle('app:pendingUpdate', () => pendingUpdate);
+
 ipcMain.handle('app:update', () => {
   if (!app.isPackaged) return Promise.resolve({ ok: false, msg: '要装好的版本才能自动更新' });
   if (updating) return Promise.resolve({ ok: false, msg: '正在查，等一下' });
   updating = true;
+  silentChecking = false;
   return new Promise((resolve) => {
     let settled = false;
     const finish = (res) => {
       if (settled) return;
       settled = true;
       updating = false;
+      autoUpdater.removeListener('update-available', onAvail);
       autoUpdater.removeListener('update-not-available', onLatest);
       autoUpdater.removeListener('update-downloaded', onDone);
       autoUpdater.removeListener('error', onErr);
       resolve(res);
     };
-    const onLatest = () => finish({ ok: true, latest: true });
+    const onAvail = () => {
+      autoUpdater.downloadUpdate().catch(onErr);
+    };
+    const onLatest = () => {
+      pendingUpdate = null;
+      finish({ ok: true, latest: true });
+    };
     const onDone = () => finish({ ok: true, latest: false });
     const onErr = (err) => {
       const raw = String((err && err.message) || err || '').trim();
       const netOrEn = !raw || /net::|ENOTFOUND|ETIMEDOUT|ECONNRESET|\b404\b|\b403\b/i.test(raw) || !/[\u4e00-\u9fff]/.test(raw);
       finish({ ok: false, msg: netOrEn ? '网不太好，等会再试' : raw });
     };
+    autoUpdater.once('update-available', onAvail);
     autoUpdater.once('update-not-available', onLatest);
     autoUpdater.once('update-downloaded', onDone);
     autoUpdater.once('error', onErr);
-    autoUpdater.checkForUpdates().catch(onErr);
+    const waitPrev = silentCheckPromise ? silentCheckPromise.catch(() => {}) : Promise.resolve();
+    waitPrev.then(() => autoUpdater.checkForUpdates()).catch(onErr);
   });
 });
 
@@ -323,6 +373,8 @@ function start() {
   app.on('second-instance', () => { if (win) { reveal(true); win.focus(); } });
   app.on('before-quit', () => {
     if (cursorTimer) { clearInterval(cursorTimer); cursorTimer = null; }
+    if (updateInitTimer) { clearTimeout(updateInitTimer); updateInitTimer = null; }
+    if (updatePollTimer) { clearInterval(updatePollTimer); updatePollTimer = null; }
     if (netGuard) netGuard.dispose();
     if (botManager) botManager.dispose();
   });
@@ -334,6 +386,7 @@ function start() {
     botManager = createBotManager(app, () => win);
     createWindow();
     startCursorWatch();
+    startUpdateWatch();
     watchScreen();
     netGuard.start().catch(() => {});
     botManager.start();

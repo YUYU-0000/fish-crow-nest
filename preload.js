@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('desk', {
   isAutoStart: () => ipcRenderer.invoke('app:isAutoStart'),
   toggleAutoStart: () => ipcRenderer.invoke('app:toggleAutoStart'),
   update: () => ipcRenderer.invoke('app:update'),
+  getPendingUpdate: () => ipcRenderer.invoke('app:pendingUpdate'),
+  onUpdateAvailable: (fn) => ipcRenderer.on('app:updateAvailable', (_e, info) => fn(info)),
   onUpdateStatus: (fn) => ipcRenderer.on('app:updateStatus', (_e, s) => fn(s)),
   quit: () => ipcRenderer.send('app:quit'),
   copy: (text) => ipcRenderer.invoke('app:copy', text),
