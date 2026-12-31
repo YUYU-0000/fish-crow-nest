@@ -83,7 +83,7 @@
       id: 'newyear',
       title: '跨年',
       date: '12 月 31 日 零点',
-      desc: '第一朵烟花太响，小鱼吓得躲到乌鸦身后，乌鸦把毛鼓起来挡着它。\n最后一朵是爱心。',
+      desc: '第一朵太响，她往我身后躲。\n最后一朵是爱心。',
       dur: NY_DUR,
       crop: { x: 9, y: 8, w: 54, h: 70 },
       icon: NEWYEAR_ICON,
@@ -374,7 +374,7 @@
     eTitle.textContent = unlocked ? egg.title : '？？？';
     eTitle.className = 'eTitle' + (unlocked ? '' : ' locked');
     eDate.textContent = egg.date;
-    eDesc.textContent = unlocked ? egg.desc : '还没遇到这一页。\n那天它们会自己演给你看。';
+    eDesc.textContent = unlocked ? egg.desc : '还没到日子。\n到那天会自己出来。';
     eDesc.className = 'eDesc' + (unlocked ? '' : ' locked');
     ePlay.textContent = unlocked ? '再看一遍' : '偷偷先看';
     ePage.textContent = `第 ${page + 1} 页`;
@@ -496,10 +496,10 @@
   });
 
   ui.registerTips({
-    eHeadRow: '特别日子里两只演过的小戏会收进这里，没遇到的也能先偷看。',
+    eHeadRow: '过节的小彩蛋都在这，等不及就直接点先看。',
     ePlay: () => {
       const egg = EGGS[page];
-      return egg && isUnlocked(egg.id) ? '在大屋子里完整再演一遍给你看。' : '不等到那天，现在就揭开在大屋子里先看一遍。';
+      return egg && isUnlocked(egg.id) ? '回屋里重放一遍。' : '不等到日子，现在就放一遍。';
     },
     ePrev: '上一页。',
     eNext: '下一页。',
