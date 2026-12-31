@@ -162,14 +162,18 @@
 
   function equip(who, hatId) {
     if (!who || !hatId || !Nest.HATS[hatId]) return;
+    const isNew = Nest.hats.get(who) !== hatId;
     wearReact(who, hatId);
+    if (isNew) Nest.wardrobe?.playAnim?.(who, 'wear', hatId);
   }
 
   function unequip(who) {
     if (!who) return;
+    const had = !!Nest.hats.get(who);
     clearOwnedAir(who, false);
     Nest.hats.set(who, null);
     who.sqv += 1.5;
+    if (had) Nest.wardrobe?.playAnim?.(who, 'remove');
   }
 
   // 二，扶帽子，小鱼戴着任何帽子时触发，乌鸦走近用嘴碰正她歪掉的帽子后脸红转身走开。

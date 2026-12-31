@@ -135,21 +135,63 @@
 
   let barDrag = null;
   let suppressBarClickUntil = 0;
+  const shellEl = document.getElementById('shell');
 
-  if (barTop) {
-    const HOLD_MS = 260;
-    const CANCEL_MOVE = 6;
-    const endBarDrag = (ev) => {
-      if (!barDrag || (ev && ev.pointerId !== barDrag.pid)) return;
+  if (barTop && shellEl) {
+    const HOLD_MS = 220;
+    const CANCEL_MOVE = 12;
+    const HYST = 5;
+
+    const cleanupBarDrag = (save = false) => {
+      if (!barDrag) return;
       clearTimeout(barDrag.timer);
-      const { btn, active } = barDrag;
+      const { btn, ghost, active, pid } = barDrag;
       barDrag = null;
+      try { if (barTop.hasPointerCapture(pid)) barTop.releasePointerCapture(pid); } catch {}
+      if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+      if (btn) btn.classList.remove('dragSlot');
       if (!active) return;
-      btn.classList.remove('reordering');
-      btn.style.transform = '';
       clearCustomTip('上下拖动调换侧边栏顺序，松手保存。');
-      saveBarOrder();
-      suppressBarClickUntil = performance.now() + 140;
+      if (save) saveBarOrder();
+      suppressBarClickUntil = performance.now() + 80;
+    };
+
+    const activateBarDrag = (st) => {
+      if (barDrag !== st || st.active) return;
+      const items = [...barTop.children];
+      if (items.length < 2) return;
+      const sr = shellEl.getBoundingClientRect();
+      const rects = items.map((el) => el.getBoundingClientRect());
+      const curIdx = items.indexOf(st.btn);
+      if (curIdx < 0) return;
+
+      st.active = true;
+      st.shellTop = sr.top;
+      st.slotTops = rects.map((r) => r.top - sr.top);
+      st.slotLeft = rects[0].left - sr.left;
+      st.minTop = st.slotTops[0] - 2;
+      st.maxTop = st.slotTops[st.slotTops.length - 1] + 2;
+      st.grabOffY = st.cy - rects[curIdx].top;
+      st.idx = curIdx;
+
+      const ghost = document.createElement('div');
+      ghost.className = 'barGhost';
+      const srcCv = st.btn.querySelector('canvas');
+      if (srcCv) {
+        const cv = document.createElement('canvas');
+        cv.width = srcCv.width;
+        cv.height = srcCv.height;
+        cv.getContext('2d').drawImage(srcCv, 0, 0);
+        ghost.appendChild(cv);
+      }
+      const gy = Math.max(st.minTop, Math.min(st.maxTop, st.cy - st.shellTop - st.grabOffY));
+      ghost.style.left = `${Math.round(st.slotLeft)}px`;
+      ghost.style.top = `${Math.round(gy)}px`;
+      shellEl.appendChild(ghost);
+      st.ghost = ghost;
+      st.btn.classList.add('dragSlot');
+      try { barTop.setPointerCapture(st.pid); } catch {}
+      setCustomTip('上下拖动调换侧边栏顺序，松手保存。');
     };
 
     barTop.addEventListener('pointerdown', (ev) => {
@@ -161,47 +203,53 @@
         pid: ev.pointerId,
         sx: ev.clientX,
         sy: ev.clientY,
+        cx: ev.clientX,
+        cy: ev.clientY,
         active: false,
+        ghost: null,
         timer: null,
       };
-      st.timer = setTimeout(() => {
-        if (barDrag !== st) return;
-        st.active = true;
-        btn.classList.add('reordering');
-        try { btn.setPointerCapture(st.pid); } catch {}
-        setCustomTip('上下拖动调换侧边栏顺序，松手保存。');
-      }, HOLD_MS);
+      st.timer = setTimeout(() => activateBarDrag(st), HOLD_MS);
       barDrag = st;
     });
 
-    barTop.addEventListener('pointermove', (ev) => {
+    window.addEventListener('pointermove', (ev) => {
       if (!barDrag || ev.pointerId !== barDrag.pid) return;
+      barDrag.cx = ev.clientX;
+      barDrag.cy = ev.clientY;
       if (!barDrag.active) {
         if (Math.hypot(ev.clientX - barDrag.sx, ev.clientY - barDrag.sy) >= CANCEL_MOVE) {
-          clearTimeout(barDrag.timer);
-          barDrag = null;
+          cleanupBarDrag(false);
         }
         return;
       }
-      const btn = barDrag.btn;
-      const siblings = [...barTop.children].filter((el) => el !== btn);
-      let placed = false;
-      for (const sib of siblings) {
-        const r = sib.getBoundingClientRect();
-        if (ev.clientY < r.top + r.height / 2) {
-          if (btn.nextElementSibling !== sib) barTop.insertBefore(btn, sib);
-          placed = true;
-          break;
-        }
+      const st = barDrag;
+      const gy = Math.max(st.minTop, Math.min(st.maxTop, ev.clientY - st.shellTop - st.grabOffY));
+      st.ghost.style.top = `${Math.round(gy)}px`;
+
+      const centerY = gy + 12;
+      let target = st.idx;
+      while (target > 0 && centerY < st.slotTops[target - 1] + 12 + (st.slotTops[target] - st.slotTops[target - 1]) / 2 - HYST) {
+        target--;
       }
-      if (!placed && barTop.lastElementChild !== btn) barTop.appendChild(btn);
-      const br = btn.getBoundingClientRect();
-      const dy = Math.max(-10, Math.min(10, ev.clientY - (br.top + br.height / 2)));
-      btn.style.transform = `translateY(${Math.round(dy)}px)`;
+      while (target < st.slotTops.length - 1 && centerY > st.slotTops[target] + 12 + (st.slotTops[target + 1] - st.slotTops[target]) / 2 + HYST) {
+        target++;
+      }
+      if (target !== st.idx) {
+        const ref = target > st.idx ? barTop.children[target + 1] || null : barTop.children[target];
+        barTop.insertBefore(st.btn, ref);
+        st.idx = target;
+      }
     });
 
-    barTop.addEventListener('pointerup', endBarDrag);
-    barTop.addEventListener('pointercancel', endBarDrag);
+    window.addEventListener('pointerup', (ev) => {
+      if (barDrag && ev.pointerId === barDrag.pid) cleanupBarDrag(true);
+    });
+    window.addEventListener('pointercancel', (ev) => {
+      if (barDrag && ev.pointerId === barDrag.pid) cleanupBarDrag(false);
+    });
+    window.addEventListener('blur', () => cleanupBarDrag(false));
+
     barTop.addEventListener('click', (ev) => {
       if (performance.now() < suppressBarClickUntil) {
         ev.preventDefault();
