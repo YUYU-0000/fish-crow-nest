@@ -91,7 +91,9 @@
     return true;
   }
 
-  const PECK_REACH = 10;
+  const PECK_REACH = 14;
+  const PECK_WALK_TOL = 2;
+  const PECK_ALIGN_TOL = 3;
 
   function handInReach(w, maxX = 42) {
     const h = Nest.hand;
@@ -221,28 +223,28 @@
       if (!forcePeck && !handInReach(x, 42)) return retreat(x, x.face);
       const hx = curX();
       const { dir, stand } = peckSpot(x, hx);
-      if (!forcePeck && Math.abs(stand - x.x) > 4) {
+      if (!forcePeck && Math.abs(stand - x.x) > PECK_WALK_TOL) {
         if (tries < 2) return x.goTo(stand, () => tryPeck(x, tries + 1));
         return retreat(x, dir);
       }
+      const aligned = (u) => handInReach(u, 36) && Math.abs(u.x + dir * PECK_REACH - Nest.hand.x) <= PECK_ALIGN_TOL;
       let aborted = false;
       seq(x, [
         {
           d: 0.16, img: null, face: dir,
           tick: (t, dt, u) => {
             if (forcePeck) return;
-            if (!handInReach(u, 36) || Math.abs(u.x + dir * PECK_REACH - Nest.hand.x) > 7) {
+            if (!aligned(u)) {
               aborted = true;
               u.act.dur = 0;
             }
           },
         },
       ], floorPose, (u) => {
-        if (aborted) return retreat(u, dir);
-        if (!forcePeck && (!handInReach(u, 36) || Math.abs(u.x + dir * PECK_REACH - Nest.hand.x) > 7)) {
+        if (aborted || (!forcePeck && !aligned(u))) {
           return retreat(u, dir);
         }
-        const fxX = forcePeck ? u.x + dir * PECK_REACH : Nest.hand.x;
+        const fxX = forcePeck ? u.x + dir * 11 : Nest.hand.x - dir * 3;
         const fxY = forcePeck ? u.y - 10 : clamp(Nest.hand.y, u.y - 13, u.y - 5);
         seq(u, [
           {
@@ -261,7 +263,7 @@
     const freezeAndPeck = (w, tries) => {
       if (!forcePeck && !handInReach(w, 42)) return w.idle();
       const { dir, stand } = peckSpot(w, curX());
-      if (!forcePeck && Math.abs(stand - w.x) > 4 && tries < 2) {
+      if (!forcePeck && Math.abs(stand - w.x) > PECK_WALK_TOL && tries < 2) {
         return w.goTo(stand, () => freezeAndPeck(w, tries + 1));
       }
       w.face = -dir;
@@ -290,7 +292,7 @@
     ], floorPose, (w) => {
       if (!forcePeck && !handInReach(w, 42)) return w.idle();
       const { stand } = peckSpot(w, curX());
-      if (Math.abs(stand - w.x) > 2) return w.goTo(stand, () => freezeAndPeck(w, 0));
+      if (Math.abs(stand - w.x) > 1) return w.goTo(stand, () => freezeAndPeck(w, 0));
       freezeAndPeck(w, 0);
     });
     return true;

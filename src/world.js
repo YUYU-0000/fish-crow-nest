@@ -312,7 +312,7 @@
 
   Nest.light = { lightPx, sprite: litSprite };
 
-  // 屋里自己会动的小东西，包括阳光灰，鱼缸泡泡，热气，灯晕，窗外云鸟流星，窗帘和相框。
+  // 屋里自己会动的小东西，包括阳光灰，鱼缸泡泡，热气，窗外云鸟流星，窗帘和相框。
   const isNight = () => ['night', 'deep', 'dawn'].includes(room.time);
   const isDay = () => ['morning', 'day', 'dusk'].includes(room.time);
 
@@ -398,26 +398,6 @@
     for (const s of steam) {
       ctx.globalAlpha = 0.5 * (1 - s.age / 1.6);
       dot(ctx, s.x + Math.round(Math.sin(s.ph + s.age * 4) * 0.8), s.y, '#FFFFFF');
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  // 台灯光晕偶尔轻闪。
-  let flicker = 0;
-  function updateLamp(dt) {
-    flicker = Math.max(0, flicker - dt);
-    if (room.lamp === 'on' && chance(dt / 25)) flicker = 0.15;
-  }
-  function drawLamp(ctx) {
-    if (room.lamp !== 'on') return;
-    const base = (isNight() ? 0.07 : 0.035) * (flicker ? 1.8 : 1);
-    ctx.fillStyle = '#FFE6A0';
-    for (let r = 3; r >= 1; r--) {
-      ctx.globalAlpha = base;
-      for (let y = -r * 4; y <= r * 4; y++) {
-        const half = Math.floor(Math.sqrt(Math.max(0, (r * 4) ** 2 - y * y)) * 1.3);
-        ctx.fillRect(59 - half, 34 + y, half * 2, 1);
-      }
     }
     ctx.globalAlpha = 1;
   }
@@ -541,12 +521,12 @@
     onShoot: null,
     flutter() { breeze = 0.8; },
     update(dt) {
-      updateMotes(dt); updateBowl(dt); updateSteam(dt); updateLamp(dt);
+      updateMotes(dt); updateBowl(dt); updateSteam(dt);
       updateWindow(dt); updateCurtain(dt); updateFrame(dt);
     },
     draw(ctx, bg) {
       drawCurtain(ctx, bg); drawFrame(ctx);
-      drawLamp(ctx); drawSteam(ctx); drawBowl(ctx, bg); drawMotes(ctx);
+      drawSteam(ctx); drawBowl(ctx, bg); drawMotes(ctx);
     },
   };
 
