@@ -281,7 +281,7 @@
     const tip = {
       d: 0.36, img: 'crow_lean', dy: 1, kick: 1.2,
       on: (w) => {
-        if (holdingProp(w, jar)) sprinkle(w.x - 9, w.y - 8, 3);
+        if (holdingProp(w, jar)) sprinkle(w.x - 9, w.y - 8, 3, !onPour);
         onPour?.(w);
       },
     };

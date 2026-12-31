@@ -630,5 +630,12 @@
         for (const [dx, dy] of [[-1, -1], [2, -1], [-1, 2], [2, 2]]) ctx.fillRect(rx + dx, ry + dy, 1, 1);
       }
     },
+    miniHeart(ctx, x, y) {
+      Nest.drawRows(ctx, ['x.x', 'xxx', '.x.'], { x: '#F07A8E' }, x, y);
+    },
+    miniBubble(ctx, x, y, big = false) {
+      if (big) Nest.drawRows(ctx, ['oo', 'oh'], { o: '#8CCBE6', h: '#E8F7FF' }, x, y);
+      else { ctx.fillStyle = '#CFEFFF'; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); }
+    },
   };
 })();

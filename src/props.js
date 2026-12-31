@@ -179,7 +179,7 @@
   // 撒鱼食和拿着罐子在缸上晃。
   const B = () => Nest.BOWL;
   const overBowl = (x, y) => Math.abs(x - B().x) <= B().r - 2 && y < B().y - B().r + 4;
-  function sprinkle(x, y, n) {
+  function sprinkle(x, y, n, reward = true) {
     const surface = B().y - 6;
     for (let k = 0; k < n; k++) {
       const fx0 = x + rnd(-2, 2);
@@ -187,27 +187,25 @@
       Nest.fx.add({ x: fx0, y, vy: 40, life: fallDur, color: FLAKE[k % 2] });
       Nest.after(fallDur, () => Nest.fx.add({ x: fx0, y: surface, vy: 2.5, sway: 0.08, life: 2.6, color: FLAKE[k % 2] }));
     }
+    if (!reward) return;
     const f = Nest.fish;
-    if (f.state === 'swim') {
-      f.swimFor = Math.max(f.swimFor, f.t + 4);
-      for (let k = 0; k < 4; k++) Nest.after(0.6 + k * 0.6, () => { if (f.state === 'swim') Nest.fx.bubble(f.x + f.face * 6, f.y - 6); }, f);
-      Nest.after(2.8, () => {
-        if (f.state === 'swim') {
-          f.ateAt = Nest.clock;
-          Nest.feed?.eat?.(f, 20);
-          Nest.fx.heart(f.x - 1, f.y - 14);
-        }
-      }, f);
+    const inWater = () => f.state === 'swim' || (f.state === 'act' && f.pose?.water);
+    const rewardFish = () => {
+      if (!inWater()) return;
+      if (Nest.clock - (f.flakeFedAt || -99) < 2.5) return;
+      f.flakeFedAt = Nest.clock;
+      f.ateAt = Nest.clock;
+      Nest.feed?.eat?.(f, 20);
+      Nest.fx.heart(f.x - 1, f.y - 14);
+    };
+    if (inWater()) {
+      if (f.state === 'swim') f.swimFor = Math.max(f.swimFor, f.t + 4);
+      for (let k = 0; k < 4; k++) Nest.after(0.6 + k * 0.6, () => { if (inWater()) Nest.fx.bubble(f.x + f.face * 6, f.y - 6); }, f);
+      Nest.after(2.8, rewardFish, f);
     } else if (f.isFree() && !Nest.life.sleepy(f)) {
       f.goTo(44, () => f.jumpTo(B().x, B().y + 6, 0.5, 14, () => {
         f.dunk(rnd(5, 8));
-        Nest.after(2.0, () => {
-          if (f.state === 'swim') {
-            f.ateAt = Nest.clock;
-            Nest.feed?.eat?.(f, 20);
-            Nest.fx.heart(f.x - 1, f.y - 14);
-          }
-        }, f);
+        Nest.after(2.0, rewardFish, f);
       }));
     }
   }

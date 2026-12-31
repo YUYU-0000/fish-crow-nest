@@ -5,9 +5,7 @@
 
   const SAVE_KEY = 'nest.feed';
   const DEFAULT_VAL = { crow: 85, fish: 82 };
-  const FULL_LINE = 85;
-  const HUNGRY_LINE = 45;
-  const STARVE_LINE = 25;
+  const LINES = { full: 85, hungry: 45, starve: 25 };
   const AWAKE_DROP = 0.0036;
   const SLEEP_DROP = 0.0012;
   const OFFLINE_FLOOR = 25;
@@ -57,24 +55,18 @@
   window.addEventListener('beforeunload', save);
 
   const keyOf = (c) => (typeof c === 'string' ? c : c && c.name);
+  const creatureOf = (c) => (typeof c === 'string' ? Nest[c] : c);
   const value = (c) => Math.round(clamp(state[keyOf(c)] ?? 80, 0, 100));
-  const isFull = (c) => (state[keyOf(c)] ?? 80) >= FULL_LINE;
-  const isHungry = (c) => (state[keyOf(c)] ?? 80) < HUNGRY_LINE;
-  const isStarving = (c) => (state[keyOf(c)] ?? 80) < STARVE_LINE;
-
-  function statusText(c) {
-    const v = value(c);
-    if (v >= FULL_LINE) return '吃饱了';
-    if (v >= HUNGRY_LINE) return '不饿';
-    if (v >= STARVE_LINE) return '有点饿';
-    return '饿了';
-  }
+  const isFull = (c) => (state[keyOf(c)] ?? 80) >= LINES.full;
+  const isHungry = (c) => (state[keyOf(c)] ?? 80) < LINES.hungry;
+  const isStarving = (c) => (state[keyOf(c)] ?? 80) < LINES.starve;
 
   function eat(c, amt) {
     const k = keyOf(c);
     if (!(k in state)) return;
     state[k] = clamp(state[k] + amt, 0, 100);
-    if (c && typeof c === 'object') c.ateAt = Nest.clock;
+    const who = creatureOf(c);
+    if (who) who.ateAt = Nest.clock;
     save();
     notify();
   }
@@ -87,22 +79,18 @@
     notify();
   }
 
-  // 地上或桌上的单颗浆果与花生碎屑。
+  // 地上或桌上的单颗浆果与花生碎屑，台面边界复用小物件模块。
   const treats = [];
   let nextId = 1;
   let lastSnubAt = -999;
+  let grabbed = null;
 
-  const SURF_DESK = { y: 43, x0: 47, x1: 83 };
-  const FLOOR_Y = 79;
+  const deskSurf = () => Nest.propsKit.SURF.desk;
+  const floorY = () => Nest.propsKit.SURF.floor.y;
+  const onSurface = (t) => t.on === 'floor' || t.on === 'desk';
 
   function makeDots() {
-    const pts = [
-      [0, 0, 0],
-      [2, 0, 1],
-      [4, 0, 0],
-      [6, -1, 1],
-      [5, 0, 0],
-    ];
+    const pts = [[0, 0, 0], [2, 0, 1], [4, 0, 0], [6, -1, 1], [5, 0, 0]];
     return pts.map(([dx, dy, ci]) => ({
       dx: dx + (chance(0.3) ? (chance(0.5) ? 1 : -1) : 0),
       dy,
@@ -112,7 +100,7 @@
 
   function trimOldTreats() {
     while (treats.length >= MAX_TREATS) {
-      const idx = treats.findIndex((t) => (t.on === 'floor' || t.on === 'desk') && !Nest.crow?.busyWith(t));
+      const idx = treats.findIndex((t) => onSurface(t) && t !== grabbed && !Nest.crow?.busyWith(t));
       if (idx < 0) break;
       treats.splice(idx, 1);
     }
@@ -127,7 +115,7 @@
       w: isBerry ? 2 : 7,
       h: isBerry ? 3 : 2,
       x: clamp(x, 6, 112),
-      y: clamp(y, 8, FLOOR_Y),
+      y: clamp(y, 8, floorY()),
       vx,
       vy,
       on: 'fall',
@@ -142,16 +130,16 @@
     return t;
   }
 
-  function removeTreat(t) {
-    const idx = treats.indexOf(t);
-    if (idx >= 0) treats.splice(idx, 1);
+  function releaseTreat(t) {
     if (t.by && t.by.carrying === t) t.by.carrying = null;
     t.by = null;
   }
 
-  function releaseTreat(t) {
-    if (t.by && t.by.carrying === t) t.by.carrying = null;
-    t.by = null;
+  function removeTreat(t) {
+    const idx = treats.indexOf(t);
+    if (idx >= 0) treats.splice(idx, 1);
+    if (grabbed === t) grabbed = null;
+    releaseTreat(t);
   }
 
   function dropCarriedTreat(t) {
@@ -166,6 +154,8 @@
   });
 
   function stepFall(t, dt) {
+    const desk = deskSurf();
+    const fy = floorY();
     const y0 = t.y;
     t.vy += GRAV * dt;
     t.x += t.vx * dt;
@@ -183,17 +173,17 @@
       t.y = Nest.BOWL.y - Nest.BOWL.r;
       return;
     }
-    if (y0 <= SURF_DESK.y && t.y >= SURF_DESK.y && cx >= SURF_DESK.x0 + 2 && cx <= SURF_DESK.x1 - 2) {
-      t.y = SURF_DESK.y;
-      t.x = clamp(Math.round(t.x), SURF_DESK.x0 + 2, SURF_DESK.x1 - t.w - 2);
+    if (y0 <= desk.y && t.y >= desk.y && cx >= desk.x0 + 2 && cx <= desk.x1 - 2) {
+      t.y = desk.y;
+      t.x = clamp(Math.round(t.x), desk.x0 + 2, desk.x1 - t.w - 2);
       t.vx = t.vy = 0;
       t.on = 'desk';
       t.hop = 0.14;
       t.freshAt = Nest.clock;
       return;
     }
-    if (t.y < FLOOR_Y) return;
-    t.y = FLOOR_Y;
+    if (t.y < fy) return;
+    t.y = fy;
     if (t.kind === 'berry' && t.vy > 55) {
       t.vy = -t.vy * 0.3;
       t.vx *= 0.5;
@@ -206,13 +196,36 @@
     t.freshAt = Nest.clock;
   }
 
-  // 乌鸦吃浆果，吃花生碎屑，以及吃饱时扭头闭眼脸红不吃。
-  function crowSnub(c, t) {
-    if (!treats.includes(t) || !['floor', 'desk'].includes(t.on)) return c.idle();
+  // 乌鸦走到桌边或地面靠近吃的，吃饱扭头不吃，饿时叼浆果或啄花生碎屑。
+  function approachTreat(c, t, standOff, onReady, nearKeep = 0) {
+    const ch = Nest.propsKit.crowHelpers;
     const tcx = t.x + t.w / 2;
-    const goSnub = (w) => {
-      if (!treats.includes(t) || !['floor', 'desk'].includes(t.on)) return w.idle();
-      w.face = tcx >= w.x ? 1 : -1;
+    c.claim(t);
+    if (t.on === 'desk') {
+      const spot = Math.max(deskSurf().x0 + 6, Math.round(tcx - standOff));
+      ch.onDesk(c, spot, onReady);
+      return;
+    }
+    const walkFloor = (w) => {
+      const side = tcx - standOff >= w.xMin ? -1 : 1;
+      const dest = nearKeep && Math.abs(tcx - w.x) <= nearKeep
+        ? w.x
+        : clamp(tcx + side * standOff, w.xMin, w.xMax);
+      if (Math.abs(dest - w.x) < 2) onReady(w);
+      else w.goTo(dest, () => onReady(w));
+    };
+    if (ch.atDesk(c)) ch.offDesk(c, walkFloor);
+    else if (ch.atStand(c)) ch.offStand(c, walkFloor);
+    else walkFloor(c);
+  }
+
+  const finishTreat = (w) => Nest.propsKit.crowHelpers.backDown(w);
+
+  function crowSnub(c, t) {
+    if (!treats.includes(t) || !onSurface(t)) return finishTreat(c);
+    approachTreat(c, t, 10, (w) => {
+      if (!treats.includes(t) || !onSurface(t)) return finishTreat(w);
+      w.face = t.x + t.w / 2 >= w.x ? 1 : -1;
       t.snubbedAt = Nest.clock;
       lastSnubAt = Nest.clock;
       const pose = w.y < w.floor - 1 ? {} : { floor: true };
@@ -221,44 +234,26 @@
         { d: 0.15, img: null, dy: 0, kick: 1.2 },
         { d: 1.8, img: 'crow_snub', kick: -1.2, on: (q) => Nest.fx.dots(q.x - q.face * 3, q.y - 19) },
         { d: 0.3, img: null },
-      ], pose, (q) => (q.y < q.floor - 1 ? Nest.propsKit.crowHelpers.offDesk(q) : q.idle(rnd(1.2, 2.5))));
-    };
-    c.claim(t);
-    if (t.on === 'desk') {
-      const ch = Nest.propsKit.crowHelpers;
-      const spot = Math.max(SURF_DESK.x0 + 6, Math.round(tcx - 10));
-      return ch.onDesk(c, spot, goSnub);
-    }
-    const walkFloor = (w) => {
-      const side = tcx - 10 >= w.xMin ? -1 : 1;
-      const dest = Math.abs(tcx - w.x) <= 18 ? w.x : clamp(tcx + side * 10, w.xMin, w.xMax);
-      if (Math.abs(dest - w.x) < 2) goSnub(w);
-      else w.goTo(dest, () => goSnub(w));
-    };
-    if (c.y < c.floor - 1) Nest.propsKit.crowHelpers.offDesk(c, walkFloor);
-    else walkFloor(c);
+      ], pose, (q) => (q.y < q.floor - 1 ? finishTreat(q) : q.idle(rnd(1.2, 2.5))));
+    }, 18);
   }
 
   function crowEatTreat(c, t) {
-    if (!treats.includes(t) || !['floor', 'desk'].includes(t.on) || !c.canCarry(t)) return false;
-    const ch = Nest.propsKit.crowHelpers;
-    const tcx = t.x + t.w / 2;
-    const finish = (w) => (w.y < w.floor - 1 ? ch.offDesk(w) : w.idle());
-    c.claim(t);
-
-    const doEat = (w) => {
-      if (!treats.includes(t) || !['floor', 'desk'].includes(t.on)) return finish(w);
-      w.face = tcx >= w.x ? 1 : -1;
+    if (!treats.includes(t) || !onSurface(t) || !c.canCarry(t)) return false;
+    approachTreat(c, t, 9, (w) => {
+      if (!treats.includes(t) || !onSurface(t)) return finishTreat(w);
+      w.face = t.x + t.w / 2 >= w.x ? 1 : -1;
       const wasHungry = isHungry(w);
       const pose = w.y < w.floor - 1 ? {} : { floor: true };
 
       if (t.kind === 'berry') {
+        let ate = false;
         seq(w, [
           { d: 0.14, kick: 1.4 },
           {
             d: 0.24, img: 'crow_lean', dy: 1, kick: -1.4,
             on: (q) => {
-              if (!treats.includes(t) || !['floor', 'desk'].includes(t.on) || !q.canCarry(t)) return;
+              if (!treats.includes(t) || !onSurface(t) || !q.canCarry(t)) return;
               t.on = 'carried';
               t.by = q;
               q.carrying = t;
@@ -275,14 +270,18 @@
               }
               removeTreat(t);
               eat(q, 18);
+              ate = true;
             },
           },
           {
             d: 0.75, img: 'crow_happy', dy: 0, kick: -1.4,
-            on: (q) => { if (wasHungry) Nest.fx.heart(q.x + q.face * 2, q.y - 17); },
+            on: (q) => {
+              if (!ate) { q.act.dur = 0; return; }
+              if (wasHungry) Nest.fx.heart(q.x + q.face * 2, q.y - 17);
+            },
           },
           { d: 0.2, img: null },
-        ], pose, finish);
+        ], pose, finishTreat);
         return;
       }
 
@@ -303,6 +302,7 @@
         },
       });
       const up = { d: 0.24, img: null, dy: 0 };
+      let ate = false;
       seq(w, [
         { d: 0.14, kick: 1.2 },
         peck(0), up, peck(1), up, peck(2),
@@ -312,27 +312,19 @@
             if (!treats.includes(t)) return;
             removeTreat(t);
             eat(q, 14);
+            ate = true;
           },
         },
         {
           d: 0.7, img: 'crow_happy', kick: -1.4,
-          on: (q) => { if (wasHungry) Nest.fx.heart(q.x + q.face * 2, q.y - 17); },
+          on: (q) => {
+            if (!ate) { q.act.dur = 0; return; }
+            if (wasHungry) Nest.fx.heart(q.x + q.face * 2, q.y - 17);
+          },
         },
         { d: 0.2, img: null },
-      ], pose, finish);
-    };
-
-    if (t.on === 'desk') {
-      const spot = Math.max(SURF_DESK.x0 + 6, Math.round(tcx - 9));
-      ch.onDesk(c, spot, doEat);
-    } else {
-      const walkEat = (w) => {
-        const side = tcx - 9 >= w.xMin ? -1 : 1;
-        w.goTo(clamp(tcx + side * 9, w.xMin, w.xMax), () => doEat(w));
-      };
-      if (c.y < c.floor - 1) ch.offDesk(c, walkEat);
-      else walkEat(c);
-    }
+      ], pose, finishTreat);
+    });
     return true;
   }
 
@@ -340,7 +332,7 @@
     const full = isFull(c);
     if (full && Nest.clock - lastSnubAt < 5) return null;
     const pool = treats.filter((t) => {
-      if (!['floor', 'desk'].includes(t.on)) return false;
+      if (!onSurface(t)) return false;
       if (freshOnly && Nest.clock - t.freshAt > 4) return false;
       if (full) {
         if (t.snubbedAt > 0 || Nest.clock - t.freshAt > 10) return false;
@@ -362,26 +354,23 @@
     return crowEatTreat(c, t);
   }
 
-  // 发呆时的饿值行为决策，乌鸦优先吃或拒绝掉出的吃的，小鱼饿了会委屈讨食或跳缸等喂。
+  // 发呆时的饿值决策，乌鸦优先处理掉出的吃的，小鱼饿了会跳缸等喂或委屈讨食。
   function decide(c) {
     if (c === Nest.crow) {
       const t = findTreatForCrow(c, false);
-      if (t) return crowReact(c, t);
-      return false;
+      return t ? crowReact(c, t) : false;
     }
-    if (c === Nest.fish && isHungry(c) && !Nest.life.sleepy(c) && c.isFree()) {
-      if (chance(0.22)) {
-        if (chance(0.55)) {
-          const b = Nest.BOWL;
-          c.goTo(44, () => c.jumpTo(b.x, b.y + 6, 0.5, 14, () => c.dunk(rnd(7, 12))));
-        } else {
-          seq(c, [
-            { d: 1.5, img: 'fish_hungry', kick: -1.1, on: (w) => Nest.fx.bubble(w.x + w.face * 5, w.y - 9) },
-            { d: 0.25, img: null },
-          ], { floor: true }, (w) => w.idle(rnd(1, 2.5)));
-        }
-        return true;
+    if (c === Nest.fish && isHungry(c) && !Nest.life.sleepy(c) && c.isFree() && chance(0.22)) {
+      if (chance(0.55)) {
+        const b = Nest.BOWL;
+        c.goTo(44, () => c.jumpTo(b.x, b.y + 6, 0.5, 14, () => c.dunk(rnd(7, 12))));
+      } else {
+        seq(c, [
+          { d: 1.5, img: 'fish_hungry', kick: -1.1, on: (w) => Nest.fx.bubble(w.x + w.face * 5, w.y - 9) },
+          { d: 0.25, img: null },
+        ], { floor: true }, (w) => w.idle(rnd(1, 2.5)));
       }
+      return true;
     }
     return false;
   }
@@ -415,11 +404,10 @@
         }
       } else {
         t.age += dt;
-        if (t.age > TREAT_TTL && !Nest.crow?.busyWith(t)) treats.splice(i, 1);
+        if (t.age > TREAT_TTL && t !== grabbed && !Nest.crow?.busyWith(t)) treats.splice(i, 1);
       }
     }
 
-    // 刚掉在附近的新吃的，乌鸦闲着发呆时很快就会凑过去看。
     const crow = Nest.crow;
     if (crow && crow.state === 'idle' && crow.isFree() && !Nest.life.sleepy(crow)) {
       const fresh = findTreatForCrow(crow, true);
@@ -464,17 +452,17 @@
   }
 
   // 鼠标拎起地上的单颗浆果递给乌鸦。
-  let grabbed = null;
   const handle = {
     hit(x, y) {
       grabbed = treats.slice().reverse().find((t) =>
-        t.kind === 'berry' && ['floor', 'desk'].includes(t.on) &&
+        t.kind === 'berry' && onSurface(t) &&
         Math.abs(x - (t.x + t.w / 2)) <= 5 && Math.abs(y - (t.y - t.h / 2)) <= 5) || null;
       return !!grabbed;
     },
-    center: () => ({ x: grabbed.x + grabbed.w / 2, y: grabbed.y - grabbed.h / 2 }),
+    center: () => (grabbed ? { x: grabbed.x + grabbed.w / 2, y: grabbed.y - grabbed.h / 2 } : { x: 0, y: 0 }),
     pickUp() {
       const t = grabbed;
+      if (!t || !treats.includes(t)) { grabbed = null; return; }
       Object.assign(t, { on: 'held', vx: 0, vy: 0, hop: 0, snubbedAt: -999 });
       for (const c of Nest.creatures) {
         if (c.busyWith(t) || c.carrying === t) c.interrupt();
@@ -482,10 +470,14 @@
     },
     throwAt(x, yTop, vx, vy) {
       const t = grabbed;
+      grabbed = null;
+      if (!t || !treats.includes(t)) return;
       Object.assign(t, { on: 'fall', x: x - t.w / 2, y: yTop + t.h, vx: vx * 0.55, vy: vy * 0.55, age: 0, snubbedAt: -999 });
     },
     poke() {
       const t = grabbed;
+      grabbed = null;
+      if (!t || !treats.includes(t)) return;
       t.hop = 0.16;
       t.freshAt = Nest.clock;
       t.snubbedAt = -999;
@@ -493,11 +485,11 @@
   };
 
   Nest.feed = {
+    LINES,
     value,
     isFull,
     isHungry,
     isStarving,
-    statusText,
     eat,
     set,
     dropTreat,
@@ -514,10 +506,10 @@
       set: (name, val) => set(name, val),
       dropBerry: (x, y) => dropTreat('berry', x ?? 58, y ?? 52, rnd(-8, 8), -12),
       dropCrumb: (x, y) => dropTreat('crumb', x ?? 62, y ?? 52, rnd(-8, 8), -10),
-      clearTreats: () => { treats.length = 0; },
+      clearTreats: () => { treats.length = 0; grabbed = null; },
       snub: () => {
         set('crow', 95);
-        const t = dropTreat('berry', clamp(Nest.crow.x + 12, 16, 104), FLOOR_Y, 0, 0);
+        const t = dropTreat('berry', clamp(Nest.crow.x + 12, 16, 104), floorY(), 0, 0);
         t.on = 'floor';
         crowSnub(Nest.crow, t);
       },

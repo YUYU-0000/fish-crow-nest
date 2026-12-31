@@ -144,15 +144,18 @@
     ctx.restore();
   }
 
-  function drawOnBody(ctx, who, ax, topY, flip, imgName) {
-    if (!who.hat || !HATS[who.hat]) return;
+  function drawPose(ctx, who, hatId, ax, topY, flip, imgName) {
+    if (!hatId || !HATS[hatId]) return;
     const off = POSE_OFF[imgName] || { dx: 0, dy: -5 };
     if (off.hide) return;
     let variant = who.name === 'crow' ? 'crow' : 'fish';
     if (who.name === 'crow' && off.preen) variant = 'crowPre';
     if (who.name === 'fish' && who.hatTilt) variant = 'fishTilt';
-    const cv = sprite(who.hat, variant);
-    drawBlit(ctx, cv, ax, topY, off.dx, off.dy, flip);
+    drawBlit(ctx, sprite(hatId, variant), ax, topY, off.dx, off.dy, flip);
+  }
+
+  function drawOnBody(ctx, who, ax, topY, flip, imgName) {
+    drawPose(ctx, who, who && who.hat, ax, topY, flip, imgName);
   }
 
   function drawOnWalk(ctx, who, ax, topY, leanIdx, flip) {
@@ -264,7 +267,7 @@
   Nest.HAT_LIST = HAT_LIST;
   Nest.hats = {
     get, set, load, save, onChange,
-    sprite, drawOnBody, drawOnWalk, drawOnHop, drawOnHeld, drawAir,
+    sprite, drawPose, drawOnBody, drawOnWalk, drawOnHop, drawOnHeld, drawAir,
     headBox, hitWorn,
   };
 })();
