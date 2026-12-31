@@ -84,8 +84,10 @@
   let handPointer = null;
   cvs.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || Nest.onEdge(ev) || handPointer !== null) return;
+    const [rx, ry] = toCanvas(ev);
+    if (Nest.wardrobe?.tryGrabFromRoom?.(ev, rx, ry)) return;
     handPointer = ev.pointerId;
-    hand.down(...toCanvas(ev));
+    hand.down(rx, ry);
     cvs.setPointerCapture(ev.pointerId);
   });
   cvs.addEventListener('pointermove', (ev) => {
@@ -174,6 +176,7 @@
     Nest.runTimers();
     Nest.meet.update(dt);
     Nest.actsMore?.update?.(dt);
+    Nest.hatActs?.update?.(dt);
     Nest.fx.update(dt);
     Nest.log.watch(dt);
   }
@@ -192,6 +195,7 @@
     Nest.room.draw(bgctx);
     ctx.drawImage(bg, 0, 0);
     Nest.ambient.draw(ctx, bg);
+    Nest.hatActs?.drawBack?.(ctx);
     Nest.props.draw(ctx, 'back');
     Nest.shineActs.draw(ctx, 'back');
     const nest = Nest.creatures.filter((c) => c.inNest());
@@ -222,7 +226,9 @@
     }
     Nest.props.draw(ctx, 'front');
     Nest.shineActs.draw(ctx, 'front');
+    Nest.hatActs?.drawFront?.(ctx);
     Nest.fx.draw(ctx);
+    Nest.wardrobe?.draw?.();
   }
 
   Nest.loadAll().then(() => {

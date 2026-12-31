@@ -13,8 +13,9 @@
       <aside id="bar">
         <div id="barTop">
           <button id="bNet" class="barBtn"><canvas width="9" height="9"></canvas></button>
-          <button id="bLog" class="barBtn"><canvas width="9" height="9"></canvas></button>
           <button id="bBot" class="barBtn"><canvas width="9" height="9"></canvas></button>
+          <button id="bWardrobe" class="barBtn"><canvas width="9" height="9"></canvas></button>
+          <button id="bLog" class="barBtn"><canvas width="9" height="9"></canvas></button>
           <button id="bManage" class="barBtn"><canvas width="9" height="9"></canvas></button>
         </div>
         <button id="bFold" class="barFold"><canvas width="5" height="5"></canvas></button>
@@ -22,10 +23,29 @@
     </div>
     <main id="stage">
       <canvas id="room" width="120" height="90"></canvas>
+      <div id="wardrobe" class="panel" hidden>
+        <div id="wHeadRow" class="cfgRow">
+          <span id="wTitle" class="botStatus">衣柜</span>
+          <span id="wState" class="bpTag dim">都没戴</span>
+        </div>
+        <div class="wBody">
+          <div id="wStageBox" class="wStageBox">
+            <canvas id="wStage" width="46" height="31"></canvas>
+          </div>
+          <div id="wRight" class="wRight">
+            <div id="wGrid" class="wGrid"></div>
+            <div class="wPager">
+              <button id="wPrev">上页</button>
+              <span id="wPage">1/1</span>
+              <button id="wNext">下页</button>
+            </div>
+          </div>
+        </div>
+      </div>
       <div id="manage" class="panel" hidden>
         <div id="mHeadRow" class="cfgRow">
           <span id="mHead" class="botStatus">桌面小窝</span>
-          <span id="mVer" class="bpTag dim">v0.2.25</span>
+          <span id="mVer" class="bpTag dim">v0.2.26</span>
         </div>
         <div class="tileGrid">
           <button id="pPin" class="botTile">
@@ -190,9 +210,11 @@
         </div>
       </div>
     </main>
+    <canvas id="hatGhost" hidden></canvas>
   </div>
   <script src="src/core.js"></script>
   <script src="src/world.js"></script>
+  <script src="src/hats.js"></script>
   <script src="src/creature.js"></script>
   <script src="src/life.js"></script>
   <script src="src/acts.js"></script>
@@ -203,10 +225,12 @@
   <script src="src/props_crow.js"></script>
   <script src="src/props_fish.js"></script>
   <script src="src/acts_more.js"></script>
+  <script src="src/hat_acts.js"></script>
   <script src="src/ui_shell.js"></script>
   <script src="src/ui_net.js"></script>
   <script src="src/ui_bot.js"></script>
   <script src="src/ui_manage.js"></script>
+  <script src="src/ui_wardrobe.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>

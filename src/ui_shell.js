@@ -66,6 +66,20 @@
       ],
       pal: { o: '#2a1a10', F: '#f6e7d2' },
     },
+    bWardrobe: {
+      rows: [
+        '.........',
+        '.ooo.ooo.',
+        'oFFoSoFFo',
+        'oFFFFFFFo',
+        'ooFFFFFoo',
+        '.oFFFFFo.',
+        '.oSSSSSo.',
+        '.ooooooo.',
+        '.........',
+      ],
+      pal: { o: '#2a1a10', F: '#f6e7d2', S: '#ffcf4a' },
+    },
     bFold: {
       rows: [
         '...o.',
@@ -89,6 +103,111 @@
         if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
       }
     });
+  }
+
+  // 左侧按钮顺序读写与长按拖动排序，松手保存并在下次打开时恢复。
+  const BAR_ORDER_KEY = 'nest.barOrder';
+  const barTop = document.getElementById('barTop');
+  const barStore = (() => { try { return window.localStorage; } catch { return null; } })();
+
+  function applySavedBarOrder() {
+    if (!barTop || !barStore) return;
+    try {
+      const saved = JSON.parse(barStore.getItem(BAR_ORDER_KEY) || 'null');
+      if (!Array.isArray(saved) || !saved.length) return;
+      const byId = new Map([...barTop.children].map((el) => [el.id, el]));
+      for (const id of saved) {
+        const el = byId.get(id);
+        if (el) { barTop.appendChild(el); byId.delete(id); }
+      }
+      for (const el of byId.values()) barTop.appendChild(el);
+    } catch {}
+  }
+
+  function saveBarOrder() {
+    if (!barTop || !barStore) return;
+    try {
+      barStore.setItem(BAR_ORDER_KEY, JSON.stringify([...barTop.children].map((el) => el.id)));
+    } catch {}
+  }
+
+  applySavedBarOrder();
+
+  let barDrag = null;
+  let suppressBarClickUntil = 0;
+
+  if (barTop) {
+    const HOLD_MS = 260;
+    const CANCEL_MOVE = 6;
+    const endBarDrag = (ev) => {
+      if (!barDrag || (ev && ev.pointerId !== barDrag.pid)) return;
+      clearTimeout(barDrag.timer);
+      const { btn, active } = barDrag;
+      barDrag = null;
+      if (!active) return;
+      btn.classList.remove('reordering');
+      btn.style.transform = '';
+      clearCustomTip('上下拖动调换侧边栏顺序，松手保存。');
+      saveBarOrder();
+      suppressBarClickUntil = performance.now() + 140;
+    };
+
+    barTop.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0 || barDrag) return;
+      const btn = ev.target.closest('.barBtn');
+      if (!btn || !barTop.contains(btn)) return;
+      const st = {
+        btn,
+        pid: ev.pointerId,
+        sx: ev.clientX,
+        sy: ev.clientY,
+        active: false,
+        timer: null,
+      };
+      st.timer = setTimeout(() => {
+        if (barDrag !== st) return;
+        st.active = true;
+        btn.classList.add('reordering');
+        try { btn.setPointerCapture(st.pid); } catch {}
+        setCustomTip('上下拖动调换侧边栏顺序，松手保存。');
+      }, HOLD_MS);
+      barDrag = st;
+    });
+
+    barTop.addEventListener('pointermove', (ev) => {
+      if (!barDrag || ev.pointerId !== barDrag.pid) return;
+      if (!barDrag.active) {
+        if (Math.hypot(ev.clientX - barDrag.sx, ev.clientY - barDrag.sy) >= CANCEL_MOVE) {
+          clearTimeout(barDrag.timer);
+          barDrag = null;
+        }
+        return;
+      }
+      const btn = barDrag.btn;
+      const siblings = [...barTop.children].filter((el) => el !== btn);
+      let placed = false;
+      for (const sib of siblings) {
+        const r = sib.getBoundingClientRect();
+        if (ev.clientY < r.top + r.height / 2) {
+          if (btn.nextElementSibling !== sib) barTop.insertBefore(btn, sib);
+          placed = true;
+          break;
+        }
+      }
+      if (!placed && barTop.lastElementChild !== btn) barTop.appendChild(btn);
+      const br = btn.getBoundingClientRect();
+      const dy = Math.max(-10, Math.min(10, ev.clientY - (br.top + br.height / 2)));
+      btn.style.transform = `translateY(${Math.round(dy)}px)`;
+    });
+
+    barTop.addEventListener('pointerup', endBarDrag);
+    barTop.addEventListener('pointercancel', endBarDrag);
+    barTop.addEventListener('click', (ev) => {
+      if (performance.now() < suppressBarClickUntil) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }
+    }, true);
   }
 
   // 屏蔽默认右键菜单，全部入口收进左侧工具栏和墙上爱心。
@@ -196,8 +315,8 @@
     return true;
   }
 
-  function registerGroup(btn, panelList, onClose) {
-    groups.push({ btn, panels: panelList });
+  function registerGroup(btn, panelList, onClose, allowOutside) {
+    groups.push({ btn, panels: panelList, allowOutside });
     if (typeof onClose === 'function') closeHooks.push(onClose);
     for (const p of panelList) {
       panels.push(p);
@@ -209,10 +328,12 @@
     }
   }
 
-  // 点击面板外部收起当前弹窗。
+  // 点击面板外部收起当前弹窗，若面板允许点外部抓帽子则放行。
   window.addEventListener('pointerdown', (ev) => {
     const openPanel = panels.find((p) => !p.hidden);
     if (!openPanel || openPanel.contains(ev.target) || bar.contains(ev.target)) return;
+    const grp = groups.find((g) => g.panels.includes(openPanel));
+    if (grp && typeof grp.allowOutside === 'function' && grp.allowOutside(ev)) return;
     ev.stopPropagation();
     closePanels();
   }, true);
@@ -330,6 +451,7 @@
     bNet: '看梯子连没连上，在哪个国家，也能管开机 TUN 和防断网。',
     bLog: '看小窝记下的小毛病，空的就是两只好好的。',
     bBot: '管本地 Discord 机器人开关，看下次追问和主动时间，也能切频道权限。',
+    bWardrobe: '打开衣柜给两只戴帽子，长按左侧按钮可上下拖动排序。',
     bManage: '管小窝的置顶，开机自启，查更新和退出。',
     bFold: '把左边木条收起来，鱼缸下的小柜子也会合上。',
   });

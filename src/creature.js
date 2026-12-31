@@ -51,8 +51,10 @@
       this.busy = null;
       this.pair = null;
       this.crying = false;
+      this.hatTilt = false;
       Nest.props.dropFrom(this);
       Nest.actsMore?.onDrop?.(this);
+      Nest.hatActs?.onDrop?.(this);
       Nest.fx.question(this.x + 2 * this.face, this.y - this.img.height - 6);
       if (this.y < this.floor - 1) this.jumpTo(this.x, this.floor, 0.35, 4, () => this.idle());
       else this.idle(Nest.rnd(0.8, 1.5));
@@ -169,12 +171,14 @@
       this.busy = null;
       this.pair = null;
       this.crying = false;
+      this.hatTilt = false;
       this.napUntil = 0;
       Nest.life.pickedUp(this);
       Nest.shineActs.dropFrom(this);
       Nest.props.dropFrom(this);
       Nest.acts.dropBlanket(this, true);
       Nest.actsMore?.onDrop?.(this);
+      Nest.hatActs?.onDrop?.(this);
       this.heldKind = Math.floor(Math.random() * this.held.counts.length);
     }
     throwAt(x, yTop, vx, vy) {
@@ -376,10 +380,13 @@
     }
 
     // 鼠标点中范围。
+    get imgName() {
+      if (this.state === 'act' && this.pose.img) return this.pose.img;
+      if (this.state === 'sleep') return this.sleepImg || this.shutName;
+      return this.dozy() ? this.drowsyName : this.spriteName;
+    }
     get img() {
-      if (this.state === 'act' && this.pose.img) return Nest.img[this.pose.img];
-      if (this.state === 'sleep') return Nest.img[this.sleepImg || this.shutName];
-      return Nest.img[this.dozy() ? this.drowsyName : this.spriteName];
+      return Nest.img[this.imgName];
     }
     box() {
       const s = this.img;
@@ -411,8 +418,19 @@
     }
     groundY() { return this.state === 'act' && this.pose.roam ? Math.round(this.y) : this.floor; }
     inWater() { return this.state === 'swim' || this.state === 'flail' || (this.state === 'act' && this.pose.water); }
+    drawBlushDot(ctx, ax, topY, flip) {
+      const rx = Math.round(ax);
+      const bx = this.name === 'crow' ? 2 : -3;
+      const by = 5;
+      ctx.save();
+      if (flip) { ctx.translate(rx * 2, 0); ctx.scale(-1, 1); }
+      ctx.fillStyle = '#F07A8E';
+      ctx.fillRect(rx + bx, Math.round(topY) + by, 1, 1);
+      ctx.restore();
+    }
     drawBody(ctx, lift, scaleX, scaleY) {
-      const s = this.img;
+      const name = this.imgName;
+      const s = Nest.img[name];
       const flip = this.face !== this.nativeFace;
       const pose = this.state === 'act' ? this.pose : null;
       const ax = this.x + this.wig + (pose ? pose.dx : 0), ay = this.y - lift + (pose ? pose.dy : 0);
@@ -426,12 +444,19 @@
         ctx.drawImage(s, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
         return ctx.restore();
       }
+      const dh = Math.max(1, Math.round(s.height * scaleY));
+      const topY = Math.round(ay - dh);
       if (!this.inWater()) {
-        return this.blit(ctx, s, 0, 0, s.width, s.height, ax, ay, ox, s.height, scaleX, scaleY, flip);
+        this.blit(ctx, s, 0, 0, s.width, s.height, ax, ay, ox, s.height, scaleX, scaleY, flip);
+        if (pose && pose.blush) this.drawBlushDot(ctx, ax, topY, flip);
+        Nest.hats?.drawOnBody(ctx, this, ax, topY, flip, name);
+        return;
       }
       tctx.clearRect(0, 0, 48, 48);
       const bx0 = Math.round(ax) - 24, oy = Math.round(ay) - 40;
       this.blit(tctx, s, 0, 0, s.width, s.height, ax - bx0, ay - oy, s.width / 2, s.height, scaleX, scaleY, flip);
+      if (pose && pose.blush) this.drawBlushDot(tctx, ax - bx0, topY - oy, flip);
+      Nest.hats?.drawOnBody(tctx, this, ax - bx0, topY - oy, flip, name);
       const b = Nest.BOWL;
       tctx.save();
       tctx.globalCompositeOperation = 'source-atop';
@@ -452,6 +477,7 @@
       const flip = lively && Math.floor(sec * 2) % 2 === 1;
       this.blit(ctx, Nest.img[this.held.sheet], frame * 32, this.heldKind * 32, 32, 32,
         Nest.hand.x + wig, Nest.hand.y, 16, 7, (1 + sq * 0.8) * 0.94, (1 - sq) * 1.08, flip);
+      Nest.hats?.drawOnHeld(ctx, this, Nest.hand.x + wig, Nest.hand.y, this.heldKind, flip);
     }
     shadowLift() {
       if (this.state === 'hop') return this.hopLift();
@@ -476,7 +502,9 @@
       const frame = this.hopFrame();
       const im = Nest.img[this.dozy() ? hs.drowsy : hs.normal];
       const flip = this.face !== this.nativeFace;
-      this.blit(ctx, im, frame * hs.cw, 0, hs.cw, hs.ch, this.x + this.wig, this.y - this.hopLift(), hs.ox, hs.ch, 1, 1, flip);
+      const ax = this.x + this.wig, ay = this.y - this.hopLift();
+      this.blit(ctx, im, frame * hs.cw, 0, hs.cw, hs.ch, ax, ay, hs.ox, hs.ch, 1, 1, flip);
+      Nest.hats?.drawOnHop(ctx, this, ax, Math.round(ay - hs.ch), frame, flip);
     }
     draw(ctx) {
       if (this.state === 'held') return this.drawHeld(ctx);
@@ -514,8 +542,11 @@
       const k = Math.floor(this.t * this.pace() / CROW_STEP) % 8;
       const x = Math.round(this.x);
       const top = this.floor - FEET_ROW - 1 - CROW_LIFT[k];
-      this.blit(ctx, Nest.img[this.dozy() ? 'crow_walk_drowsy' : 'crow_walk'], (CROW_LEAN[k] + 2) * CW, CROW_FEET[k] * CH, CW, CH,
-        x, top, CW / 2, 0, 1, 1, this.face !== this.nativeFace);
+      const leanIdx = CROW_LEAN[k] + 2;
+      const flip = this.face !== this.nativeFace;
+      this.blit(ctx, Nest.img[this.dozy() ? 'crow_walk_drowsy' : 'crow_walk'], leanIdx * CW, CROW_FEET[k] * CH, CW, CH,
+        x, top, CW / 2, 0, 1, 1, flip);
+      Nest.hats?.drawOnWalk(ctx, this, x, top, leanIdx, flip);
     }
   }
 
@@ -552,5 +583,6 @@
       nest: { approach: 80, x: 94, y: 58, h: 13, face: 1 },
     });
     Nest.creatures = [Nest.crow, Nest.fish];
+    Nest.hats?.load?.();
   };
 })();

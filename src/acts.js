@@ -14,7 +14,7 @@
       step(t, dt, who) {
         while (i + 1 < steps.length && t >= starts[i + 1]) {
           const s = steps[++i];
-          for (const k of ['img', 'dx', 'dy', 'q', 'noShadow']) if (k in s) who.pose[k] = s[k];
+          for (const k of ['img', 'dx', 'dy', 'q', 'noShadow', 'blush']) if (k in s) who.pose[k] = s[k];
           if (s.face) who.face = s.face;
           if (s.kick) who.sqv += s.kick;
           s.on?.(who);
