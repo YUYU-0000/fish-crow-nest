@@ -192,12 +192,12 @@
     ctx.restore();
   }
 
-  // 返回角色头上帽子的抓握范围，供开着衣柜时直接抓下来摘掉。
+  // 只返回头顶帽子本体附近的抓握范围，避免点身体时误判成摘帽。
   function headBox(who) {
     if (!who || !who.hat || who.state === 'held') return null;
     const b = who.box();
-    const cx = (b.x0 + b.x1) / 2;
-    return { x0: cx - 7, x1: cx + 7, y0: b.y0 - 8, y1: b.y0 + 3 };
+    const cx = who.x + (who.name === 'crow' ? 1 : -1) * who.face * who.nativeFace;
+    return { x0: cx - 5, x1: cx + 5, y0: b.y0 - 7, y1: b.y0 + 1 };
   }
 
   function hitWorn(px, py) {

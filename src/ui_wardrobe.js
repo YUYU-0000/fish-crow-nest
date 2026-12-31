@@ -1,4 +1,4 @@
-// 衣柜面板，含红丝绒聚光小舞台实时动画，两排六格帽子翻页，以及跨舞台与小屋的拖拽戴帽和摘帽。
+// 衣柜面板，含红丝绒聚光小舞台实时 Q 弹互动，两排六格帽子翻页，以及精确头顶判定的拖拽戴帽和摘帽。
 (() => {
   const ui = Nest.ui;
   const $ = (id) => document.getElementById(id);
@@ -20,11 +20,18 @@
 
   const PER_PAGE = 6;
   const SW = 46, SH = 31;
+  const GRAB_MOVE = 4;
   let page = 0;
   let drag = null;
+  let pendingGrab = null;
 
-  // 小舞台上两只各自的临时互动动画，戴帽，摘帽和轻点都会演。
+  // 小舞台上两只各自的弹簧 Q 弹状态与互动动画，跟小屋点击手感保持一致。
   const stageAnim = { crow: null, fish: null };
+  const stageSpring = {
+    crow: { sq: 0, sqv: 0 },
+    fish: { sq: 0, sqv: 0 },
+  };
+  let lastStageClock = 0;
 
   // 预渲染四十六乘三十一的红丝绒聚光舞台静态底图，与乌鸦和小鱼共用同一套像素格。
   const stageBg = document.createElement('canvas');
@@ -96,17 +103,45 @@
   const HEART_PTS = [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]];
   const SIGH_PTS = [[1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [3, 1], [1, 2], [2, 2]];
 
+  function kickStageSpring(who, sq, sqv = 0) {
+    const sp = stageSpring[who.name];
+    if (!sp) return;
+    sp.sq = sq;
+    sp.sqv = sqv;
+  }
+
+  function stepSprings(dt) {
+    for (const sp of Object.values(stageSpring)) {
+      if (!sp.sq && !sp.sqv) continue;
+      sp.sqv += (-220 * sp.sq - 7 * sp.sqv) * dt;
+      sp.sq = Math.max(-0.32, Math.min(0.42, sp.sq + sp.sqv * dt));
+      if (Math.abs(sp.sq) < 0.004 && Math.abs(sp.sqv) < 0.05) sp.sq = sp.sqv = 0;
+    }
+  }
+
   function playAnim(who, kind, hatId = null) {
     if (!who) return;
-    const dur = kind === 'wear' ? (who === Nest.crow ? 2.9 : 2.7) : (kind === 'remove' ? 0.75 : 1.15);
-    stageAnim[who.name] = { kind, hatId, start: Nest.clock || 0, dur };
+    const isCrow = who === Nest.crow;
+    let dur = 1.6;
+    if (kind === 'wear') dur = isCrow ? 2.9 : 2.7;
+    else if (kind === 'remove') dur = 0.75;
+    else if (kind === 'poke') dur = isCrow ? 2.0 : 2.0;
+
+    stageAnim[who.name] = { kind, hatId, start: Nest.clock || 0, dur, landed: false, bounce2: false };
+    if (kind === 'poke') {
+      if (isCrow) kickStageSpring(who, 0.24, 0);
+      else kickStageSpring(who, -0.14, 0);
+    } else if (kind === 'remove') {
+      kickStageSpring(who, -0.16, 2.2);
+    }
   }
 
   function evalStageActor(who, now) {
     const isCrow = who === Nest.crow;
     const anim = stageAnim[who.name];
     let imgName = isCrow ? 'crow' : 'fish';
-    let dx = 0, dy = 0, blush = false, heart = null, sigh = null, dropHat = null;
+    let dx = 0, dy = 0, flip = false, blush = false, heart = null, sigh = null, dropHat = null;
+    const bubbles = [];
 
     if (anim) {
       const t = now - anim.start;
@@ -116,34 +151,41 @@
         if (isCrow) {
           if (t < 0.22) {
             dropHat = { hatId: anim.hatId, dy: -Math.round((1 - t / 0.22) * 6) };
-          } else if (t < 0.42) {
-            imgName = 'crow_shut'; dy = 1;
-          } else if (t < 0.68) {
-            imgName = t > 0.52 && t < 0.62 ? 'crow_shut' : 'crow';
-          } else if (t < 1.35) {
-            imgName = 'crow_shut';
-            dx = Math.floor((t - 0.68) / 0.09) % 2 === 0 ? 1 : -1;
-          } else if (t < 1.95) {
-            const k = (t - 1.35) / 0.6;
-            sigh = { x: 21 + Math.round(k * 3), y: 16 - Math.round(k * 2), a: 1 - k };
           } else {
-            blush = true;
+            if (!anim.landed) { anim.landed = true; kickStageSpring(who, 0.22, 0); }
+            if (t < 0.42) {
+              imgName = 'crow_shut';
+            } else if (t < 0.68) {
+              imgName = t > 0.52 && t < 0.62 ? 'crow_shut' : 'crow';
+            } else if (t < 1.35) {
+              imgName = 'crow_shut';
+              dx = Math.floor((t - 0.68) / 0.09) % 2 === 0 ? 1 : -1;
+            } else if (t < 1.95) {
+              const k = (t - 1.35) / 0.6;
+              sigh = { x: 21 + Math.round(k * 3), y: 16 - Math.round(k * 2), a: 1 - k };
+            } else {
+              blush = true;
+            }
           }
         } else {
           if (t < 0.22) {
             dropHat = { hatId: anim.hatId, dy: -Math.round((1 - t / 0.22) * 6) };
-          } else if (t < 0.55) {
-            imgName = 'fish_push'; dy = 1;
-          } else if (t < 0.9) {
-            imgName = 'fish_happy';
-            dy = -Math.round(Math.sin(((t - 0.55) / 0.35) * Math.PI) * 4);
-          } else if (t < 1.2) {
-            imgName = 'fish_happy';
-            dy = -Math.round(Math.sin(((t - 0.9) / 0.3) * Math.PI) * 2);
           } else {
-            imgName = 'fish_happy';
-            const k = Math.min(1, (t - 1.2) / 1.3);
-            heart = { x: 30, y: 10 - Math.round(k * 5), a: Math.max(0, 1 - Math.max(0, k - 0.45) / 0.55) };
+            if (!anim.landed) { anim.landed = true; kickStageSpring(who, 0.24, 0); }
+            if (t < 0.55) {
+              imgName = 'fish_push';
+            } else if (t < 0.9) {
+              imgName = 'fish_happy';
+              dy = -Math.round(Math.sin(((t - 0.55) / 0.35) * Math.PI) * 4);
+            } else if (t < 1.2) {
+              if (!anim.bounce2) { anim.bounce2 = true; kickStageSpring(who, 0.18, 0); }
+              imgName = 'fish_happy';
+              dy = -Math.round(Math.sin(((t - 0.9) / 0.3) * Math.PI) * 2);
+            } else {
+              imgName = 'fish_happy';
+              const k = Math.min(1, (t - 1.2) / 1.3);
+              heart = { x: 30, y: 10 - Math.round(k * 5), a: Math.max(0, 1 - Math.max(0, k - 0.45) / 0.55) };
+            }
           }
         }
       } else if (anim.kind === 'remove') {
@@ -151,18 +193,33 @@
         if (t < 0.25) dy = -Math.round(Math.sin((t / 0.25) * Math.PI));
       } else if (anim.kind === 'poke') {
         if (isCrow) {
-          imgName = 'crow_tilt';
-          const k = Math.min(1, t / 1.0);
-          heart = { x: 12, y: 6 - Math.round(k * 4), a: 1 - k };
+          // 照小屋点击乌鸦动画，先 Q 弹压扁回弹，歪头冒爱心再回正。
+          if (t >= 0.1 && t < 1.4) {
+            imgName = 'crow_tilt';
+            const k = Math.min(1, (t - 0.1) / 1.25);
+            heart = { x: 12, y: 6 - Math.round(k * 5), a: Math.max(0, 1 - k) };
+          }
         } else {
-          imgName = 'fish_happy';
-          if (t < 0.38) dy = -Math.round(Math.sin((t / 0.38) * Math.PI) * 3);
-          const k = Math.min(1, t / 1.0);
-          heart = { x: 30, y: 10 - Math.round(k * 4), a: 1 - k };
+          // 照小屋点击小鱼动画，原地高蹦快速左右转圈，落地 Q 弹回弹并吐三颗水泡。
+          if (t < 0.6) {
+            flip = Math.floor(t * 10) % 2 === 1;
+            dy = -Math.round(Math.sin((t / 0.6) * Math.PI) * 5);
+          } else {
+            if (!anim.landed) { anim.landed = true; kickStageSpring(who, 0.26, 0); }
+            imgName = 'fish_happy';
+            const delays = [0.68, 0.93, 1.18];
+            delays.forEach((d0, idx) => {
+              const bt = t - d0;
+              if (bt >= 0 && bt < 0.85) {
+                const bx = 23 - Math.round(bt * 2);
+                const by = 22 - Math.round(bt * 10);
+                bubbles.push({ x: bx, y: by, big: idx === 1, a: Math.max(0, 1 - bt / 0.85) });
+              }
+            });
+          }
         }
       }
     } else if (drag && drag.hoverStage === who) {
-      // 拖帽子真正悬停到角色头身范围时才给期待反应，松手前不提前戴帽。
       if (isCrow) {
         imgName = 'crow_tilt';
       } else {
@@ -170,13 +227,12 @@
         dy = Math.floor(now * 6) % 2 === 0 ? -1 : 0;
       }
     } else {
-      // 平时自然眨眼，小舞台不会僵住不动。
       const period = isCrow ? 4.3 : 3.7;
       const phase = (now + (isCrow ? 0.6 : 2.1)) % period;
       if (phase < 0.13) imgName = isCrow ? 'crow_shut' : 'fish_shut';
     }
 
-    return { imgName, dx, dy, blush, heart, sigh, dropHat };
+    return { imgName, dx, dy, flip, blush, heart, sigh, dropHat, bubbles };
   }
 
   function drawStageActor(who, baseX, baseBottom, now) {
@@ -185,30 +241,50 @@
     const im = Nest.img[st.imgName] || Nest.img[isCrow ? 'crow' : 'fish'];
     if (!im) return;
 
-    const topY = baseBottom - im.height + st.dy;
-    const leftX = baseX + st.dx;
+    const sp = stageSpring[who.name];
+    const scaleX = 1 + sp.sq * 0.8;
+    const scaleY = 1 - sp.sq;
+    const dw = Math.max(1, Math.round(im.width * scaleX));
+    const dh = Math.max(1, Math.round(im.height * scaleY));
+    const ax = baseX + 8 + st.dx;
+    const ay = baseBottom + st.dy;
+    const drawLeft = Math.round(ax - 8 * dw / im.width);
+    const topY = Math.round(ay - dh);
 
-    // 悬停到真实头身落点时在脚下亮一圈柔光。
     if (drag && drag.hoverStage === who) {
       sctx.fillStyle = 'rgba(255, 207, 74, 0.36)';
       sctx.fillRect(baseX + 2, baseBottom - 2, 12, 3);
     }
 
-    sctx.drawImage(im, leftX, topY);
+    sctx.save();
+    if (st.flip) {
+      sctx.translate(Math.round(ax) * 2, 0);
+      sctx.scale(-1, 1);
+    }
+    sctx.drawImage(im, 0, 0, im.width, im.height, drawLeft, topY, dw, dh);
     if (st.blush) {
       sctx.fillStyle = '#F07A8E';
-      sctx.fillRect(leftX + (isCrow ? 10 : 5), topY + 5, 1, 1);
+      sctx.fillRect(Math.round(ax) + (isCrow ? 2 : -3), topY + 5, 1, 1);
     }
+    sctx.restore();
 
     const wornHat = drag && drag.from === who ? null : Nest.hats.get(who);
     if (st.dropHat) {
       const airCv = Nest.hats.sprite(st.dropHat.hatId, isCrow ? 'crowAir' : 'fishAir');
-      if (airCv) sctx.drawImage(airCv, leftX, topY - 5 + st.dropHat.dy);
+      if (airCv) sctx.drawImage(airCv, Math.round(ax) - 8, topY - 5 + st.dropHat.dy);
     } else if (wornHat) {
       const cv = Nest.hats.sprite(wornHat, isCrow ? 'crow' : 'fish');
       const hdx = isCrow && (st.imgName === 'crow_tilt' || st.imgName === 'crow_puzzled') ? 1 : 0;
       const hdy = isCrow && (st.imgName === 'crow_tilt' || st.imgName === 'crow_puzzled') ? -4 : -5;
-      if (cv) sctx.drawImage(cv, leftX + hdx, topY + hdy);
+      if (cv) {
+        sctx.save();
+        if (st.flip) {
+          sctx.translate(Math.round(ax) * 2, 0);
+          sctx.scale(-1, 1);
+        }
+        sctx.drawImage(cv, Math.round(ax) - 8 + hdx, topY + hdy);
+        sctx.restore();
+      }
     }
 
     if (st.sigh && st.sigh.a > 0) {
@@ -223,17 +299,25 @@
       for (const [px, py] of HEART_PTS) sctx.fillRect(st.heart.x + px, st.heart.y + py, 1, 1);
       sctx.globalAlpha = 1;
     }
+    for (const b of st.bubbles) {
+      sctx.globalAlpha = b.a;
+      sctx.fillStyle = '#CFEFFF';
+      sctx.fillRect(b.x, b.y, b.big ? 2 : 1, b.big ? 2 : 1);
+    }
+    sctx.globalAlpha = 1;
   }
 
   function drawStage() {
     if (panel.hidden || !Nest.img || !Nest.img.crow || !Nest.img.fish) return;
     const now = Nest.clock || 0;
-    sctx.drawImage(stageBg, 0, 0);
+    const dt = Math.max(0, Math.min(0.05, now - lastStageClock));
+    lastStageClock = now;
+    stepSprings(dt);
 
+    sctx.drawImage(stageBg, 0, 0);
     drawStageActor(Nest.crow, 6, 27, now);
     drawStageActor(Nest.fish, 24, 28, now);
 
-    // 光束里轻轻闪动的小尘埃。
     for (const m of MOTES) {
       const a = 0.38 + 0.36 * Math.sin(now * 2.1 + m.ph);
       const dy = Math.round(Math.sin(now * 1.1 + m.ph) * 0.6);
@@ -288,9 +372,9 @@
         cv.getContext('2d').drawImage(ic, 0, 0);
         cell.appendChild(cv);
       }
-      ui.bindHoverTip(cell, `${hat.name}  拖到乌鸦或小鱼头上松手戴上，拖回格子摘下。`);
+      ui.bindHoverTip(cell, `${hat.name}  拖到乌鸦或小鱼头上松手戴上，抓帽子拖回格子摘下。`);
       cell.addEventListener('pointerdown', (ev) => {
-        if (ev.button !== 0 || drag) return;
+        if (ev.button !== 0 || drag || pendingGrab) return;
         ev.preventDefault();
         startDrag(ev, hat.id, 'slot');
       });
@@ -312,13 +396,23 @@
     return [(clientX - r.left) * SW / r.width, (clientY - r.top) * SH / r.height];
   }
 
-  // 只认真正拖到角色头身像素范围内的落点，不碰幕布空区就提前触发。
+  // 小舞台整体角色命中范围，用于拖帽松手戴上和点击互动。
   function hitStageCreature(clientX, clientY) {
     const pt = toStageCoords(clientX, clientY);
     if (!pt) return null;
     const [nx, ny] = pt;
     if (nx >= 6 && nx <= 21 && ny >= 8 && ny <= 27) return Nest.crow;
     if (nx >= 24 && nx <= 39 && ny >= 12 && ny <= 28) return Nest.fish;
+    return null;
+  }
+
+  // 小舞台只认头顶帽子本体的区域，手挪到帽子附近并拖开才摘帽，点身体绝不误摘也不闪烁。
+  function hitStageHat(clientX, clientY) {
+    const pt = toStageCoords(clientX, clientY);
+    if (!pt) return null;
+    const [nx, ny] = pt;
+    if (Nest.hats.get(Nest.crow) && nx >= 9 && nx <= 20 && ny >= 7 && ny <= 15) return Nest.crow;
+    if (Nest.hats.get(Nest.fish) && nx >= 25 && nx <= 36 && ny >= 11 && ny <= 19) return Nest.fish;
     return null;
   }
 
@@ -367,15 +461,7 @@
     g.drawImage(ic, 0, 0);
     ghost.hidden = false;
 
-    drag = {
-      hatId,
-      from,
-      pid: ev.pointerId,
-      sx: ev.clientX,
-      sy: ev.clientY,
-      moved: false,
-      hoverStage: null,
-    };
+    drag = { hatId, from, pid: ev.pointerId, hoverStage: null };
     if (from !== 'slot') panel.classList.add('dropReady');
     positionGhost(ev.clientX, ev.clientY);
     updateHeader();
@@ -383,8 +469,15 @@
   }
 
   function moveDrag(ev) {
+    if (pendingGrab && ev.pointerId === pendingGrab.pid) {
+      if (Math.hypot(ev.clientX - pendingGrab.sx, ev.clientY - pendingGrab.sy) >= GRAB_MOVE) {
+        const pg = pendingGrab;
+        pendingGrab = null;
+        startDrag(ev, pg.hatId, pg.who);
+      }
+      return;
+    }
     if (!drag || ev.pointerId !== drag.pid) return;
-    if (Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) >= 4) drag.moved = true;
     positionGhost(ev.clientX, ev.clientY);
     const stWho = hitStageCreature(ev.clientX, ev.clientY);
     drag.hoverStage = stWho && stWho !== drag.from ? stWho : null;
@@ -393,6 +486,15 @@
   }
 
   function endDrag(ev, cancelled = false) {
+    if (pendingGrab && (!ev || ev.pointerId === pendingGrab.pid)) {
+      const pg = pendingGrab;
+      pendingGrab = null;
+      if (!cancelled) {
+        if (pg.inStage) playAnim(pg.who, 'poke');
+        else Nest.acts.poke(pg.who);
+      }
+      return;
+    }
     if (!drag || (ev && ev.pointerId !== drag.pid)) return;
     const cur = drag;
     drag = null;
@@ -401,49 +503,44 @@
     stageBox.classList.remove('canDrop');
 
     if (!cancelled && ev) {
-      if (cur.from !== 'slot' && !cur.moved) {
-        // 小舞台上轻点没拖走，给个戳一下的可爱反应。
-        playAnim(cur.from, 'poke');
-      } else {
-        const stageWho = hitStageCreature(ev.clientX, ev.clientY);
-        const dropBack = overWardrobeDrop(ev.clientX, ev.clientY);
-        const roomWho = !stageWho && !dropBack ? hitRoomCreature(ev.clientX, ev.clientY) : null;
-        const target = stageWho || roomWho;
+      const stageWho = hitStageCreature(ev.clientX, ev.clientY);
+      const dropBack = overWardrobeDrop(ev.clientX, ev.clientY);
+      const roomWho = !stageWho && !dropBack ? hitRoomCreature(ev.clientX, ev.clientY) : null;
+      const target = stageWho || roomWho;
 
-        if (cur.from === 'slot') {
-          if (target) Nest.hatActs.equip(target, cur.hatId);
-        } else {
-          if (dropBack) {
-            Nest.hatActs.unequip(cur.from);
-          } else if (target && target !== cur.from) {
-            Nest.hatActs.unequip(cur.from);
-            Nest.hatActs.equip(target, cur.hatId);
-          }
+      if (cur.from === 'slot') {
+        if (target) Nest.hatActs.equip(target, cur.hatId);
+      } else {
+        if (dropBack) {
+          Nest.hatActs.unequip(cur.from);
+        } else if (target && target !== cur.from) {
+          Nest.hatActs.unequip(cur.from);
+          Nest.hatActs.equip(target, cur.hatId);
         }
       }
     }
     renderGrid();
   }
 
-  // 在小舞台预览框上按住戴帽角色可拖回摘帽，轻点角色本身也会给互动反应。
+  // 点小舞台身体直接演 Q 弹点击动画，只有按在帽子附近并真正拖开四像素才起拖摘帽。
   stageBox.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== 0 || drag) return;
-    const who = hitStageCreature(ev.clientX, ev.clientY);
-    if (!who) return;
-    const hatId = Nest.hats.get(who);
-    if (hatId) {
+    if (ev.button !== 0 || drag || pendingGrab) return;
+    const hatWho = hitStageHat(ev.clientX, ev.clientY);
+    if (hatWho) {
       ev.preventDefault();
-      startDrag(ev, hatId, who);
-    } else {
-      playAnim(who, 'poke');
+      pendingGrab = { who: hatWho, hatId: Nest.hats.get(hatWho), pid: ev.pointerId, sx: ev.clientX, sy: ev.clientY, inStage: true };
+      return;
+    }
+    const bodyWho = hitStageCreature(ev.clientX, ev.clientY);
+    if (bodyWho) {
+      playAnim(bodyWho, 'poke');
       drawStage();
     }
   });
 
   stageBox.addEventListener('pointermove', (ev) => {
-    if (drag) return;
-    const who = hitStageCreature(ev.clientX, ev.clientY);
-    stageBox.classList.toggle('canGrab', !!(who && Nest.hats.get(who)));
+    if (drag || pendingGrab) return;
+    stageBox.classList.toggle('canGrab', !!hitStageHat(ev.clientX, ev.clientY));
   });
   stageBox.addEventListener('pointerleave', () => stageBox.classList.remove('canGrab'));
 
@@ -464,27 +561,31 @@
   }
 
   function tryGrabFromRoom(ev, rx, ry) {
-    if (panel.hidden || drag) return false;
+    if (panel.hidden || drag || pendingGrab) return false;
     const who = Nest.hats.hitWorn(rx, ry);
     if (!who || !who.hat) return false;
     ev.preventDefault();
-    startDrag(ev, who.hat, who);
+    pendingGrab = { who, hatId: who.hat, pid: ev.pointerId, sx: ev.clientX, sy: ev.clientY, inStage: false };
     return true;
   }
 
   ui.registerGroup(bWardrobe, [panel], (except) => {
-    if (except !== panel && drag) endDrag(null, true);
+    if (except !== panel) {
+      pendingGrab = null;
+      if (drag) endDrag(null, true);
+    }
   }, allowOutside);
 
   ui.registerTips({
-    wHeadRow: '给乌鸦和小鱼挑帽子，拖到头上松手戴上，拖回格子摘下。',
-    wStageBox: '小舞台实时显示两只戴帽子的样子，戴着时可以直接抓帽子拖回右边摘下。',
+    wHeadRow: '给乌鸦和小鱼挑帽子，拖到头上松手戴上，抓帽子拖回格子摘下。',
+    wStageBox: '点两只可以逗他们玩，戴着帽子时把鼠标挪到帽子上拖回右边就能摘下。',
     wPrev: '看上一页帽子。',
     wNext: '看下一页帽子。',
   });
 
   bWardrobe.onclick = () => {
     if (!ui.toggleHome(panel)) return;
+    lastStageClock = Nest.clock || 0;
     renderGrid();
   };
 
@@ -497,6 +598,6 @@
     refresh: renderGrid,
     playAnim,
     tryGrabFromRoom,
-    isDragging: () => !!drag,
+    isDragging: () => !!(drag || pendingGrab),
   };
 })();

@@ -139,8 +139,8 @@
 
   if (barTop && shellEl) {
     const HOLD_MS = 220;
-    const CANCEL_MOVE = 12;
-    const HYST = 5;
+    const DRAG_START_MOVE = 4;
+    const HYST = 2;
 
     const cleanupBarDrag = (save = false) => {
       if (!barDrag) return;
@@ -158,6 +158,7 @@
 
     const activateBarDrag = (st) => {
       if (barDrag !== st || st.active) return;
+      clearTimeout(st.timer);
       const items = [...barTop.children];
       if (items.length < 2) return;
       const sr = shellEl.getBoundingClientRect();
@@ -171,7 +172,7 @@
       st.slotLeft = rects[0].left - sr.left;
       st.minTop = st.slotTops[0] - 2;
       st.maxTop = st.slotTops[st.slotTops.length - 1] + 2;
-      st.grabOffY = st.cy - rects[curIdx].top;
+      st.grabOffY = st.sy - rects[curIdx].top;
       st.idx = curIdx;
 
       const ghost = document.createElement('div');
@@ -192,6 +193,25 @@
       st.btn.classList.add('dragSlot');
       try { barTop.setPointerCapture(st.pid); } catch {}
       setCustomTip('上下拖动调换侧边栏顺序，松手保存。');
+    };
+
+    const updateBarDragPos = (st, clientY) => {
+      const gy = Math.max(st.minTop, Math.min(st.maxTop, clientY - st.shellTop - st.grabOffY));
+      st.ghost.style.top = `${Math.round(gy)}px`;
+
+      const centerY = gy + 12;
+      let target = st.idx;
+      while (target > 0 && centerY < st.slotTops[target - 1] + 12 + (st.slotTops[target] - st.slotTops[target - 1]) / 2 - HYST) {
+        target--;
+      }
+      while (target < st.slotTops.length - 1 && centerY > st.slotTops[target] + 12 + (st.slotTops[target + 1] - st.slotTops[target]) / 2 + HYST) {
+        target++;
+      }
+      if (target !== st.idx) {
+        const ref = target > st.idx ? barTop.children[target + 1] || null : barTop.children[target];
+        barTop.insertBefore(st.btn, ref);
+        st.idx = target;
+      }
     };
 
     barTop.addEventListener('pointerdown', (ev) => {
@@ -218,28 +238,14 @@
       barDrag.cx = ev.clientX;
       barDrag.cy = ev.clientY;
       if (!barDrag.active) {
-        if (Math.hypot(ev.clientX - barDrag.sx, ev.clientY - barDrag.sy) >= CANCEL_MOVE) {
-          cleanupBarDrag(false);
+        // 按住不动满时间，或者按下立刻拖动超过四像素，都马上起拖不落空。
+        if (Math.hypot(ev.clientX - barDrag.sx, ev.clientY - barDrag.sy) >= DRAG_START_MOVE) {
+          activateBarDrag(barDrag);
+        } else {
+          return;
         }
-        return;
       }
-      const st = barDrag;
-      const gy = Math.max(st.minTop, Math.min(st.maxTop, ev.clientY - st.shellTop - st.grabOffY));
-      st.ghost.style.top = `${Math.round(gy)}px`;
-
-      const centerY = gy + 12;
-      let target = st.idx;
-      while (target > 0 && centerY < st.slotTops[target - 1] + 12 + (st.slotTops[target] - st.slotTops[target - 1]) / 2 - HYST) {
-        target--;
-      }
-      while (target < st.slotTops.length - 1 && centerY > st.slotTops[target] + 12 + (st.slotTops[target + 1] - st.slotTops[target]) / 2 + HYST) {
-        target++;
-      }
-      if (target !== st.idx) {
-        const ref = target > st.idx ? barTop.children[target + 1] || null : barTop.children[target];
-        barTop.insertBefore(st.btn, ref);
-        st.idx = target;
-      }
+      updateBarDragPos(barDrag, ev.clientY);
     });
 
     window.addEventListener('pointerup', (ev) => {
