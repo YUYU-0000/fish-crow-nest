@@ -495,8 +495,9 @@
     }
     if (what === 'chase') return m.scenes.chase();
     const mid = Math.max(30, Math.min(90, (c.x + f.x) / 2));
-    m.gather(mid + 7, mid - 6, () => {
-      c.face = -1; f.face = 1;
+    const side = c.x < f.x ? 1 : -1;
+    m.gather(mid - 7 * side, mid + 6 * side, () => {
+      c.face = side; f.face = -side;
       seq(c, [
         { d: 0.3 },
         { d: 0.12, kick: 1.4 },

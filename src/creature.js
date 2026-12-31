@@ -3,8 +3,8 @@
   const W = 120;
   const { rnd } = Nest;
 
-  // 蹦一下每一帧的横向缩放，纵向缩放和离地高度。
-  const HOP = [[1.2, 0.8, 0], [0.9, 1.15, 3], [1, 1, 7], [0.92, 1.1, 4], [1.25, 0.75, 0], [1.05, 0.95, 0]];
+  // 蹦一下每一帧的离地高度，形态直接走逐帧像素图集不整体缩放。
+  const HOP_LIFT = [0, 3, 7, 4, 0, 0];
   const HELD_TICK = 6 / 32;
   const GRAV = 260;
   const X_MIN = 8, X_MAX = W - 8;
@@ -133,7 +133,7 @@
     pace() { return this.dozy() ? 0.55 : 1; }
     hopStep() { return this.hop.step / this.pace(); }
     hopFrame() { return this.hop.seq[Math.floor(this.t / this.hopStep()) % this.hop.seq.length]; }
-    hopLift() { return HOP[this.hopFrame()][2] * (this.dozy() ? 0.6 : 1); }
+    hopLift() { return HOP_LIFT[this.hopFrame()] * (this.dozy() ? 0.6 : 1); }
     updateHop(dt) {
       this.t += dt;
       if (this.hopLift() > 0) this.x += this.face * this.hop.speed * this.pace() * dt;
@@ -268,8 +268,10 @@
       const b = Nest.BOWL;
       this.t += dt;
       if (this.state === 'swim') {
-        this.x = b.x + Math.sin(this.t * 1.6) * 2.5;
-        this.y = b.y + 6 + Math.sin(this.t * 3.1) * 1.2;
+        const tx = b.x + Math.sin(this.t * 1.6) * 2.5;
+        const ty = b.y + 6 + Math.sin(this.t * 3.1) * 1.2;
+        this.x += (tx - this.x) * Math.min(1, dt * 8);
+        this.y += (ty - this.y) * Math.min(1, dt * 8);
         this.face = Math.cos(this.t * 1.6) < 0 ? -1 : 1;
         if (Math.random() < 0.06 * dt * 32) Nest.fx.bubble(this.x + this.face * 6, this.y - 6);
         if (this.t > this.swimFor) this.leaveBowl(8);
@@ -469,12 +471,16 @@
       ctx.fillStyle = `rgba(0,0,0,${Math.max(0.14, 0.28 - lift * 0.006).toFixed(3)})`;
       ctx.fillRect(sx - half, this.groundY(), half * 2, 1);
     }
+    drawHop(ctx) {
+      const hs = this.hopSheet;
+      const frame = this.hopFrame();
+      const im = Nest.img[this.dozy() ? hs.drowsy : hs.normal];
+      const flip = this.face !== this.nativeFace;
+      this.blit(ctx, im, frame * hs.cw, 0, hs.cw, hs.ch, this.x + this.wig, this.y - this.hopLift(), hs.ox, hs.ch, 1, 1, flip);
+    }
     draw(ctx) {
       if (this.state === 'held') return this.drawHeld(ctx);
-      if (this.state === 'hop') {
-        const [hx, hy] = HOP[this.hopFrame()];
-        return this.drawBody(ctx, this.hopLift(), hx, hy);
-      }
+      if (this.state === 'hop') return this.drawHop(ctx);
       if (this.state === 'walk') return this.drawGait(ctx);
       const st = this.state === 'fall' ? Math.min(0.22, Math.abs(this.vy) / 1100) : 0;
       this.drawBody(ctx, 0, 1 + this.sq * 0.8 - st * 0.5, 1 - this.sq + st);
@@ -531,6 +537,7 @@
       name: 'crow', spriteName: 'crow', shutName: 'crow_shut', drowsyName: 'crow_drowsy', nativeFace: 1,
       x: 40, floor: 78, xMin: 12, xMax: 108, restMin: 1.5, restMax: 5,
       hop: { seq: [0, 0, 1, 2, 2, 3, 4, 5, 5], step: 0.085, speed: 30 },
+      hopSheet: { normal: 'crow_hop', drowsy: 'crow_hop_drowsy', cw: 20, ch: 16, ox: 10 },
       held: { sheet: 'held_crow', counts: [40, 12, 4, 12, 4], lively: [0, 2, 4] },
       bowl: { flail: true, outX: 64 },
       nest: { approach: 92, x: 108, y: 59, h: 12, face: -1 },
@@ -539,6 +546,7 @@
       name: 'fish', spriteName: 'fish', shutName: 'fish_shut', drowsyName: 'fish_drowsy', nativeFace: -1,
       x: 80, floor: 80, xMin: 14, xMax: 106, restMin: 1, restMax: 4,
       hop: { seq: [0, 0, 1, 2, 2, 3, 4, 5, 5, 5], step: 0.09, speed: 22 },
+      hopSheet: { normal: 'fish_hop', drowsy: 'fish_hop_drowsy', cw: 20, ch: 14, ox: 10 },
       held: { sheet: 'held_fish', counts: [4, 6, 12, 8, 12], lively: [0, 1] },
       bowl: { flail: false, outX: 46 },
       nest: { approach: 80, x: 94, y: 58, h: 13, face: 1 },

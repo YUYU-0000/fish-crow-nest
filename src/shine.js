@@ -96,10 +96,30 @@
     if (s && ((s.state === 'carried' && c === Nest.crow) || (s.state === 'fishcarry' && c === Nest.fish))) onFloorAt(s.x);
   };
 
+  function drawBright(ctx, s) {
+    const blink = Math.floor(Nest.clock * 4) % 2;
+    const x = Math.round(s.x), y = Math.round(s.y);
+    ctx.fillStyle = '#FFE27A'; ctx.fillRect(x, y, 2, 2);
+    if (blink) {
+      ctx.fillStyle = '#FFF6C8';
+      for (const [dx, dy] of [[-1, -1], [2, -1], [-1, 2], [2, 2]]) ctx.fillRect(x + dx, y + dy, 1, 1);
+    }
+  }
+
+  api.floorY = () => {
+    const s = S();
+    return s && s.state === 'floor' ? FLOOR_Y : null;
+  };
+  api.drawCarried = (ctx, who) => {
+    const s = S();
+    if (!s) return;
+    if ((s.state === 'carried' && who === Nest.crow) || (s.state === 'fishcarry' && who === Nest.fish)) {
+      drawBright(ctx, s);
+    }
+  };
   api.draw = (ctx, layer) => {
     const s = S();
     if (!s) return;
-    const blink = Math.floor(Nest.clock * 4) % 2;
     if (s.state === 'bowl' || s.state === 'sinking') {
       if (layer !== 'back') return;
       const x = Math.round(s.x), y = Math.round(s.y);
@@ -107,16 +127,22 @@
       if (Math.floor(Nest.clock * 1.5) % 3 === 0) { ctx.fillStyle = '#E6F3E8'; ctx.fillRect(x + 2, y - 1, 1, 1); }
       return;
     }
-    if (layer !== 'front') return;
-    if (s.state === 'hidden') {
-      if (Math.floor(Nest.clock * 2) % 7 === 0) { ctx.fillStyle = '#FFE27A'; ctx.fillRect(98, 54, 1, 1); }
+    if (s.state === 'rim') {
+      if (layer === 'back') drawBright(ctx, s);
       return;
     }
-    const x = Math.round(s.x), y = Math.round(s.y);
-    ctx.fillStyle = '#FFE27A'; ctx.fillRect(x, y, 2, 2);
-    if (blink) {
-      ctx.fillStyle = '#FFF6C8';
-      for (const [dx, dy] of [[-1, -1], [2, -1], [-1, 2], [2, 2]]) ctx.fillRect(x + dx, y + dy, 1, 1);
+    if (s.state === 'hidden') {
+      if (layer === 'hidden' && Math.floor(Nest.clock * 2) % 7 === 0) {
+        ctx.fillStyle = '#FFE27A'; ctx.fillRect(98, 54, 1, 1);
+      }
+      return;
+    }
+    if (s.state === 'floor') {
+      if (layer === 'floor') drawBright(ctx, s);
+      return;
+    }
+    if (layer === 'front' && ['held', 'falling'].includes(s.state)) {
+      drawBright(ctx, s);
     }
   };
 

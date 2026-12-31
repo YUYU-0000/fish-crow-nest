@@ -318,8 +318,9 @@
       tick: (t, dt, w) => {
         if (!cAlive()) { w.setState('swim'); w.swimFor = rnd(2, 4); return; }
         w.face = -1;
-        w.x = B.x;
-        w.y = B.y + 4 + Math.round(Math.sin(t * 3) * 0.6);
+        w.x += (B.x - w.x) * Math.min(1, dt * 8);
+        const ty = B.y + 4 + Math.sin(t * 3) * 0.6;
+        w.y += (ty - w.y) * Math.min(1, dt * 8);
         if (Math.random() < 0.9 * dt) Nest.fx.bubble(w.x - 5, B.y - 7);
         if (fed) w.act.dur = 0;
       },
@@ -363,25 +364,31 @@
     return true;
   }
 
-  function sulk(m) {
+  function sulk(m, s = 1) {
     const c = Nest.crow, f = Nest.fish;
     c.annoyedAt = -999;
-    const cx0 = clamp(m - 6, 34, 84);
-    const fx0 = clamp(cx0 + 18, 50, 102);
+    const dir = s >= 0 ? 1 : -1;
+    const cx0 = dir > 0 ? clamp(m - 9, 24, 86) : clamp(m + 9, 34, 96);
+    const fx0 = cx0 + 18 * dir;
     Nest.meet.gather(cx0, fx0, (cAlive, fAlive) => {
-      c.face = -1; f.face = -1;
+      c.face = -dir; f.face = -dir;
       const moveX = (who, from, to, t, dur) => { who.x = from + (to - from) * clamp(t / dur, 0, 1); };
-      const c1 = cx0 - 5, c2 = cx0 - 10, f1 = cx0 + 11, f2 = c1 + 11;
+      const cs = c.x, fs = f.x;
+      const c1 = clamp(cs - 5 * dir, c.xMin, c.xMax);
+      const c2 = clamp(cs - 10 * dir, c.xMin, c.xMax);
+      const f1 = clamp(cs + 11 * dir, f.xMin, f.xMax);
+      const f2 = clamp(c1 + 11 * dir, f.xMin, f.xMax);
+      const cHug = clamp(f2 - 12 * dir, c.xMin, c.xMax);
       seq(c, [
         { d: 0.9, img: 'crow_shut', tick: (t, dt, w) => { w.sq = 0.05; w.sqv = 0; if (!fAlive()) w.act.dur = 0; } },
-        { d: 0.35, img: 'crow_shut', tick: (t, dt, w) => { moveX(w, cx0, c1, t, 0.35); if (!fAlive()) w.act.dur = 0; } },
+        { d: 0.35, img: 'crow_shut', tick: (t, dt, w) => { moveX(w, cs, c1, t, 0.35); if (!fAlive()) w.act.dur = 0; } },
         { d: 0.7, img: 'crow_shut', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
         { d: 0.35, img: 'crow_shut', tick: (t, dt, w) => { moveX(w, c1, c2, t, 0.35); if (!fAlive()) w.act.dur = 0; } },
-        { d: 1.5, img: 'crow_shut', on: (w) => Nest.fx.dots(w.x - 4, w.y - 19), tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
-        { d: 0.9, img: 'crow', face: 1, tick: (t, dt, w) => { w.sq = 0; if (!fAlive()) w.act.dur = 0; } },
-        { d: 0.55, img: 'crow', face: 1, tick: (t, dt, w) => { moveX(w, c2, f2 - 12, t, 0.55); if (!fAlive()) w.act.dur = 0; } },
+        { d: 1.5, img: 'crow_shut', on: (w) => Nest.fx.dots(w.x - 4 * dir, w.y - 19), tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
+        { d: 0.9, img: 'crow', face: dir, tick: (t, dt, w) => { w.sq = 0; if (!fAlive()) w.act.dur = 0; } },
+        { d: 0.55, img: 'crow', face: dir, tick: (t, dt, w) => { moveX(w, c2, cHug, t, 0.55); if (!fAlive()) w.act.dur = 0; } },
         {
-          d: 1.5, img: 'crow_soft', face: 1,
+          d: 1.5, img: 'crow_soft', face: dir,
           on: (w) => Nest.fx.heart((w.x + f.x) / 2, w.y - 20),
           tick: (t, dt, w) => { w.pose.dx = Math.round(Math.sin(t * 8)); if (!fAlive()) w.act.dur = 0; },
         },
@@ -391,12 +398,12 @@
         {
           d: 0.7, img: null,
           tick: (t, dt, w) => {
-            moveX(w, fx0, f1, t, 0.7);
+            moveX(w, fs, f1, t, 0.7);
             w.pose.dy = -Math.round(Math.sin((t % 0.35) / 0.35 * Math.PI) * 4);
             if (!cAlive()) w.act.dur = 0;
           },
         },
-        { d: 0.35, img: 'fish_push', dx: -1, dy: 0, kick: -1.6, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
+        { d: 0.35, img: 'fish_push', dx: -dir, dy: 0, kick: -1.6, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
         {
           d: 0.65, img: null, dx: 0,
           tick: (t, dt, w) => {
@@ -405,7 +412,7 @@
             if (!cAlive()) w.act.dur = 0;
           },
         },
-        { d: 0.35, img: 'fish_push', dx: -1, dy: 0, kick: -1.6, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
+        { d: 0.35, img: 'fish_push', dx: -dir, dy: 0, kick: -1.6, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
         {
           d: 1.4, img: 'fish_cry', dx: 0,
           tick: (t, dt, w) => {
@@ -422,32 +429,35 @@
     });
   }
 
-  function hiccup(m) {
+  function hiccup(m, s = 1) {
     const c = Nest.crow, f = Nest.fish;
     f.ateAt = -999;
-    const cx0 = clamp(m - 12, 22, 68);
-    const fx0 = clamp(cx0 + 20, 42, 86);
+    const dir = s >= 0 ? 1 : -1;
+    const cx0 = dir > 0 ? clamp(m - 10, 18, 70) : clamp(m + 10, 50, 102);
+    const fx0 = cx0 + 20 * dir;
     Nest.meet.gather(cx0, fx0, (cAlive, fAlive) => {
-      c.face = 1; f.face = -1;
+      c.face = dir; f.face = -dir;
       const moveX = (who, from, to, t, dur) => { who.x = from + (to - from) * clamp(t / dur, 0, 1); };
-      const behindX = clamp(fx0 + 16, 58, 102);
+      const cs = c.x;
+      const behindX = clamp(f.x + 16 * dir, c.xMin, c.xMax);
+      const leaveX = clamp(behindX + 8 * dir, c.xMin, c.xMax);
       seq(f, [
         { d: 0.35 },
         {
           d: 0.45, img: 'fish_stunned',
-          on: (w) => Nest.fx.bubble(w.x - 5, w.y - 10),
+          on: (w) => Nest.fx.bubble(w.x + w.face * 5, w.y - 10),
           tick: (t, dt, w) => { w.pose.dy = -Math.round(Math.sin(t / 0.45 * Math.PI) * 2); if (!cAlive()) w.act.dur = 0; },
         },
         { d: 0.65, img: null, dy: 0, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
         {
           d: 0.45, img: 'fish_push',
-          on: (w) => { Nest.fx.bubble(w.x - 5, w.y - 10); Nest.fx.bubble(w.x - 7, w.y - 13); },
+          on: (w) => { Nest.fx.bubble(w.x + w.face * 5, w.y - 10); Nest.fx.bubble(w.x + w.face * 7, w.y - 13); },
           tick: (t, dt, w) => { w.pose.dy = -Math.round(Math.sin(t / 0.45 * Math.PI) * 2); if (!cAlive()) w.act.dur = 0; },
         },
         { d: 0.75, img: null, dy: 0, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
-        { d: 0.35, img: 'fish_shut', dx: -1, kick: 1.4, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
+        { d: 0.35, img: 'fish_shut', dx: -dir, kick: 1.4, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
         { d: 0.2, img: 'fish_shut', dx: 0 },
-        { d: 0.35, img: 'fish_shut', dx: -1, kick: 1.4, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
+        { d: 0.35, img: 'fish_shut', dx: -dir, kick: 1.4, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
         { d: 0.35, img: null, dx: 0 },
         { d: 1.5, img: 'fish_happy', on: (w) => Nest.fx.heart(w.x - 2, w.y - 16), tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
       ], floorPose, back);
@@ -455,13 +465,13 @@
       seq(c, [
         { d: 0.9, img: null, tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
         { d: 0.2, img: 'crow_shut' },
-        { d: 1.2, img: 'crow', tick: (t, dt, w) => { moveX(w, cx0, behindX, t, 1.2); w.pose.dy = Math.floor(t * 8) % 2 ? -1 : 0; if (!fAlive()) w.act.dur = 0; } },
-        { d: 0.35, img: 'crow', face: -1, dy: 0 },
-        { d: 0.35, img: 'crow_shut', dx: -2, kick: -1.4 },
+        { d: 1.2, img: 'crow', tick: (t, dt, w) => { moveX(w, cs, behindX, t, 1.2); w.pose.dy = Math.floor(t * 8) % 2 ? -1 : 0; if (!fAlive()) w.act.dur = 0; } },
+        { d: 0.35, img: 'crow', face: -dir, dy: 0 },
+        { d: 0.35, img: 'crow_shut', dx: -2 * dir, kick: -1.4 },
         { d: 0.2, img: 'crow_shut', dx: 0 },
-        { d: 0.35, img: 'crow_shut', dx: -2, kick: -1.4 },
+        { d: 0.35, img: 'crow_shut', dx: -2 * dir, kick: -1.4 },
         { d: 0.35, img: 'crow', dx: 0 },
-        { d: 1.5, img: 'crow_soft', face: 1, tick: (t, dt, w) => { moveX(w, behindX, clamp(behindX + 8, 20, 106), t, 0.7); } },
+        { d: 1.5, img: 'crow_soft', face: dir, tick: (t, dt, w) => { moveX(w, behindX, leaveX, t, 0.7); } },
       ], floorPose, back);
     });
   }
@@ -477,6 +487,7 @@
       if (!S() || S().state !== 'rim') { c.idle(); f.idle(); return; }
       c.face = 1; f.face = -1;
       const moveX = (who, from, to, t, dur) => { who.x = from + (to - from) * clamp(t / dur, 0, 1); };
+      const cs = c.x, fs = f.x;
       seq(f, [
         { d: 0.4 },
         { d: 0.4, img: 'fish_push', tick: (t, dt, w) => { w.pose.dy = -Math.round(Math.sin(t / 0.4 * Math.PI) * 6); if (!cAlive()) w.act.dur = 0; } },
@@ -486,7 +497,7 @@
           d: 0.5, img: null, face: -1,
           tick: (t, dt, w) => {
             const k = clamp(t / 0.5, 0, 1);
-            moveX(w, 96, 84, t, 0.5);
+            moveX(w, fs, 84, t, 0.5);
             w.pose.dy = -Math.round(Math.sin(k * Math.PI) * 5);
             w.sq = -0.1 * Math.sin(k * Math.PI); w.sqv = 0;
             if (!cAlive()) w.act.dur = 0;
@@ -532,7 +543,7 @@
 
       seq(c, [
         { d: 1.5, img: null, tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
-        { d: 0.65, img: 'crow', tick: (t, dt, w) => { moveX(w, 74, 98, t, 0.65); w.pose.dy = Math.floor(t * 8) % 2 ? -1 : 0; if (!fAlive()) w.act.dur = 0; } },
+        { d: 0.65, img: 'crow', tick: (t, dt, w) => { moveX(w, cs, 98, t, 0.65); w.pose.dy = Math.floor(t * 8) % 2 ? -1 : 0; if (!fAlive()) w.act.dur = 0; } },
         { d: 1.85, img: 'crow_tuck', face: -1, dy: 0, tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
         { d: 0.4, img: 'crow', tick: (t, dt, w) => { w.wig = Math.floor(t * 20) % 2 ? 1 : -1; } },
         { d: 0.7, img: 'crow_soft', tick: (t, dt, w) => { w.wig = 0; } },
@@ -576,12 +587,13 @@
       if (!fAlive()) return c.idle();
       c.pair = null;
       c.face = -1;
+      const cs = c.x;
       seq(c, [
         { d: 0.6, img: 'crow', tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
         { d: 0.9, img: 'crow', face: 1, on: (w) => Nest.fx.dots(w.x, w.y - 19), tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; } },
         {
           d: 0.5, img: 'crow_soft', face: 1,
-          tick: (t, dt, w) => { w.x = 78 + 5 * clamp(t / 0.5, 0, 1); w.pose.dy = Math.floor(t * 8) % 2 ? -1 : 0; },
+          tick: (t, dt, w) => { w.x = cs + 5 * clamp(t / 0.5, 0, 1); w.pose.dy = Math.floor(t * 8) % 2 ? -1 : 0; },
         },
         { d: 1.0, img: 'crow_soft', dy: 0 },
       ], floorPose, back);
@@ -589,13 +601,14 @@
   }
 
   // 四，地面双人池扩充：乌鸦学吐泡泡掉羽毛。
-  function bubble(m) {
+  function bubble(m, s = 1) {
     const c = Nest.crow, f = Nest.fish;
-    const cx0 = clamp(m - 10, 22, 82);
-    const fx0 = clamp(cx0 + 20, 42, 102);
+    const dir = s >= 0 ? 1 : -1;
+    const cx0 = dir > 0 ? clamp(m - 10, 18, 84) : clamp(m + 10, 36, 102);
+    const fx0 = cx0 + 20 * dir;
     Nest.meet.gather(cx0, fx0, (cAlive, fAlive) => {
-      c.face = 1; f.face = -1;
-      const blow = (w) => Nest.fx.bubble(w.x - 8, w.y - 6);
+      c.face = dir; f.face = -dir;
+      const blow = (w) => Nest.fx.bubble(w.x + w.face * 8, w.y - 6);
       seq(f, [
         { d: 0.35, img: 'fish_shut', on: blow, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
         { d: 0.35, img: 'fish_shut', on: blow, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
@@ -618,10 +631,10 @@
         },
         {
           d: 0.7, img: 'crow', dy: 0,
-          on: (w) => Nest.fx.feather(w.x + 8, w.y - 11, 1),
+          on: (w) => Nest.fx.feather(w.x + dir * 8, w.y - 11, dir),
           tick: (t, dt, w) => { if (!fAlive()) w.act.dur = 0; },
         },
-        { d: 1.3, img: 'crow_soft', face: -1, dx: -2 },
+        { d: 1.3, img: 'crow_soft', face: -dir, dx: -2 * dir },
       ], floorPose, back);
     });
   }
@@ -664,8 +677,7 @@
     }
   }
 
-  function draw(ctx) {
-    if (!activeGift) return;
+  function drawGiftSprite(ctx) {
     const a = GIFT_ART[activeGift.kind];
     if (!a) return;
     const x0 = Math.round(activeGift.x - a.rows[0].length / 2);
@@ -683,8 +695,23 @@
     });
   }
 
+  function floorY() {
+    if (!activeGift || activeGift.state === 'beak') return null;
+    return activeGift.y + 0.5;
+  }
+
+  function drawCarried(ctx, who) {
+    if (!activeGift || activeGift.state !== 'beak' || activeGift.owner !== who) return;
+    drawGiftSprite(ctx);
+  }
+
+  function draw(ctx) {
+    if (!activeGift || activeGift.state === 'beak') return;
+    drawGiftSprite(ctx);
+  }
+
   Nest.actsMore = {
-    update, draw, stack, hideCaught, feedFishBeg,
+    update, draw, drawCarried, floorY, stack, hideCaught, feedFishBeg,
     onDrop(who) {
       if (who === Nest.crow && activeGift) clearGift();
       const s = Nest.shine;

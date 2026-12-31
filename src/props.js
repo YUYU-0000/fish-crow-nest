@@ -259,10 +259,16 @@
     }
     ctx.globalAlpha = 1;
   }
+  api.drawOne = drawOne;
+  api.floorItems = () => items.filter((p) => p.on === 'floor');
+  api.drawCarried = (ctx, who) => {
+    for (const p of items) if (p.on === 'carried' && p.by === who) drawOne(ctx, p);
+  };
   api.draw = (ctx, layer) => {
     for (const p of items) {
-      const front = ['held', 'carried', 'fall'].includes(p.on);
-      if (front === (layer === 'front')) drawOne(ctx, p);
+      if (layer === 'back' && ['shelf', 'desk', 'stand'].includes(p.on)) drawOne(ctx, p);
+      else if (layer === 'nest' && p.on === 'nest') drawOne(ctx, p);
+      else if (layer === 'front' && (['held', 'fall'].includes(p.on) || (p.on === 'carried' && !p.by))) drawOne(ctx, p);
     }
   };
 

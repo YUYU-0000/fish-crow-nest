@@ -150,22 +150,28 @@
   const B = () => Nest.BOWL;
   const water = { water: true };
   const flail = (k) => (t, dt, c) => {
+    c.x += (B().x + 4 - c.x) * Math.min(1, dt * 6);
     c.wig = Math.round(Math.sin(c.t * 22 * k));
     c.face = Math.floor(c.t * 2 * k) % 2 ? -1 : 1;
     c.y = B().y + 5 + Math.round(Math.sin(c.t * 9 * k));
     if (Math.random() < 0.3 * k * dt * 32) Nest.fx.splash(c.x, B().y - B().r + 2, Math.round(k));
   };
-  const stillWater = (t, dt, c) => { c.wig = 0; c.y = B().y + 5; };
-  const swimWater = (t, dt, f) => { f.y = B().y + 6 + Math.round(Math.sin(f.t * 3.1)); };
+  const stillWater = (t, dt, c) => {
+    c.x += (B().x + 4 - c.x) * Math.min(1, dt * 8);
+    c.wig = 0; c.y = B().y + 5;
+  };
+  const swimTo = (tx) => (t, dt, f) => {
+    f.x += (tx - f.x) * Math.min(1, dt * 8);
+    f.y = B().y + 6 + Math.round(Math.sin(f.t * 3.1));
+  };
 
   function protect(c, f) {
-    c.x = B().x + 4;
     const fx = Math.round(f.x);
     seq(f, [
-      { d: 0.2, face: 1, on: () => { f.x = fx; }, tick: swimWater },
-      { d: 0.25, kick: -1.4, on: () => { f.x = fx + 2; }, tick: swimWater },
-      { d: 0.25, img: 'fish_happy', kick: -1.4, on: () => { f.x = B().x - 4; }, tick: swimWater },
-      { d: 1.3, tick: swimWater, on: () => Nest.fx.heartBubble(B().x - 3, B().y - 17) },
+      { d: 0.2, face: 1, tick: swimTo(fx) },
+      { d: 0.25, kick: -1.4, tick: swimTo(Math.min(B().x + 2, fx + 2)) },
+      { d: 0.25, img: 'fish_happy', kick: -1.4, tick: swimTo(B().x - 4) },
+      { d: 1.3, tick: swimTo(B().x - 4), on: () => Nest.fx.heartBubble(B().x - 3, B().y - 17) },
       { d: 0.15, kick: 2.4 },
       { d: 0.45, dx: 2, dy: -2, kick: -4.2 },
       { d: 0.3, dx: 0, dy: 0, kick: 1.8 },
@@ -180,15 +186,23 @@
   }
 
   function tease(c, f) {
-    c.x = B().x + 4;
     const spots = [[-5, 7], [-3, 4], [0, 8], [-4, 6], [-6, 4], [-2, 7]];
-    const dart = spots.map(([dx, dy]) => ({
-      d: 0.42, kick: -1.8,
-      on: () => {
-        f.x = B().x + dx; f.y = B().y + dy; f.face = f.x < c.x ? 1 : -1;
-        Nest.fx.add({ x: f.x + f.face * 6, y: f.y - 5, vx: f.face * 14, vy: -3, life: 0.6, color: '#E6F3F6' });
-      },
-    }));
+    const dart = spots.map(([dx, dy]) => {
+      let sx = f.x, sy = f.y;
+      return {
+        d: 0.42, kick: -1.8,
+        on: () => {
+          sx = f.x; sy = f.y;
+          f.face = (B().x + dx) < c.x ? 1 : -1;
+          Nest.fx.add({ x: f.x + f.face * 6, y: f.y - 5, vx: f.face * 14, vy: -3, life: 0.6, color: '#E6F3F6' });
+        },
+        tick: (t, dt, w) => {
+          const k = Math.min(1, t / 0.42);
+          w.x = sx + (B().x + dx - sx) * k;
+          w.y = sy + (B().y + dy - sy) * k;
+        },
+      };
+    });
     dart[0].img = 'fish_grin';
     seq(f, [...dart, { d: 0.3 }], water, (w) => { w.setState('swim'); w.swimFor = rnd(2, 4); });
     seq(c, [
@@ -466,7 +480,9 @@
         return;
       }
       if (++ready < 2) {
-        seq(who, [{ d: 6, tick: (t, dt, w) => { if (!gathering()) w.act.dur = 0; } }], roamPose, (w) => {
+        const peer = who === c ? f : c;
+        who.face = peer.x >= who.x ? 1 : -1;
+        seq(who, [{ d: 12, tick: (t, dt, w) => { if (!gathering()) w.act.dur = 0; } }], roamPose, (w) => {
           if (w.pair === token) w.idle();
         });
         return;
@@ -491,21 +507,30 @@
         seq(f, [{ d: 2.2, tick: (t, dt, w) => { w.pose.dx = -nz(t); w.sq = 0.06 * Math.sin(t * 8); } }], roamPose, back);
       });
     },
-    follow(m, s) {
+    follow() {
       const c = Nest.crow, f = Nest.fish;
-      const tx = Math.max(c.xMin, Math.min(c.xMax, c.x + s * rnd(35, 55)));
-      c.face = s;
-      let going = true;
-      c.goTo(tx, () => { going = false; c.idle(); });
-      seq(f, [{
-        d: 12,
-        tick: (t, dt, w) => {
-          w.face = c.face;
-          w.x = c.x - 17 * c.face;
-          w.pose.dy = -Math.round(Math.sin((t % 0.4) / 0.4 * Math.PI) * 5);
-          if (!going || !['walk', 'hop'].includes(c.state)) w.act.dur = 0;
-        },
-      }], roamPose, (w) => { w.pose = null; w.idle(); });
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      let dir = c.x >= f.x ? 1 : -1;
+      if (dir > 0 && c.x > c.xMax - 28) dir = -1;
+      if (dir < 0 && c.x < c.xMin + 28) dir = 1;
+      const cStart = dir > 0 ? clamp(c.x, f.xMin + 17, c.xMax - 32) : clamp(c.x, c.xMin + 32, f.xMax - 17);
+      const fStart = cStart - 17 * dir;
+      const tx = dir > 0 ? Math.min(c.xMax, cStart + rnd(32, 52)) : Math.max(c.xMin, cStart - rnd(32, 52));
+      gather(cStart, fStart, (cOk) => {
+        c.face = f.face = dir;
+        let going = true;
+        c.goTo(tx, () => { going = false; c.idle(); });
+        seq(f, [{
+          d: 12,
+          tick: (t, dt, w) => {
+            if (!going || !cOk() || !['walk', 'hop'].includes(c.state)) { w.act.dur = 0; return; }
+            w.face = dir;
+            const target = clamp(c.x - 17 * dir, w.xMin, w.xMax);
+            w.x += (target - w.x) * Math.min(1, dt * 14);
+            w.pose.dy = -Math.round(Math.sin((t % 0.4) / 0.4 * Math.PI) * 5);
+          },
+        }], roamPose, (w) => { w.pose = null; w.idle(); });
+      });
     },
     snuggle(m, s) {
       const c = Nest.crow, f = Nest.fish;
@@ -553,19 +578,22 @@
     },
     chase() {
       const c = Nest.crow, f = Nest.fish;
-      const CX = 62, CY = 81, RX = 24, RY = 4;
-      gather(CX + RX * Math.cos(-0.75), CX + RX, () => {
+      const CX = 62, CY = 81, RX = 24, RY = 4, DUR = 5.71;
+      const a0 = (c.x + f.x) / 2 < CX ? Math.PI : 0;
+      gather(CX + RX * Math.cos(a0 - 0.75), CX + RX * Math.cos(a0), () => {
         const roam = { floor: true, roam: true };
         const run = (lag, period, h) => (t, dt, x) => {
-          const a = t * 2.2 - lag;
+          const a = a0 + t * 2.2 - lag;
+          const blend = Math.max(0, Math.min(1, t / 0.25, (DUR - t) / 0.3));
+          const orbitY = CY + Math.sin(a) * RY;
           x.x = CX + Math.cos(a) * RX;
-          x.y = CY + Math.sin(a) * RY;
+          x.y = x.floor + (orbitY - x.floor) * blend;
           x.face = -Math.sin(a) > 0 ? 1 : -1;
           x.pose.dy = -Math.round(Math.sin((t % period) / period * Math.PI) * h);
         };
         const finish = (x) => { x.y = x.floor; x.pose = null; x.idle(); };
-        seq(f, [{ d: 5.5, tick: run(0, 0.3, 5) }], roam, finish);
-        seq(c, [{ d: 5.5, tick: run(0.75, 0.31, 4) }], roam, finish);
+        seq(f, [{ d: DUR, tick: run(0, 0.3, 5) }], roam, finish);
+        seq(c, [{ d: DUR, tick: run(0.75, 0.31, 4) }], roam, finish);
       });
     },
     greet(m, s) {

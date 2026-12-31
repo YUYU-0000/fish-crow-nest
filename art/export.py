@@ -318,6 +318,13 @@ for name, im in W_['make']().items():
 walk_sheet('crow_walk_drowsy', W_['crow_drowsy_rows']())
 
 
+# 蹦跳逐帧图集，正常与困眼各两套，避免整体缩放缺边或像素变宽。
+HOP_ = {'__name__': 'hop'}
+exec(open('hop.py').read(), HOP_)
+for name, im in HOP_['make']().items():
+    im.save(os.path.join(OUT, name + '.png'))
+
+
 # 能拿起来的小物件，导出成代码给灯光模块逐格上色。
 P_ = {'__name__': 'props'}
 exec(open('props.py').read(), P_)
