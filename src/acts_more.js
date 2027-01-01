@@ -71,7 +71,7 @@
           { d: 0.85, img: 'crow_puff', dx: dir, on: (x) => { if (markKind === 'angry') showMark(x); }, tick: watch(fAlive) },
           { d: 0.35, img: 'crow', dx: 0, kick: 1.6 },
           { d: 1.0, img: 'crow_soft', face: -dir, on: (x) => Nest.fx.heart((x.x + f.x) / 2, x.y - 20) },
-        ], floorPose, back);
+        ], floorPose, (x) => { if (fAlive()) Nest.spendEnergy?.([x, f], 1); back(x); });
       });
     });
     return true;
@@ -359,7 +359,7 @@
           on: (w) => Nest.fx.heart((w.x + f.x) / 2, w.y - 20),
           tick: watch(fAlive, (t, dt, w) => { w.pose.dx = Math.round(Math.sin(t * 8)); }),
         },
-      ], floorPose, back);
+      ], floorPose, (w) => { if (fAlive()) Nest.spendEnergy?.([w, f], 1); back(w); });
 
       seq(f, [
         {
@@ -501,7 +501,7 @@
         { d: 1.85, img: 'crow_tuck', face: -1, dy: 0, tick: watch(fAlive) },
         { d: 0.4, img: 'crow', tick: (t, dt, w) => { w.wig = Math.floor(t * 20) % 2 ? 1 : -1; } },
         { d: 0.7, img: 'crow_soft', tick: (t, dt, w) => { w.wig = 0; } },
-      ], floorPose, back);
+      ], floorPose, (w) => { if (fAlive()) Nest.spendEnergy?.([w, f], 1); back(w); });
     });
     return true;
   }

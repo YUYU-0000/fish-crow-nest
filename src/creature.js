@@ -27,6 +27,12 @@
       this.wig = 0;
       this.then = null;
       this.night = Nest.alert.night();
+      this.wake = 90;
+      this.napCoolLeft = 0;
+      this.napping = false;
+      this.napTarget = 0;
+      this.napId = 0;
+      this.bouncing = false;
       this.task = 0;
       this.busy = null;
       this.pair = null;
@@ -52,7 +58,7 @@
       this.pair = null;
       this.crying = false;
       this.hatTilt = false;
-      if (isPickUp) this.napUntil = 0;
+      this.bouncing = false;
       Nest.emitDrop(this, isPickUp);
       this.carrying = null;
     }
@@ -114,11 +120,17 @@
       this.jumpTo(this.nest.approach, this.floor, 0.45, 10, then);
     }
     goToBed() { this.intoNest(() => this.settle()); }
-    goNap(sec) { this.napUntil = Nest.clock + sec; this.goToBed(); }
+    goNap(target) { Nest.life.beginNap(this, target); this.goToBed(); }
     goSit(sec) { this.intoNest(() => this.sitDown(sec)); }
-    goBounce(n) { this.intoNest(() => this.bounce(n)); }
+    goBounce(n) { this.bouncing = true; this.intoNest(() => this.bounce(n)); }
     bounce(n) {
-      if (n <= 0) return this.outOfNest();
+      if (n <= 0) {
+        if (this.bouncing) {
+          this.bouncing = false;
+          Nest.spendEnergy?.(this, 1);
+        }
+        return this.outOfNest();
+      }
       const k = this.nest;
       this.jumpTo(k.x, k.y, 0.4, 8, () => { this.sqv += 10; this.bounce(n - 1); }, true);
     }
@@ -351,9 +363,9 @@
         this.sleepImg = null;
         Nest.acts.dropBlanket(this);
         if (this.floorBed) { this.floorBed = false; Nest.alert.wokeUp(this); return Nest.acts.stretch(this); }
-        const nap = this.napUntil;
-        this.napUntil = 0;
-        if (!nap) Nest.alert.wokeUp(this);
+        const nap = !!this.napping;
+        if (nap) Nest.life.endedNap(this);
+        else Nest.alert.wokeUp(this);
         this.outOfNest(nap ? undefined : () => Nest.acts.stretch(this));
       }
     }

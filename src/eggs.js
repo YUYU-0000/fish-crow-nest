@@ -437,6 +437,7 @@
         fadeSnap = roomShow;
         fadeOut = FADE_SEC;
         roomShow = null;
+        Nest.spendEnergy?.([Nest.crow, Nest.fish], 1);
       }
     } else if (fadeOut > 0) {
       fadeOut = Math.max(0, fadeOut - Math.max(0, dt));

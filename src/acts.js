@@ -215,7 +215,7 @@
       { d: 1.2, tick: flail(1) },
       { d: 0.1, img: 'crow_angry', kick: 2.1, on: () => Nest.fx.angry(c.x + 3, c.y - 20) },
       { d: 1.5, tick: flail(2) },
-    ], water, (w) => { w.wig = 0; w.dunkOut(true); });
+    ], water, (w) => { Nest.spendEnergy?.([c, f], 1); w.wig = 0; w.dunkOut(true); });
   }
 
   // 进窝后的随机选择。
@@ -223,14 +223,12 @@
     if (c.night.pulled) { c.night.pulled = false; return Nest.wake.afterPull(c); }
     if (Nest.life.sleepy(c)) return c.settle();
     if (Nest.alert.drowsy(c)) return Nest.wake.nestLoop(c);
-    const o = other(c), h = Nest.minutes() / 60;
+    const o = other(c);
     const opts = [['sit', 3], ['own', 2], ['leave', 2]];
     if (o.state === 'sit') opts.push(['squeeze', 3]);
-    if (h >= 13 && h < 17) opts.push(['nap', 1]);
     const what = Nest.pick(opts);
     if (what === 'squeeze') return acts.squeeze(c);
     if (what === 'own') return c === Nest.crow ? acts.tidy(c) : acts.roll(c);
-    if (what === 'nap') { c.napUntil = Nest.clock + rnd(12, 25); return c.settle(); }
     if (what === 'leave') return c.outOfNest();
     c.sitDown(rnd(3, 6));
   };
@@ -524,7 +522,7 @@
       gather(cStart, fStart, (cOk) => {
         c.face = f.face = dir;
         let going = true;
-        c.goTo(tx, () => { going = false; c.idle(); });
+        c.goTo(tx, () => { going = false; Nest.spendEnergy?.([c, f], 1); c.idle(); });
         seq(f, [{
           d: 12,
           tick: (t, dt, w) => {
@@ -556,10 +554,11 @@
       const c = Nest.crow, f = Nest.fish;
       gather(m - 9 * s, m + 9 * s, (cOk, fOk) => {
         c.face = s; f.face = -s;
+        let aborted = false;
         seq(c, [
-          { d: 0.25, img: 'crow_peck', dx: 2 * s, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
-          { d: 1.6, img: null, dx: 0, tick: (t, dt, w) => { if (!fOk()) w.act.dur = 0; } },
-        ], roamPose, back);
+          { d: 0.25, img: 'crow_peck', dx: 2 * s, tick: (t, dt, w) => { if (!fOk()) { aborted = true; w.act.dur = 0; } } },
+          { d: 1.6, img: null, dx: 0, tick: (t, dt, w) => { if (!fOk()) { aborted = true; w.act.dur = 0; } } },
+        ], roamPose, (w) => { if (!aborted && fOk()) Nest.spendEnergy?.([c, f], 1); back(w); });
         seq(f, [
           { d: 0.2, tick: (t, dt, w) => { if (!cOk()) w.act.dur = 0; } },
           {
@@ -590,8 +589,9 @@
       const a0 = (c.x + f.x) / 2 < CX ? Math.PI : 0;
       gather(CX + RX * Math.cos(a0 - 0.75), CX + RX * Math.cos(a0), (cOk, fOk) => {
         const roam = { floor: true, roam: true };
+        let aborted = false;
         const run = (lag, period, h, peerOk) => (t, dt, x) => {
-          if (!peerOk()) { x.act.dur = 0; return; }
+          if (!peerOk()) { aborted = true; x.act.dur = 0; return; }
           const a = a0 + t * 2.2 - lag;
           const blend = clamp(Math.min(t / 0.25, (DUR - t) / 0.3), 0, 1);
           const orbitY = CY + Math.sin(a) * RY;
@@ -602,15 +602,19 @@
         };
         const finish = (x) => { x.y = x.floor; x.pose = null; x.idle(); };
         seq(f, [{ d: DUR, tick: run(0, 0.3, 5, cOk) }], roam, finish);
-        seq(c, [{ d: DUR, tick: run(0.75, 0.31, 4, fOk) }], roam, finish);
+        seq(c, [{ d: DUR, tick: run(0.75, 0.31, 4, fOk) }], roam, (x) => {
+          if (!aborted && fOk()) Nest.spendEnergy?.([c, f], 1);
+          finish(x);
+        });
       });
     },
     greet(m, s) {
       const c = Nest.crow, f = Nest.fish;
       gather(m - 9 * s, m + 9 * s, (cOk, fOk) => {
         c.face = s; f.face = -s;
+        let aborted = false;
         const jump = (peerOk) => (t, dt, x) => {
-          if (!peerOk()) { x.act.dur = 0; return; }
+          if (!peerOk()) { aborted = true; x.act.dur = 0; return; }
           let h = 0;
           for (const t0 of [0.3, 1.4]) {
             if (t > t0 && t < t0 + 0.5) {
@@ -621,7 +625,7 @@
           for (const t0 of [0.8, 1.9]) if (t >= t0 && t < t0 + dt) { x.sq = 0.3; x.sqv = 0; }
           x.pose.dy = -Math.round(h);
         };
-        seq(c, [{ d: 2.8, tick: jump(fOk) }], roamPose, back);
+        seq(c, [{ d: 2.8, tick: jump(fOk) }], roamPose, (w) => { if (!aborted && fOk()) Nest.spendEnergy?.([c, f], 1); back(w); });
         seq(f, [{ d: 2.8, tick: jump(cOk) }], roamPose, back);
       });
     },

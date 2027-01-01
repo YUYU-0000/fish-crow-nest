@@ -151,7 +151,7 @@
 
   Nest.props.fishDecide = (f) => {
     const food = byId('fishfood');
-    const eatP = Nest.feed?.isFull?.(f) ? 0 : Nest.feed?.isHungry?.(f) ? 0.18 : 0.06;
+    const eatP = Nest.feed?.isFull?.(f) ? 0 : Nest.feed?.isStarving?.(f) ? 0.35 : Nest.feed?.isHungry?.(f) ? 0.18 : 0.06;
     if (eatP > 0 && (food.on === 'stand' || food.on === 'floor') && chance(eatP)) { fishEat(f); return true; }
     const toys = items.filter((p) => p.on === 'floor' && !p.slide);
     if (toys.length && chance(0.25)) { fishPlay(f, toys[Math.floor(Math.random() * toys.length)]); return true; }

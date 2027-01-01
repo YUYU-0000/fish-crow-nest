@@ -143,7 +143,7 @@
     if (!half(c) && c === Nest.fish && how !== 'nudged' && o.asleepInNest() && c.inNest() && roll(0.6, 'nudge')) return nudge(c);
     if (!half(c) && c === Nest.crow && o.asleepInNest() && chance(0.15)) {
       const user = c.night.byUser;
-      Nest.after(rnd(2, 5), () => { if (o.asleep() && !o.napUntil) life().wake(o, 'stirred', { user }); }, o);
+      Nest.after(rnd(2, 5), () => { if (o.asleep() && !o.napping) life().wake(o, 'stirred', { user }); }, o);
     }
     carryOn(c);
   }
@@ -300,7 +300,7 @@
 
   wake.disturb = (s, amt, by) => {
     if (!s.asleep()) return;
-    if (s.napUntil) { if (by === 'user') napPoked(s); return; }
+    if (s.napping) { if (by === 'user') napPoked(s); return; }
     s.night.annoy = Math.max(0, (s.night.annoy || 0) - (Nest.clock - (s.night.annoyT || 0)) / 40) + amt;
     s.night.annoyT = Nest.clock;
     if (s.night.annoy >= 4) {
@@ -391,7 +391,7 @@
   }
 
   function napPoked(s) {
-    s.napUntil = 0;
+    life().endedNap(s);
     s.sq = 0;
     exclaim(s);
     Nest.acts.dropBlanket(s);
@@ -441,7 +441,7 @@
 
   wake.landedInNest = (c) => {
     const o = other(c);
-    if (!o.asleepInNest() || o.napUntil) return;
+    if (!o.asleepInNest() || o.napping) return;
     if (roll(Nest.alert.wakeChance(o, 0.3), 'startle')) life().wake(o, 'startle', { user: true });
     else wake.disturb(o, 1.5, 'user');
   };

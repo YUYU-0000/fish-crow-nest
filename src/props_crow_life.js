@@ -199,7 +199,7 @@
       inspect(c);
       return true;
     }
-    const snackP = Nest.feed?.isFull?.(c) ? 0 : Nest.feed?.isHungry?.(c) ? 0.18 : 0.04;
+    const snackP = Nest.feed?.isFull?.(c) ? 0 : Nest.feed?.isStarving?.(c) ? 0.4 : Nest.feed?.isHungry?.(c) ? 0.18 : 0.04;
     if (snackP > 0 && chance(snackP) && snack(c)) return true;
     return false;
   };

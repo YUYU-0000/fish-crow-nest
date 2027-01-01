@@ -75,12 +75,12 @@
 
   function creatureTag(c, feedVal) {
     const L = lines();
-    if (c.inBed()) return { text: c.napUntil ? '打盹' : '熟睡', cls: 'dim' };
+    if (c.inBed()) return { text: c.napping ? '打盹' : '熟睡', cls: 'dim' };
     if (feedVal < L.starve) return { text: '饿了', cls: 'alert' };
     if (feedVal < L.hungry) return { text: '有点饿', cls: 'alert' };
     if (Nest.alert.half(c)) return { text: '半醒', cls: 'sky' };
     if (Nest.alert.groggy(c)) return { text: '迷糊', cls: 'sky' };
-    if (Nest.alert.drowsy(c)) return { text: '困倦', cls: 'sky' };
+    if (Nest.alert.drowsy(c) || Nest.alert.dayDrowsy(c)) return { text: '困倦', cls: 'sky' };
     if (feedVal >= L.full) return { text: '吃饱了', cls: 'gold' };
     return { text: '精神', cls: 'gold' };
   }
@@ -418,6 +418,7 @@
   };
 
   Nest.feed?.onChange?.(() => { if (!panel.hidden) render(); });
+  Nest.alert?.onChange?.(() => { if (!panel.hidden) render(); });
   Nest.hats?.onChange?.(() => { if (!panel.hidden) render(); });
 
   Nest.healthUi = { render, draw, pokeAvatar, greetOnOpen };

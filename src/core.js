@@ -220,10 +220,11 @@ window.Nest = {};
       bits.push(`act=${c.act ? `${c.t.toFixed(1)}/${(+c.act.dur).toFixed(1)}秒 img=${c.pose && c.pose.img} 接着=${next}` : '空'}`);
     }
     if (['walk', 'hop'].includes(c.state)) bits.push(`tx=${c.tx}`);
-    if (c.napUntil) bits.push(`nap=${(c.napUntil - Nest.clock).toFixed(0)}秒`);
+    if (c.napping) bits.push(`nap=${Math.round(c.wake)}/${Math.round(c.napTarget)}`);
     if (c.carrying) bits.push(`叼着=${c.carrying.id}`);
     if (c.night.pulled) bits.push('pulled');
-    if (c.night.alert) bits.push(`清醒=${Math.round(c.night.alert)}`);
+    if (typeof c.wake === 'number') bits.push(`清醒=${Math.round(c.wake)}`);
+    if (c.night.alert) bits.push(`夜醒=${Math.round(c.night.alert)}`);
     if (c.night.awake) bits.push('半夜醒着');
     return `${NAME[c.name]}在${DOING[c.state] || c.state}，${Math.round(sec)} 秒没挪地方［${bits.join(' ')}］`;
   }

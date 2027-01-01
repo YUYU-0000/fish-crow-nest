@@ -5,10 +5,11 @@
 
   const SAVE_KEY = 'nest.feed';
   const DEFAULT_VAL = { crow: 85, fish: 82 };
-  const LINES = { full: 85, hungry: 45, starve: 25 };
-  const AWAKE_DROP = 0.0036;
-  const SLEEP_DROP = 0.0012;
-  const OFFLINE_FLOOR = 25;
+  const LINES = { full: 85, hungry: 45, starve: 30 };
+  const FLOOR = 25;
+  const AWAKE_DROP = { crow: 1 / 120, fish: 1 / 210 };
+  const SLEEP_DROP = 1 / 600;
+  const OFFLINE_MAX_LOSS = 15;
   const OFFLINE_CAP = 12 * 3600;
   const SAVE_EVERY = 30;
 
@@ -43,11 +44,11 @@
       return;
     }
     const elapsed = clamp(((Date.now() - (raw.at || Date.now())) / 1000) || 0, 0, OFFLINE_CAP);
-    const offlineLoss = elapsed * SLEEP_DROP;
+    const offlineLoss = Math.min(OFFLINE_MAX_LOSS, elapsed * SLEEP_DROP);
     for (const name of ['crow', 'fish']) {
       const base = typeof raw[name] === 'number' && Number.isFinite(raw[name]) ? raw[name] : DEFAULT_VAL[name];
-      const next = base > OFFLINE_FLOOR ? Math.max(OFFLINE_FLOOR, base - offlineLoss) : base;
-      state[name] = clamp(next, 0, 100);
+      const next = Math.max(FLOOR, base - offlineLoss);
+      state[name] = clamp(next, FLOOR, 100);
     }
     save();
   })();
@@ -56,7 +57,7 @@
 
   const keyOf = (c) => (typeof c === 'string' ? c : c && c.name);
   const creatureOf = (c) => (typeof c === 'string' ? Nest[c] : c);
-  const value = (c) => Math.round(clamp(state[keyOf(c)] ?? 80, 0, 100));
+  const value = (c) => Math.round(clamp(state[keyOf(c)] ?? 80, FLOOR, 100));
   const isFull = (c) => (state[keyOf(c)] ?? 80) >= LINES.full;
   const isHungry = (c) => (state[keyOf(c)] ?? 80) < LINES.hungry;
   const isStarving = (c) => (state[keyOf(c)] ?? 80) < LINES.starve;
@@ -64,17 +65,27 @@
   function eat(c, amt) {
     const k = keyOf(c);
     if (!(k in state)) return;
-    state[k] = clamp(state[k] + amt, 0, 100);
+    state[k] = clamp(state[k] + amt, FLOOR, 100);
     const who = creatureOf(c);
     if (who) who.ateAt = Nest.clock;
     save();
     notify();
   }
 
+  function spend(c, amt = 1) {
+    const k = keyOf(c);
+    const n = Number(amt) || 0;
+    if (!(k in state) || n <= 0) return;
+    const prev = Math.round(state[k]);
+    state[k] = clamp(state[k] - n, FLOOR, 100);
+    save();
+    if (Math.round(state[k]) !== prev) notify();
+  }
+
   function set(c, val) {
     const k = keyOf(c);
     if (!(k in state)) return;
-    state[k] = clamp(Number(val) || 0, 0, 100);
+    state[k] = clamp(Number(val) || 0, FLOOR, 100);
     save();
     notify();
   }
@@ -376,10 +387,15 @@
   }
 
   function update(dt) {
+    const simDt = dt * (Nest.simScale || 1);
+    let changed = false;
     for (const c of Nest.creatures) {
-      const rate = c.inBed() ? SLEEP_DROP : AWAKE_DROP;
-      state[c.name] = clamp(state[c.name] - rate * dt, 0, 100);
+      const rate = c.inBed() ? SLEEP_DROP : AWAKE_DROP[c.name];
+      const prev = Math.round(state[c.name]);
+      state[c.name] = clamp(state[c.name] - rate * simDt, FLOOR, 100);
+      if (Math.round(state[c.name]) !== prev) changed = true;
     }
+    if (changed) notify();
     saveTimer += dt;
     if (saveTimer >= SAVE_EVERY) {
       saveTimer = 0;
@@ -491,6 +507,7 @@
     isHungry,
     isStarving,
     eat,
+    spend,
     set,
     dropTreat,
     decide,

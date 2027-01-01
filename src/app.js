@@ -155,11 +155,21 @@
 
   // 主循环，每帧先算再画，预览模式由外部逐帧推进。
   const params = new URLSearchParams(location.search);
+  const warp = params.has('warp') ? (+params.get('warp') || 0) : 0;
+  Nest.simScale = warp > 0 ? warp * 60 : 1;
   Nest.minutes = () => {
     if (!params.has('hour')) { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
-    return (+params.get('hour') * 60 + Nest.clock * (+params.get('warp') || 0)) % 1440;
+    return (+params.get('hour') * 60 + Nest.clock * warp) % 1440;
   };
   Nest.clock = 0;
+  Nest.spendEnergy = (who, amt = 1) => {
+    const list = Array.isArray(who) ? who : who ? [who] : (Nest.creatures || []);
+    for (const c of list) {
+      Nest.feed?.spend?.(c, amt);
+      Nest.alert?.spendWake?.(c, amt);
+    }
+  };
+  Nest.alert.init?.();
 
   if (params.get('sidebar') === '1') {
     Nest.room.setCabinet(true, true);
