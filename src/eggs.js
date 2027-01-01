@@ -136,15 +136,6 @@
     };
   }
 
-  function stepSpring4(sp, dt) {
-    const h = dt / 4;
-    for (let k = 0; k < 4; k++) {
-      const a = -320 * sp.sq - 13 * sp.v;
-      sp.v += a * h;
-      sp.sq += sp.v * h;
-    }
-  }
-
   function stepRunner(r, dt) {
     if (!r) return false;
     let rem = Math.max(0, dt);
@@ -162,8 +153,8 @@
         r.sc.v = 0;
         r.ci++;
       }
-      stepSpring4(r.sf, step);
-      stepSpring4(r.sc, step);
+      Nest.stepSpring4(r.sf, step);
+      Nest.stepSpring4(r.sc, step);
       r.t = nextT;
       if (r.t >= NY_DUR) {
         if (!r.loop) return true;

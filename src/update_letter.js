@@ -34,15 +34,6 @@
   const lerp = (a, b, k) => a + (b - a) * clamp(k, 0, 1);
   const hopk = (k, h = 2, n = 2) => -Math.round(Math.abs(Math.sin(k * Math.PI * n)) * h);
 
-  function stepSpring4(sp, dt) {
-    const h = dt / 4;
-    for (let k = 0; k < 4; k++) {
-      const a = -320 * sp.sq - 13 * sp.v;
-      sp.v += a * h;
-      sp.sq += sp.v * h;
-    }
-  }
-
   function currentLetterX() {
     if (t >= 9.1) return 59;
     if (t >= 9.0) return 57 + Math.round(((t - 9.0) / 0.1) * 2);
@@ -169,17 +160,17 @@
         while (ci < CK.length && CK[ci][0] <= nextT) { sc.sq = CK[ci][1]; sc.v = 0; ci++; }
         while (ei < EK.length && EK[ei][0] <= nextT) { se.sq = EK[ei][1]; se.v = 0; ei++; }
         while (fi < FK.length && FK[fi][0] <= nextT) { sf.sq = FK[fi][1]; sf.v = 0; fi++; }
-        stepSpring4(sc, step);
-        stepSpring4(se, step);
-        stepSpring4(sf, step);
+        Nest.stepSpring4(sc, step);
+        Nest.stepSpring4(se, step);
+        Nest.stepSpring4(sf, step);
         t = nextT;
         if (!noteShown && t >= 1.15) {
           noteShown = true;
           Nest.ui.showNote(NOTE_TEXT, 0);
         }
       } else if (phase === 'leave') {
-        stepSpring4(sc, step);
-        stepSpring4(sf, step);
+        Nest.stepSpring4(sc, step);
+        Nest.stepSpring4(sf, step);
         leaveT += step;
         if (leaveT >= 1.65) {
           finishLeave();

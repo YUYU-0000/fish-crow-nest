@@ -58,6 +58,14 @@ window.Nest = {};
     sp.sq = Nest.clamp(sp.sq + sp.sqv * dt, min, max);
     if (Math.abs(sp.sq) < 0.004 && Math.abs(sp.sqv) < 0.05) sp.sq = sp.sqv = 0;
   };
+  Nest.stepSpring4 = (sp, dt) => {
+    const h = dt / 4;
+    for (let k = 0; k < 4; k++) {
+      const a = -320 * sp.sq - 13 * sp.v;
+      sp.v += a * h;
+      sp.sq += sp.v * h;
+    }
+  };
 
   // 弹簧压扁拉长不缩放整张图，按目标宽高在身子中下段抽掉或复制整行整列，保住描边和五官。
   const squashCache = new Map();

@@ -647,7 +647,6 @@
         [() => sulk(m, s), sulkBoost ? 2.5 : 0.45],
       ];
     },
-    get trinkets() { return Nest.trinkets.items; },
     demo: {
       jealous: (mark) => jealous(Nest.crow, Nest.fish, mark || 'angry'),
       giftThanks: (kind) => gift(Nest.crow, kind || 'flower', 'thanks'),

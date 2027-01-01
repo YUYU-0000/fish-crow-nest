@@ -138,7 +138,9 @@
 
   api.floorY = () => {
     const s = S();
-    return s && s.state === 'floor' ? FLOOR_Y : null;
+    if (!s) return null;
+    if (s.state === 'rim') return 57;
+    return s.state === 'floor' ? FLOOR_Y : null;
   };
   api.drawCarried = (ctx, who) => {
     const s = S();
@@ -157,12 +159,8 @@
       if (Math.floor(Nest.clock * 1.5) % 3 === 0) { ctx.fillStyle = '#E6F3E8'; ctx.fillRect(x + 2, y - 1, 1, 1); }
       return;
     }
-    if (s.state === 'rim') {
-      if (layer === 'back') drawBright(ctx, s);
-      return;
-    }
     if (s.state === 'hidden') return;
-    if (s.state === 'floor') {
+    if (s.state === 'floor' || s.state === 'rim') {
       if (layer === 'floor') drawBright(ctx, s);
       return;
     }

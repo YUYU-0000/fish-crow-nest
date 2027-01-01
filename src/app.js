@@ -205,7 +205,6 @@
     Nest.ambient.update(dt);
     for (const c of Nest.creatures) c.update(dt);
     Nest.alert.update(dt);
-    Nest.life.update(dt);
     Nest.shineActs.update(dt);
     Nest.props.update(dt);
     Nest.trinkets?.update?.(dt);
@@ -254,7 +253,6 @@
     Nest.props.draw(ctx, 'nest');
     Nest.drawNestProps(ctx);
     if (nest.length || Nest.blanket) Nest.room.drawBasketFront(ctx, bg);
-    Nest.shineActs.draw(ctx, 'hidden');
     for (const c of ground) c.drawShadow(ctx);
     const layers = ground.map((c) => ({ y: creatureDepth(c), draw: () => { c.draw(ctx); drawCarried(ctx, c); } }));
     if (letterActive) layers.push({ y: 72.5, draw: () => Nest.updateLetter.draw(ctx) });

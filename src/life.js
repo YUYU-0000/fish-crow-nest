@@ -294,8 +294,7 @@
     const crow = Nest.crow, fish = Nest.fish;
     const first = plan.size === 0;
     const fresh = (c, wake) => {
-      const lastNight = first ? (saved.day === dayKey(36) ? saved[c.name]?.wakes : 0) : plan.get(c).wakes;
-      const p = { bed: rnd(...BED), wake: rnd(...wake), insomnia: null, wakes: 0, own: 0, pulls: 0, tired: lastNight || 0 };
+      const p = { bed: rnd(...BED), wake: rnd(...wake), insomnia: null, wakes: 0, own: 0, pulls: 0 };
       if (first && saved.day === day) Object.assign(p, saved[c.name]);
       return p;
     };
@@ -333,7 +332,6 @@
     if (c.napping) return (c.wake ?? 90) < c.napTarget;
     return life.bedtime(c) && !alert.awake(c);
   };
-  life.tired = () => 0;
 
   life.beginNap = (c, target) => {
     c.napping = true;
@@ -387,7 +385,6 @@
     if (life.bedtime(c) || speed < ROMP_THROW) return;
     alert.spendWake(c, 1);
   };
-  life.update = () => {};
 
   life.tick = (c) => {
     if (c.napping) return;
