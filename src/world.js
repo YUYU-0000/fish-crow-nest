@@ -224,6 +224,7 @@
 
   room.click = (x, y) => {
     const pl = P();
+    if (Nest.visitors?.clickFront?.(x, y)) return true;
     if (Nest.notes?.click?.(x, y)) return true;
     if (Nest.visitors?.click?.(x, y)) return true;
     if (inside(pl.window?.hit, x, y)) {

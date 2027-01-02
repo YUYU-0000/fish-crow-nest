@@ -238,7 +238,7 @@
 
   const handle = {
     hit(x, y) {
-      if (!visualPlaced || item.state !== 'rest') return false;
+      if (!visualPlaced || item.state !== 'rest' || Nest.visitors?.hidesGramo?.()) return false;
       return x >= item.x + 1 && x <= item.x + 19 && y >= item.y && y <= item.y + H;
     },
     center() {
@@ -285,11 +285,18 @@
   function standXFor(c) {
     const rx = item.x + 29;
     const lx = item.x - 9;
-    const okR = rx >= c.xMin && rx <= c.xMax;
-    const okL = lx >= c.xMin && lx <= c.xMax;
+    const vz = Nest.visitors?.stayZone?.();
+    const blocked = (x) => !!vz && x >= vz[0] && x <= vz[1];
+    const okR = rx >= c.xMin && rx <= c.xMax && !blocked(rx);
+    const okL = lx >= c.xMin && lx <= c.xMax && !blocked(lx);
     if (okR && okL) return Math.abs(c.x - lx) < Math.abs(c.x - rx) ? lx : rx;
     if (okR) return rx;
     if (okL) return lx;
+    const rawR = rx >= c.xMin && rx <= c.xMax;
+    const rawL = lx >= c.xMin && lx <= c.xMax;
+    if (rawR && rawL) return Math.abs(c.x - lx) < Math.abs(c.x - rx) ? lx : rx;
+    if (rawR) return rx;
+    if (rawL) return lx;
     return clamp(rx, c.xMin, c.xMax);
   }
 
@@ -512,7 +519,7 @@
   }
 
   function collectLayers(layers, ctx) {
-    if (visualPlaced && item.state === 'rest') {
+    if (visualPlaced && item.state === 'rest' && !Nest.visitors?.hidesGramo?.()) {
       layers.push({ y: item.bottom(), draw: () => drawBody(ctx) });
     }
     for (const v of vanishes) {

@@ -23,6 +23,7 @@
     hand.x = x; hand.y = y;
     hand.inRoom = true;
     hand.movedAt = Nest.clock;
+    if (Nest.visitors?.hitFloat?.(x, y)) { hand.press = { x, y }; return false; }
     const dist = (h) => { const c = h.center(); return Math.hypot(c.x - x, c.y - y); };
     const hits = [
       Nest.shineActs.handle,
@@ -241,6 +242,7 @@
     Nest.trinkets?.drawCarried?.(ctx, who);
     Nest.feed?.drawCarried?.(ctx, who);
     Nest.visitors?.drawLeafOn?.(ctx, who);
+    Nest.visitors?.drawCarryOn?.(ctx, who);
   }
 
   function creatureDepth(c) {
@@ -258,7 +260,7 @@
     ctx.drawImage(bg, 0, 0);
     Nest.ambient.draw(ctx, bg);
     Nest.notes?.draw?.(ctx);
-    Nest.visitors?.drawBack?.(ctx);
+    Nest.visitors?.drawBack?.(ctx, bg);
     Nest.hatActs?.drawBack?.(ctx);
     Nest.props.draw(ctx, 'back');
     Nest.shineActs.draw(ctx, 'back');
@@ -327,7 +329,7 @@
     Nest.visitors?.drawShadow?.(ctx);
     const layers = ground.map((c) => ({ y: creatureDepth(c), draw: () => { c.draw(ctx); drawCarried(ctx, c); } }));
     Nest.gramo?.collectLayers?.(layers, ctx);
-    Nest.visitors?.collectLayers?.(layers, ctx);
+    Nest.visitors?.collectLayers?.(layers, ctx, bg);
     if (letterActive) layers.push({ y: 72.5, draw: () => Nest.updateLetter.draw(ctx) });
     const shineY = Nest.shineActs.floorY?.();
     if (shineY !== null && shineY !== undefined) layers.push({ y: shineY, draw: () => Nest.shineActs.draw(ctx, 'floor') });

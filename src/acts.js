@@ -400,7 +400,12 @@
   acts.idleAction = (c) => {
     if (c !== Nest.crow) return false;
     const r = Math.random();
-    if (r < 0.1) { acts.preen(c); return true; }
+    if (r < 0.1) {
+      const ax = Nest.visitors?.avoidX?.(c);
+      if (ax !== null && ax !== undefined) c.goTo(ax, () => acts.preen(c));
+      else acts.preen(c);
+      return true;
+    }
     if (r < 0.16 && hasPlace('window') && Nest.room.curt === 'open') { acts.lookOut(c); return true; }
     return false;
   };
@@ -690,7 +695,11 @@
     if (near && !meet.wasNear && Nest.clock > meet.coolUntil && Math.random() < MEET_CHANCE) {
       meet.coolUntil = Nest.clock + rnd(...COOL);
       const s = c.x < f.x ? 1 : -1;
-      const m = clamp((c.x + f.x) / 2, Math.max(30, Math.max(c.xMin, f.xMin) + 10), 95);
+      let m = clamp((c.x + f.x) / 2, Math.max(30, Math.max(c.xMin, f.xMin) + 10), 95);
+      const vz = Nest.visitors?.stayZone?.();
+      if (vz && m + 10 >= vz[0] && m - 10 <= vz[1]) {
+        m = clamp(vz[0] - 12, Math.max(30, Math.max(c.xMin, f.xMin) + 10), 95);
+      }
       const pool = [
         ...Object.keys(scenes).map((name) => [() => scenes[name](m, s), 1]),
         ...(Nest.actsMore ? Nest.actsMore.groundPool(m, s) : []),

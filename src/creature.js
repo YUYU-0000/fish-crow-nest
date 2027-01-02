@@ -117,6 +117,10 @@
       const bad = (x) => Math.abs(x - this.x) < 15 || (vz && x >= vz[0] && x <= vz[1]);
       let tx = rnd(this.xMin, this.xMax);
       for (let i = 0; i < 10 && bad(tx); i++) tx = rnd(this.xMin, this.xMax);
+      if (vz && tx >= vz[0] && tx <= vz[1]) {
+        const ax = Nest.visitors?.avoidX?.(this, tx);
+        if (ax !== null && ax !== undefined) tx = ax;
+      }
       this.goTo(tx);
     }
     intoNest(then) {
@@ -429,6 +433,10 @@
       switch (this.state) {
         case 'idle':
           this.wait -= dt;
+          if (!this.pair && !this.carrying && !this.busy && !Nest.visitors?.holdsCreature?.(this) && !Nest.visitors?.isPrepping?.()) {
+            const ax = Nest.visitors?.avoidX?.(this);
+            if (ax !== null && ax !== undefined) { this.goTo(ax); break; }
+          }
           if (this.wait <= 0) this.think();
           break;
         case 'hop': this.updateHop(dt); break;

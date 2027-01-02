@@ -35,6 +35,15 @@ window.Nest = {};
     'puffer_leaf', 'puffer_leaf2', 'puffer_lemon0', 'puffer_lemon1', 'puffer_lemon2', 'puffer_small',
     'tent_lid0_0', 'tent_lid0_1', 'tent_lid0_2', 'tent_lid1_0', 'tent_lid1_1', 'tent_lid1_2',
     'tent_lid2_0', 'tent_lid2_1', 'tent_lid2_2', 'tent_lid3_0', 'tent_lid3_1', 'tent_lid3_2',
+    'crab_bare1', 'crab_bare2', 'crab_berry1', 'crab_berry2', 'crab_cup1', 'crab_cup2', 'crab_house1', 'crab_house2',
+    'crab_kick1', 'crab_kick2', 'crab_peek', 'crab_pot1', 'crab_pot2', 'crab_pumpkin1', 'crab_pumpkin2',
+    'crab_shell', 'crab_shell0', 'crab_shell1', 'crab_shell_r1', 'crab_shell_r2', 'crab_shell_r3', 'crab_up',
+    'crab_walk1', 'crab_walk2', 'wear_berry', 'wear_cup', 'wear_house', 'wear_pot', 'wear_pumpkin',
+    'parrot', 'parrot_baby', 'parrot_bow1', 'parrot_bow2', 'parrot_bow3', 'parrot_cap',
+    'parrot_color_egg', 'parrot_egg', 'parrot_egg_crack', 'parrot_feather', 'parrot_feather_l', 'parrot_note',
+    'parrot_peek', 'parrot_round', 'parrot_shell', 'parrot_shut',
+    'parrot_song0_e8443a', 'parrot_song1_3baa5c', 'parrot_song1_3d6fd8', 'parrot_song1_e8443a', 'parrot_song1_fff6e2',
+    'parrot_song2_f28a3a', 'parrot_song2_f7d046', 'parrot_song2_ffe9a8', 'parrot_tilt', 'parrot_young',
   ];
   for (const r of ROOMS) {
     if (r.thumb) NAMES.push(r.thumb);
