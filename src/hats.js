@@ -170,6 +170,59 @@
     return Math.max(0, -off.dy);
   }
 
+  const isCrowSprite = (n) => n === 'crow' || n.startsWith('crow_');
+  const isFishSprite = (n) => n === 'fish' || n.startsWith('fish_');
+  const isHeartSprite = (n) => n === 'heart' || n === 'heart_small' || n === 'heart_dot';
+
+  function findEmoOwner(fr, x, y, w, h, isBodyFn) {
+    const ecx = x + w / 2;
+    let best = null;
+    let bestScore = Infinity;
+    for (const c of fr) {
+      if (!isCrowSprite(c[0]) && !isFishSprite(c[0]) && !(isBodyFn && isBodyFn(c[0]))) continue;
+      const dx = Math.abs((c[1] + c[3] / 2) - ecx);
+      const gap = c[2] - (y + h);
+      if (dx > 14 || c[2] < y - 2 || gap > 16) continue;
+      const score = dx + Math.max(0, gap) * 0.5;
+      if (score < bestScore) { bestScore = score; best = c; }
+    }
+    return best;
+  }
+
+  function emoLift(fr, o, frameIdx, frames, isBodyFn = null, opts = null) {
+    const [name, x, y, w, h] = o;
+    const isH = isHeartSprite(name);
+    if (!isH && !name.startsWith('fx_')) return 0;
+    if (isH && opts?.skipHeart) return 0;
+    const owner = findEmoOwner(fr, x, y, w, h, isBodyFn);
+    if (!owner) return 0;
+    const who = isCrowSprite(owner[0]) ? Nest.crow : isFishSprite(owner[0]) ? Nest.fish : null;
+    if (!who) return 0;
+    const lift = topLift(who, owner[0]);
+    if (!lift) return 0;
+    const hatTop = owner[2] - lift;
+    if (isH) {
+      let fi = frameIdx;
+      let startY = y;
+      let startH = h;
+      let startOwner = owner;
+      while (fi > 0 && frames) {
+        const prevFr = frames[fi - 1];
+        const ph = prevFr.find((p) => isHeartSprite(p[0]) && Math.abs(p[1] - x) <= 6);
+        if (!ph) break;
+        startY = ph[2];
+        startH = ph[4];
+        const po = findEmoOwner(prevFr, ph[1], ph[2], ph[3], ph[4], isBodyFn);
+        if (po) startOwner = po;
+        fi--;
+      }
+      const startGap = startOwner[2] - (startY + startH);
+      return startGap <= 4 ? lift : Math.max(0, (y + h) - (hatTop - 2));
+    }
+    const bareGap = owner[2] - (y + h);
+    return bareGap <= 3 ? lift : Math.max(0, (y + h) - (hatTop - 2));
+  }
+
   function drawOnBody(ctx, who, ax, topY, flip, imgName) {
     drawPose(ctx, who, who && who.hat, ax, topY, flip, imgName);
   }
@@ -261,6 +314,6 @@
   Nest.HAT_LIST = HAT_LIST;
   Nest.hats = {
     get, set, load, save, onChange,
-    sprite, drawPose, drawOnBody, drawOnWalk, drawOnHop, drawOnHeld, drawAir, topLift,
+    sprite, drawPose, drawOnBody, drawOnWalk, drawOnHop, drawOnHeld, drawAir, topLift, emoLift,
   };
 })();

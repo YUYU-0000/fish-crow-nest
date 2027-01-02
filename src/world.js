@@ -227,6 +227,7 @@
     if (Nest.visitors?.clickFront?.(x, y)) return true;
     if (Nest.notes?.click?.(x, y)) return true;
     if (Nest.visitors?.click?.(x, y)) return true;
+    if (Nest.roomShows?.click?.(x, y)) return true;
     if (inside(pl.window?.hit, x, y)) {
       room.setCurtain(room.curt === 'open' ? 'closed' : 'open', CLICK_FADE);
       return true;
@@ -248,7 +249,7 @@
   };
   room.isHotspot = (x, y) => {
     const pl = P();
-    return inside(pl.cabinet?.hit, x, y) || inside(pl.heart?.hit, x, y) || !!Nest.notes?.hit?.(x, y) || !!Nest.visitors?.isHotspot?.(x, y);
+    return inside(pl.cabinet?.hit, x, y) || inside(pl.heart?.hit, x, y) || !!Nest.notes?.hit?.(x, y) || !!Nest.visitors?.isHotspot?.(x, y) || !!Nest.roomShows?.isHotspot?.(x, y);
   };
 
   room.setCabinet = (open, instant = false) => {
@@ -284,6 +285,7 @@
       }
       Nest.blanket = null;
       Nest.visitors?.onRoomLeave?.();
+      Nest.roomShows?.onRoomLeave?.();
       if (Nest.crow) Nest.crow.clearActive(false);
       if (Nest.fish) Nest.fish.clearActive(false);
       Nest.props?.saveRoom?.(oldTheme);
@@ -994,6 +996,22 @@
       ctx.fillStyle = p.color;
       if (!p.glyph) {
         ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+        continue;
+      }
+      if (p.glyph === 'heart') {
+        const k = p.age / p.life;
+        const rx = Math.round(p.x), ry = Math.round(p.y);
+        if (k < 0.6) {
+          for (const [dx, dy] of GLYPH.heart) ctx.fillRect(rx + dx, ry + dy, 1, 1);
+        } else if (k < 0.8) {
+          const im = Nest.img.heart_small;
+          if (im) ctx.drawImage(im, rx, ry + 1);
+          else for (const [dx, dy] of [[0, 1], [2, 1], [1, 2]]) ctx.fillRect(rx + dx, ry + dy, 1, 1);
+        } else {
+          const im = Nest.img.heart_dot;
+          if (im) ctx.drawImage(im, rx + 1, ry + 1);
+          else ctx.fillRect(rx + 1, ry + 1, 1, 1);
+        }
         continue;
       }
       ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);

@@ -48,6 +48,7 @@ window.Nest = {};
     'ghostgirl', 'ghostgirl_0', 'ghostgirl_1', 'ghostgirl_shut',
     'hankie', 'hankie_cloth', 'hankie_cloth_l', 'hankie_drop1', 'hankie_drop2',
     'hankie_flat', 'hankie_flat_shut', 'hankie_open1', 'hankie_open2',
+    'heart_small', 'heart_dot',
   ];
   for (const r of ROOMS) {
     if (r.thumb) NAMES.push(r.thumb);

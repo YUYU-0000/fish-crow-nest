@@ -226,6 +226,7 @@
     Nest.gramo?.update?.(dt);
     Nest.notes?.update?.(dt);
     Nest.visitors?.update?.(dt);
+    Nest.roomShows?.update?.(dt);
     Nest.trinkets?.update?.(dt);
     Nest.feed?.update?.(dt);
     Nest.runTimers();
@@ -261,14 +262,17 @@
     Nest.ambient.draw(ctx, bg);
     Nest.notes?.draw?.(ctx);
     Nest.visitors?.drawBack?.(ctx, bg);
+    Nest.roomShows?.drawBack?.(ctx, bg);
     Nest.hatActs?.drawBack?.(ctx);
     Nest.props.draw(ctx, 'back');
     Nest.shineActs.draw(ctx, 'back');
     Nest.feed?.draw?.(ctx, 'back');
     const letterActive = !!Nest.updateLetter?.isActive?.();
     const visitorClip = !letterActive && !!Nest.visitors?.isClipPlaying?.();
-    const nest = letterActive || visitorClip ? [] : Nest.creatures.filter((c) => c.inNest());
-    const ground = letterActive || visitorClip ? [] : Nest.creatures.filter((c) => !c.inNest() && c.state !== 'held');
+    const showClip = !letterActive && !visitorClip && !!Nest.roomShows?.isClipPlaying?.();
+    const hideCreatures = letterActive || visitorClip || showClip;
+    const nest = hideCreatures ? [] : Nest.creatures.filter((c) => c.inNest());
+    const ground = hideCreatures ? [] : Nest.creatures.filter((c) => !c.inNest() && c.state !== 'held');
     const held = letterActive ? [] : Nest.creatures.filter((c) => !c.inNest() && c.state === 'held');
     const tentNest = Nest.place.nest;
     if (tentNest && tentNest.frontMask) {
@@ -327,9 +331,11 @@
     for (const c of ground) c.drawShadow(ctx);
     Nest.gramo?.drawShadow?.(ctx);
     Nest.visitors?.drawShadow?.(ctx);
+    Nest.roomShows?.drawShadow?.(ctx);
     const layers = ground.map((c) => ({ y: creatureDepth(c), draw: () => { c.draw(ctx); drawCarried(ctx, c); } }));
     Nest.gramo?.collectLayers?.(layers, ctx);
     Nest.visitors?.collectLayers?.(layers, ctx, bg);
+    Nest.roomShows?.collectLayers?.(layers, ctx, bg);
     if (letterActive) layers.push({ y: 72.5, draw: () => Nest.updateLetter.draw(ctx) });
     const shineY = Nest.shineActs.floorY?.();
     if (shineY !== null && shineY !== undefined) layers.push({ y: shineY, draw: () => Nest.shineActs.draw(ctx, 'floor') });
@@ -355,6 +361,7 @@
     Nest.feed?.draw?.(ctx, 'front');
     Nest.hatActs?.drawFront?.(ctx);
     Nest.visitors?.drawFront?.(ctx);
+    Nest.roomShows?.drawFront?.(ctx);
     Nest.fx.draw(ctx);
     if (Nest.eggs?.isPlaying?.() || Nest.eggs?.isFading?.()) Nest.eggs.drawRoom(ctx);
     Nest.wardrobe?.draw?.();

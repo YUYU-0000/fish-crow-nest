@@ -532,6 +532,7 @@
 
   const scenes = {
     nuzzle(m, s) {
+      if (Nest.roomShows?.tryHeartGift?.()) return;
       const c = Nest.crow, f = Nest.fish;
       gather(m - 7 * s, m + 7 * s, (cOk, fOk) => {
         c.face = s; f.face = -s;
@@ -568,6 +569,7 @@
       });
     },
     snuggle(m, s) {
+      if (Nest.roomShows?.tryHeartGift?.()) return;
       const c = Nest.crow, f = Nest.fish;
       gather(m - 7 * s, m + 7 * s, (cOk, fOk) => {
         c.face = s; f.face = -s;

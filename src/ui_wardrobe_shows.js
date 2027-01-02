@@ -119,9 +119,12 @@
 
   function heart(ctx, t, a, x, y, d = 0.8) {
     const k = (t - a) / d;
-    if (k >= 0 && k < 1 && (k < 0.8 || Math.trunc(t * 20) % 2)) {
-      rows(ctx, ['r.r', 'rrr', '.r.'], COL, x + Math.sin(k * 5) * 0.7, y - 5 * k);
-    }
+    if (k < 0 || k >= 1) return;
+    const hx = x + Math.sin(k * 5) * 0.7;
+    const hy = y - 5 * k;
+    if (k < 0.6) rows(ctx, ['r.r', 'rrr', '.r.'], COL, hx, hy);
+    else if (k < 0.8) rows(ctx, ['r.r', '.r.'], COL, hx, hy + 1);
+    else rows(ctx, ['r'], COL, hx + 1, hy + 1);
   }
 
   function crumbs(ctx, t, d, x, y, cols = 'rw', pal = COL) {
