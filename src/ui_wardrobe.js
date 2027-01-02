@@ -97,14 +97,14 @@
       const nowPlaced = Nest.gramo.setPlaced(!wasPlaced);
       cell.classList.toggle('placed', nowPlaced);
       if (!wasPlaced && nowPlaced) {
-        stage.playShow('gramo');
-      } else if (!nowPlaced && stage.currentShow()) {
-        stage.stopShow(true);
+        stage.triggerItem('gramo');
+      } else if (!nowPlaced) {
+        stage.cancelItem('gramo');
       }
       stage.draw();
       return;
     }
-    stage.playShow(item.id);
+    stage.triggerItem(item.id);
     stage.draw();
   }
 
@@ -388,6 +388,9 @@
     refresh: renderAll,
     playAnim: stage.playAnim,
     playShow: stage.playShow,
+    playCustom: stage.playCustom,
+    triggerItem: stage.triggerItem,
+    cancelItem: stage.cancelItem,
     selectTab(id) {
       if (!shows.TABS.some((t) => t.id === id)) return;
       curTab = id;

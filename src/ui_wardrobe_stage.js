@@ -11,6 +11,7 @@
 
   const stageAnim = { crow: null, fish: null };
   let itemShow = null;
+  let trailFx = null;
   const stageSpring = {
     crow: { sq: 0, sqv: 0 },
     fish: { sq: 0, sqv: 0 },
@@ -121,6 +122,7 @@
     if (!who) return;
     if (itemShow) {
       itemShow = null;
+      trailFx = null;
       stageSpring.crow.sq = stageSpring.crow.sqv = 0;
       stageSpring.fish.sq = stageSpring.fish.sqv = 0;
       lastOff.crow.dx = lastOff.crow.dy = 0;
@@ -156,8 +158,7 @@
     else if (kind === 'greet' && !isCrow) kickSpring(who, 0.14, 0);
   }
 
-  function playShow(id) {
-    const built = Nest.wardrobeShows?.createShow?.(id);
+  function startBuilt(built, startOffset = 0) {
     if (!built) return false;
     stageAnim.crow = stageAnim.fish = null;
     stageSpring.crow.sq = stageSpring.crow.sqv = 0;
@@ -166,13 +167,71 @@
     lastOff.fish.dx = lastOff.fish.dy = 0;
     easeOff.crow = easeOff.fish = null;
     nextIdleAt = null;
-    itemShow = { ...built, start: Nest.clock || 0 };
+    built.start = (Nest.clock || 0) - startOffset;
+    itemShow = built;
     return true;
+  }
+
+  function playShow(id, opts = null) {
+    const built = Nest.wardrobeShows?.createShow?.(id, opts);
+    if (!built) return false;
+    trailFx = null;
+    return startBuilt(built, 0);
+  }
+
+  function playCustom(built, startOffset = 0) {
+    trailFx = null;
+    return startBuilt(built, startOffset);
+  }
+
+  function triggerItem(itemId) {
+    const now = Nest.clock || 0;
+    const trans = Nest.wardrobeTrans;
+    if (itemShow && itemShow.kind === 'switch') {
+      itemShow.setNext(itemId, now - itemShow.start);
+      return true;
+    }
+    if (itemShow && !itemShow.kind && trans) {
+      const snap = itemShow.snapshot ? itemShow.snapshot(now - itemShow.start) : null;
+      if (itemShow.itemId === itemId) {
+        if (snap && snap.hasProp && !snap.inEnding) {
+          trailFx = null;
+          return startBuilt(trans.createCancelShow(snap, now), 0);
+        }
+        return playShow(itemId);
+      }
+      if (snap && snap.hasProp && !snap.inEnding) {
+        trailFx = null;
+        return startBuilt(trans.createSwitchShow(snap, itemId), 0);
+      }
+    }
+    return playShow(itemId);
+  }
+
+  function cancelItem(itemId) {
+    const now = Nest.clock || 0;
+    const trans = Nest.wardrobeTrans;
+    if (!itemShow) return false;
+    if (itemShow.kind === 'switch' && itemShow.nextId === itemId) {
+      stopShow(true);
+      return true;
+    }
+    if (!itemShow.kind && itemShow.itemId === itemId) {
+      const snap = itemShow.snapshot ? itemShow.snapshot(now - itemShow.start) : null;
+      if (trans && snap && snap.hasProp && !snap.inEnding) {
+        trailFx = null;
+        return startBuilt(trans.createCancelShow(snap, now), 0);
+      }
+      stopShow(true);
+      return true;
+    }
+    return false;
   }
 
   function stopShow(snap = true) {
     if (!snap && !itemShow) return;
     itemShow = null;
+    trailFx = null;
     stageAnim.crow = stageAnim.fish = null;
     stageSpring.crow.sq = stageSpring.crow.sqv = 0;
     stageSpring.fish.sq = stageSpring.fish.sqv = 0;
@@ -184,6 +243,7 @@
 
   function reset() {
     itemShow = null;
+    trailFx = null;
     stageAnim.crow = stageAnim.fish = null;
     stageSpring.crow.sq = stageSpring.crow.sqv = 0;
     stageSpring.fish.sq = stageSpring.fish.sqv = 0;
@@ -515,14 +575,34 @@
       if (easeOff[name].t >= easeOff[name].dur) easeOff[name] = null;
     }
     if (itemShow && now - itemShow.start >= itemShow.dur) {
-      itemShow = null;
-      lastOff.crow.dx = lastOff.crow.dy = 0;
-      lastOff.fish.dx = lastOff.fish.dy = 0;
-      nextIdleAt = null;
+      if (itemShow.kind === 'switch' && itemShow.handoff) {
+        const ho = itemShow.handoff();
+        const prevStart = itemShow.start;
+        const next = Nest.wardrobeShows?.createShow?.(ho.nextId, { noIntroEmo: ho.noIntroEmo });
+        trailFx = ho.vanishFx ? { fx: ho.vanishFx, start: prevStart } : null;
+        if (next) {
+          startBuilt(next, ho.entryT || 0);
+        } else {
+          itemShow = null;
+          lastOff.crow.dx = lastOff.crow.dy = 0;
+          lastOff.fish.dx = lastOff.fish.dy = 0;
+          nextIdleAt = null;
+        }
+      } else {
+        itemShow = null;
+        lastOff.crow.dx = lastOff.crow.dy = 0;
+        lastOff.fish.dx = lastOff.fish.dy = 0;
+        nextIdleAt = null;
+      }
     }
     tickIdle(now);
 
     sctx.drawImage(stageBg, 0, 0);
+    if (trailFx) {
+      const td = now - trailFx.start;
+      if (td >= trailFx.fx.dur) trailFx = null;
+      else trailFx.fx.render(sctx, td);
+    }
     if (itemShow) {
       itemShow.render(sctx, now - itemShow.start, drawShowActor);
     } else {
@@ -608,8 +688,12 @@
     draw,
     playAnim,
     playShow,
+    playCustom,
+    triggerItem,
+    cancelItem,
     stopShow,
     currentShow: () => (itemShow ? itemShow.id : null),
+    currentState: () => (itemShow ? { id: itemShow.id, kind: itemShow.kind || 'show', itemId: itemShow.itemId || null, nextId: itemShow.nextId || null } : null),
     reset,
     clearStaleWear,
     syncClock: () => { lastStageClock = Nest.clock || 0; },

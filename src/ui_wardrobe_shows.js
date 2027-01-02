@@ -330,20 +330,158 @@
     return y;
   }
 
+  const SHOW_ENTRY = {
+    gramo: { c: 0, f: 0, t: 0.4 },
+    fishfood: { c: 0, f: 0, t: 0.35 },
+    berry: { c: -3, f: 4, t: 0.55 },
+    nut: { c: -3, f: 4, t: 0.55 },
+    pudding: { c: -3, f: 4, t: 0.55 },
+    lemoncake: { c: -3, f: 4, t: 0.55 },
+    lemon_fish: { c: -3, f: 4, t: 0.55 },
+    lemon_crow: { c: -3, f: 4, t: 0.55 },
+    sequin: { c: -3, f: 4, t: 0.55 },
+    pebble: { c: -3, f: 4, t: 0.55 },
+    flower: { c: -3, f: 4, t: 0.55 },
+  };
+
+  function emo(ctx, n, who, dx = 0, dy = 0, ox = 0, oy = 0) {
+    const m = Nest.img[`fx_${n}`];
+    if (!m) return;
+    const isCrow = who === 'crow';
+    const cx = (isCrow ? 16.5 : 30) + dx;
+    const top = isCrow ? 13 : 17;
+    const hatOff = Nest.hats.get(isCrow ? Nest.crow : Nest.fish) ? 5 : 0;
+    const rx = pyRound(cx + ox - m.width / 2);
+    const rawY = pyRound(top + dy - m.height - 1 + oy - hatOff);
+    put(ctx, m, rx, hatOff ? Math.max(0, rawY) : rawY);
+  }
+
+  function emoT(ctx, t, a, d, n, who, q, ox = 0) {
+    if (t < a || t >= a + d) return;
+    const bump = t < a + 0.06 ? 0 : t < a + 0.14 ? -1 : 0;
+    const puff = q.img && q.img.includes('puff') ? 1 : 0;
+    const stretch = Math.max(0, Math.ceil(-(q.sq || 0) * (who === 'crow' ? 14 : 11)));
+    emo(ctx, n, who, q.dx || 0, (q.dy || 0) + bump - puff - stretch, ox);
+  }
+
+  const FAN_OFF = [[-7, -15, 0], [-4, -18, 1], [0, -20, 0], [4, -18, 1], [7, -15, 0]];
+  const RING_OFF = [[-12, -5, 0], [-9, -9, 1], [-5, -12, 0], [0, -13, 1], [5, -12, 0], [9, -9, 1], [12, -5, 0]];
+  const POP_FLASH = [[0, 0], [-3, 0], [3, 0], [0, -3], [0, 3]];
+  const POP_FLASH_BIG = [...POP_FLASH, [-6, 0], [6, 0], [0, -6], [0, 6]];
+
+  function pop(ctx, t, cx, cy, big = false) {
+    if (t < 0 || t >= 0.75) return;
+    const sg = Nest.img.fx_star_gold;
+    const spl = Nest.img.fx_star_pale;
+    if (t < 0.1) {
+      for (const [dx, dy] of (big ? POP_FLASH_BIG : POP_FLASH)) {
+        put(ctx, sg, cx - 1 + dx, cy - 1 + dy);
+      }
+      return;
+    }
+    const v = (t - 0.1) / 0.65;
+    const e = 0.3 + 0.7 * (1 - (1 - v) ** 2.4);
+    const g = pyRound(v * v * 2);
+    for (const [dx, dy, pale] of (big ? RING_OFF : FAN_OFF)) {
+      const x = cx + (dx === 0 ? 0 : Math.sign(dx) * Math.trunc(Math.abs(dx) * e + 0.5));
+      const y = cy + pyRound(dy * e) + g;
+      if (v > 0.84) {
+        rows(ctx, ['*'], { '*': '#ffe9a8' }, x, y);
+      } else {
+        put(ctx, pale ? spl : sg, x - 1, y - 1);
+      }
+    }
+  }
+
+  const dustCache = new WeakMap();
+  function dustPixels(im) {
+    let list = dustCache.get(im);
+    if (list) return list;
+    const src = readPixels(im);
+    const sd = src.data;
+    list = [];
+    for (let y = 0; y < src.h; y++) {
+      for (let x = 0; x < src.w; x++) {
+        const i = (y * src.w + x) * 4;
+        if (sd[i + 3]) {
+          list.push([x, y, `rgb(${sd[i]},${sd[i + 1]},${sd[i + 2]})`]);
+        }
+      }
+    }
+    dustCache.set(im, list);
+    return list;
+  }
+
+  function dust(ctx, t, im, x0, y0) {
+    if (!im || t < 0) return;
+    const P = dustPixels(im);
+    const n = P.length;
+    if (!n) return;
+    const H = Math.max(1, im.height - 1);
+    const sg = Nest.img.fx_star_gold;
+    const spl = Nest.img.fx_star_pale;
+    let kn = 0;
+    for (let j = 0; j < n; j++) {
+      const [x, y, col] = P[j];
+      const r = (z) => {
+        const rv = Math.sin(j * 127.1 + z * 311.7) * 43758.5;
+        return rv - Math.floor(rv);
+      };
+      const a = 0.1 + (y / H) * 0.42 + r(1) * 0.16;
+      const life = 0.55 + r(2) * 0.55;
+      const up = 6 + r(3) * 14;
+      const side = (r(4) - 0.5) * 20;
+      const ph = r(5) * 6.28;
+      const keep = r(6) < Math.min(1, Math.max(10, n / 16) / n);
+      const big = keep && kn % 5 === 1;
+      if (keep) kn++;
+      const q = t - a;
+      if (q < 0) {
+        rows(ctx, ['*'], { '*': q > -0.09 ? '#ffe9a8' : col }, x0 + x, y0 + y);
+        continue;
+      }
+      if (!keep || q > life) continue;
+      const v = q / life;
+      const px = pyRound(x0 + x + side * v + Math.sin(ph + v * 5) * 0.8);
+      const py = pyRound(y0 + y - up * (1 - (1 - v) ** 1.6));
+      if (v > 0.55 && Math.trunc(q / 0.07 + ph) % 2) continue;
+      if (big && v > 0.2 && v < 0.75) {
+        put(ctx, ph > 3 ? sg : spl, px - 1, py - 1);
+      } else {
+        rows(ctx, ['*'], { '*': v < 0.45 ? '#ffd678' : '#fff2c8' }, px, py);
+      }
+    }
+  }
+
+  function flakeCanvas(colStr) {
+    const ck = `flake|${colStr}`;
+    if (xformCache.has(ck)) return xformCache.get(ck);
+    const cv = document.createElement('canvas');
+    cv.width = 2;
+    cv.height = 1;
+    rows(cv.getContext('2d'), [colStr], COL, 0, 0);
+    xformCache.set(ck, cv);
+    return cv;
+  }
+
   const registry = {};
   function registerShow(id, factory) {
     registry[id] = factory;
   }
 
-  function createShow(id) {
+  function createShow(id, opts = null) {
     const fn = registry[id];
-    return fn ? fn() : null;
+    if (!fn) return null;
+    const built = fn(opts || {});
+    if (built && !built.itemId) built.itemId = id;
+    return built;
   }
 
   Nest.wardrobeShows = {
     TABS,
     ITEMS,
     ITEM_BY_ID,
+    SHOW_ENTRY,
     tabItems,
     COL,
     pyRound,
@@ -358,6 +496,11 @@
     rows,
     heart,
     crumbs,
+    emo,
+    emoT,
+    pop,
+    dust,
+    flakeCanvas,
     stageSquash,
     rotPIL,
     flipX,

@@ -14,6 +14,7 @@ window.Nest = {};
     'crow_hop', 'crow_hop_drowsy', 'fish_hop', 'fish_hop_drowsy',
     'crow_snub', 'berry_one',
     'gramophone', 'curio_gramo', 'fx_note', 'fx_dust', 'fx_star_pale', 'fx_star_gold', 'ui_egg_newyear',
+    'fx_exclaim', 'fx_question', 'fx_sweat',
     'berry_o', 'crow_dip1', 'crow_dip2', 'crow_dip3', 'crow_sit', 'crow_sit_shut', 'crow_sit_soft',
     'fishfood_down', 'fishfood_side', 'fishfood_up',
     'lemon_top_o', 'lemoncake_1_o', 'lemoncake_2_o', 'lemoncake_body_o', 'lemoncake_fall_o',
