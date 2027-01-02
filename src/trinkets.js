@@ -13,6 +13,9 @@
     flower: { rows: ['.ppp.', 'ppypp', '.ppp.', '..s..', '.ss..'], pal: { p: '#F496AA', y: '#FFD660', s: '#60A058' } },
   };
   const floorY = () => P().trinketFloorY;
+  const floorMinX = (pl = P()) => Math.max(pl.bounds.xMin, pl.surf.floor.x0);
+  const SAVE_KEY = 'nest.trinkets';
+  const roomKey = (theme = Nest.room?.theme || 'home') => (theme === 'home' ? SAVE_KEY : `${SAVE_KEY}.${theme}`);
   const GRAV = 260;
 
   const spots = P().nest.trinketSpots;
@@ -22,6 +25,64 @@
     { id: 'gift_flower', kind: 'flower', state: 'nest', x: spots[2].x, y: spots[2].y, vx: 0, vy: 0, hop: 0, by: null, thanked: false },
   ];
   let active = null;
+
+  function save(theme = Nest.room?.theme || 'home') {
+    const pl = Nest.placeOf(theme);
+    const minX = floorMinX(pl);
+    Nest.store.set(roomKey(theme), items.map((tr) => {
+      const st = tr.state === 'nest' ? 'nest' : 'floor';
+      const x = st === 'nest' ? Math.round(tr.x) : clamp(Math.round(tr.x), minX, pl.bounds.xMax);
+      const y = st === 'nest' ? Math.round(tr.y) : pl.trinketFloorY;
+      return { id: tr.id, state: st, x, y };
+    }));
+  }
+
+  function saveRoom(theme = Nest.room?.theme || 'home') {
+    active = null;
+    const pl = Nest.placeOf(theme);
+    const minX = floorMinX(pl);
+    for (const tr of items) {
+      if (tr.by && tr.by.carrying === tr) tr.by.carrying = null;
+      tr.by = null;
+      tr.vx = tr.vy = tr.hop = 0;
+      tr.thanked = false;
+      if (tr.state !== 'nest') {
+        tr.state = 'floor';
+        tr.x = clamp(Math.round(tr.x), minX, pl.bounds.xMax);
+        tr.y = pl.trinketFloorY;
+      }
+    }
+    save(theme);
+  }
+
+  function loadRoom(theme = Nest.room?.theme || 'home') {
+    active = null;
+    const pl = Nest.placeOf(theme);
+    const sp = pl.nest?.trinketSpots || [{ x: 97, y: 56 }, { x: 99, y: 56 }, { x: 101, y: 56 }];
+    const minX = floorMinX(pl);
+    items.forEach((tr, i) => {
+      if (tr.by && tr.by.carrying === tr) tr.by.carrying = null;
+      tr.by = null;
+      tr.state = 'nest';
+      tr.x = sp[i].x;
+      tr.y = sp[i].y;
+      tr.vx = tr.vy = tr.hop = 0;
+      tr.thanked = false;
+    });
+    const saved = Nest.store.get(roomKey(theme), null);
+    if (!Array.isArray(saved)) return;
+    for (const q of saved) {
+      const tr = items.find((t) => t.id === q.id);
+      if (!tr) continue;
+      if (q.state === 'floor') {
+        tr.state = 'floor';
+        tr.x = clamp(+q.x || minX, minX, pl.bounds.xMax);
+        tr.y = pl.trinketFloorY;
+      }
+    }
+  }
+
+  loadRoom(Nest.room?.theme || 'home');
 
   function take(c, tr) {
     if (!tr || !c.canCarry(tr)) return false;
@@ -39,6 +100,7 @@
     tr.by = null;
     tr.state = nextState;
     if (extra) Object.assign(tr, extra);
+    if (nextState === 'nest' || nextState === 'floor') save();
   }
 
   function drop(tr) {
@@ -103,7 +165,7 @@
             tr.vy = -tr.vy * 0.35;
             tr.vx *= 0.55;
           } else {
-            release(tr, 'floor', { vx: 0, vy: 0 });
+            release(tr, 'floor', { x: clamp(Math.round(tr.x), floorMinX(), bnd.xMax), vx: 0, vy: 0 });
           }
         }
       }
@@ -217,6 +279,7 @@
     ART,
     get FLOOR_Y() { return floorY(); },
     items, handle, update, take, release, drop, returnToNest, tidy, pickForGift, drawOne,
+    saveRoom, loadRoom,
     getActive: () => active,
     setActive: (tr) => { active = tr; },
     floorItems: () => items.filter((tr) => tr.state === 'floor' || tr.state === 'waiting'),

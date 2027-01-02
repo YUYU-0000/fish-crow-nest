@@ -6,6 +6,7 @@ window.Nest = {};
   const TIMES = ['deep', 'dawn', 'morning', 'day', 'dusk', 'night'];
   const ROOMS = [
     { id: 'home', prefix: 'room', thumb: 'scene_home', tip: '默认小屋。' },
+    { id: 'tent', prefix: 'tent', thumb: 'scene_tent', tip: '帐篷小屋。' },
   ];
   const NAMES = [
     'crow_walk', 'crow', 'crow_shut', 'crow_peck', 'crow_peck_sparkle', 'crow_lean', 'crow_lean_open',
@@ -23,6 +24,10 @@ window.Nest = {};
     'lemon_top_o', 'lemoncake_1_o', 'lemoncake_2_o', 'lemoncake_body_o', 'lemoncake_fall_o',
     'nut', 'nut_half_l', 'nut_half_r', 'nut_red', 'nut_shell_bottom', 'nut_shell_top',
     'plate_0_o', 'pudding_1_o', 'pudding_2_o', 'pudding_j0_o', 'pudding_j1_o', 'pudding_mold_o', 'pudding_mold_short_o',
+    'tent_front_mask', 'tent_rim_mask', 'tent_cab_open',
+    'note_paper_0', 'note_paper_1', 'note_paper_2', 'note_paper_3',
+    'note_berry', 'note_crow', 'note_feather', 'note_fish', 'note_flower', 'note_heart', 'note_leaf',
+    'note_line', 'note_moon', 'note_peanut', 'note_sequin', 'note_snow', 'note_star', 'note_sun',
   ];
   for (const r of ROOMS) {
     if (r.thumb) NAMES.push(r.thumb);
@@ -204,7 +209,8 @@ window.Nest = {};
   const FINE = ['sleep', 'settle', 'sit', 'held', 'swim', 'flail'];
 
   // 守在窝边或者半夜醒着打盹都不算卡住。
-  const guarding = (c) => c === Nest.crow && Nest.fish.inBed() && !!c.nest && Math.abs(c.x - (c.nest.approach - 4)) < 2;
+  const guarding = (c) => c === Nest.crow && Nest.fish.inBed() && !!c.nest &&
+    Math.abs(c.x - (c.nest.approach - (c.nest.x >= c.nest.approach ? 4 : -4))) < 2;
   const dozing = (c) => Nest.alert.awake(c) && (Nest.alert.half(c) || c.inNest());
 
   let list = Nest.store.get(LOG_KEY, []);

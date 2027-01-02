@@ -25,8 +25,8 @@
     const fAlive = f.guard(() => true);
     const mx = Nest.hand.inRoom ? Nest.hand.x : f.x + 14;
     const dir = mx >= f.x ? 1 : -1;
-    const shieldX = clamp(f.x + dir * 12, 22, 98);
-    const fishBack = clamp(shieldX - dir * 14, 14, 106);
+    const shieldX = clamp(f.x + dir * 12, Math.max(22, c.xMin), 98);
+    const fishBack = clamp(shieldX - dir * 14, Math.max(14, f.xMin), 106);
 
     const fishDy0 = (f.state === 'act' && f.pose && f.pose.dy) || 0;
     seq(f, [
@@ -116,12 +116,13 @@
     const deliverToHand = (w, tries = 0) => {
       if (T.getActive() !== tr || tr.state !== 'beak' || tr.by !== w) { clearIfMine(); return w.idle(); }
       if (!forceEnding && !Nest.hand.inRoom) return T.returnToNest(w, tr);
-      const targetX = clamp(Nest.hand.inRoom ? Nest.hand.x : 88, 22, 98);
+      const targetX = clamp(Nest.hand.inRoom ? Nest.hand.x : 88, Math.max(22, w.xMin), 98);
       let dirDrop = targetX >= w.x ? 1 : -1;
       let standDrop = targetX - dirDrop * 8;
-      if (standDrop < 16 || standDrop > 104) {
+      const loDrop = Math.max(16, w.xMin);
+      if (standDrop < loDrop || standDrop > 104) {
         dirDrop = -dirDrop;
-        standDrop = clamp(targetX - dirDrop * 8, 16, 104);
+        standDrop = clamp(targetX - dirDrop * 8, loDrop, 104);
       }
       w.goTo(standDrop, () => {
         if (T.getActive() !== tr || tr.state !== 'beak' || tr.by !== w) { clearIfMine(); return w.idle(); }
@@ -197,7 +198,7 @@
     }
 
     const dirPick = tr.x >= c.x ? 1 : -1;
-    c.goTo(clamp(tr.x - dirPick * 8, 14, 106), () => {
+    c.goTo(clamp(tr.x - dirPick * 8, Math.max(14, c.xMin), 106), () => {
       if (T.getActive() !== tr || tr.state !== 'floor' || !c.canCarry(tr)) { clearIfMine(); return c.idle(); }
       c.face = dirPick;
       pickSeq(floorPose, 'floor', (w) => deliverToHand(w, 0));
@@ -340,7 +341,8 @@
     const c = Nest.crow, f = Nest.fish;
     c.annoyedAt = -999;
     const dir = s >= 0 ? 1 : -1;
-    const cx0 = dir > 0 ? clamp(m - 9, 24, 86) : clamp(m + 9, 34, 96);
+    const minX = Math.max(c.xMin, f.xMin);
+    const cx0 = dir > 0 ? clamp(m - 9, Math.max(24, minX), 86) : clamp(m + 9, Math.max(34, minX + 18), 96);
     Nest.meet.gather(cx0, cx0 + 18 * dir, (cAlive, fAlive) => {
       c.face = -dir; f.face = -dir;
       const cs = c.x, fs = f.x;
@@ -392,7 +394,8 @@
     const c = Nest.crow, f = Nest.fish;
     f.ateAt = -999;
     const dir = s >= 0 ? 1 : -1;
-    const cx0 = dir > 0 ? clamp(m - 10, 18, 70) : clamp(m + 10, 50, 102);
+    const minX = Math.max(c.xMin, f.xMin);
+    const cx0 = dir > 0 ? clamp(m - 10, Math.max(18, minX), 70) : clamp(m + 10, Math.max(50, minX + 20), 102);
     Nest.meet.gather(cx0, cx0 + 20 * dir, (cAlive, fAlive) => {
       c.face = dir; f.face = -dir;
       const cs = c.x;
@@ -435,7 +438,7 @@
 
   // 三，亮片联动，踩背够亮片，藏宝被翻出装作送她。
   function stack() {
-    if (!hasPlace('nest')) return false;
+    if (!hasPlace('nest') || !P().nest.stack) return false;
     const c = Nest.crow, f = Nest.fish;
     const { S, setState, onFloorAt, carry } = Nest.shineActs.kit;
     if (!S() || S().state !== 'hidden' || !c.isFree() || !f.isFree()) return false;
@@ -561,7 +564,8 @@
   function bubble(m, s = 1) {
     const c = Nest.crow, f = Nest.fish;
     const dir = s >= 0 ? 1 : -1;
-    const cx0 = dir > 0 ? clamp(m - 10, 18, 84) : clamp(m + 10, 36, 102);
+    const minX = Math.max(c.xMin, f.xMin);
+    const cx0 = dir > 0 ? clamp(m - 10, Math.max(18, minX), 84) : clamp(m + 10, Math.max(36, minX + 20), 102);
     Nest.meet.gather(cx0, cx0 + 20 * dir, (cAlive, fAlive) => {
       c.face = dir; f.face = -dir;
       const blow = (w) => Nest.fx.bubble(w.x + w.face * 8, w.y - 6);

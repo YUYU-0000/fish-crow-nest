@@ -86,8 +86,7 @@
     return [(ev.clientX - r.left) * 120 / r.width, (ev.clientY - r.top) * 90 / r.height];
   };
   const onHotspot = (x, y) =>
-    (x >= 12 && x <= 38 && y >= 53 && y <= 63) ||
-    (x >= 92 && x <= 111 && y >= 12 && y <= 27) ||
+    Nest.room.isHotspot(x, y) ||
     !!Nest.updateLetter?.hitLetter?.(x, y);
 
   let handPointer = null;
@@ -186,6 +185,10 @@
   const bg = document.createElement('canvas');
   bg.width = 120; bg.height = 90;
   const bgctx = bg.getContext('2d', { alpha: false });
+  const hatBuf = document.createElement('canvas');
+  hatBuf.width = 120; hatBuf.height = 90;
+  const hatCtx = hatBuf.getContext('2d');
+  hatCtx.imageSmoothingEnabled = false;
 
   function update(dt) {
     Nest.clock += dt;
@@ -208,6 +211,7 @@
     Nest.shineActs.update(dt);
     Nest.props.update(dt);
     Nest.gramo?.update?.(dt);
+    Nest.notes?.update?.(dt);
     Nest.trinkets?.update?.(dt);
     Nest.feed?.update?.(dt);
     Nest.runTimers();
@@ -239,6 +243,7 @@
     Nest.room.draw(bgctx);
     ctx.drawImage(bg, 0, 0);
     Nest.ambient.draw(ctx, bg);
+    Nest.notes?.draw?.(ctx);
     Nest.hatActs?.drawBack?.(ctx);
     Nest.props.draw(ctx, 'back');
     Nest.shineActs.draw(ctx, 'back');
@@ -247,13 +252,60 @@
     const nest = letterActive ? [] : Nest.creatures.filter((c) => c.inNest());
     const ground = letterActive ? [] : Nest.creatures.filter((c) => !c.inNest() && c.state !== 'held');
     const held = letterActive ? [] : Nest.creatures.filter((c) => !c.inNest() && c.state === 'held');
-    for (const c of nest) {
-      c.draw(ctx);
-      drawCarried(ctx, c);
+    const tentNest = Nest.place.nest;
+    if (tentNest && tentNest.frontMask) {
+      if (nest.length) {
+        if (Nest.room.isCrowOuterActive()) {
+          const f = Nest.fish, c = Nest.crow;
+          const showW = tentNest.crowOuter?.fish?.showW;
+          if (showW) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(Math.round(f.x) - 8, 0, showW, 90);
+            ctx.clip();
+            f.draw(ctx);
+            drawCarried(ctx, f);
+            ctx.restore();
+          } else {
+            f.draw(ctx);
+            drawCarried(ctx, f);
+          }
+          Nest.props.draw(ctx, 'nest');
+          Nest.room.drawMask(ctx, bg, tentNest.frontMask);
+          c.draw(ctx, true);
+          if (c.hat) {
+            hatCtx.clearRect(0, 0, 120, 90);
+            c.drawHat(hatCtx);
+            const fm = Nest.img[tentNest.frontMask];
+            if (fm) {
+              hatCtx.globalCompositeOperation = 'destination-out';
+              hatCtx.drawImage(fm, 0, 0);
+              hatCtx.globalCompositeOperation = 'source-over';
+            }
+            ctx.drawImage(hatBuf, 0, 0);
+          }
+          drawCarried(ctx, c);
+          if (tentNest.rimMask) Nest.room.drawMask(ctx, bg, tentNest.rimMask);
+        } else {
+          for (const c of nest) {
+            c.draw(ctx);
+            drawCarried(ctx, c);
+          }
+          Nest.props.draw(ctx, 'nest');
+          Nest.room.drawMask(ctx, bg, tentNest.frontMask);
+        }
+      } else {
+        Nest.props.draw(ctx, 'nest');
+      }
+    } else {
+      for (const c of nest) {
+        c.draw(ctx);
+        drawCarried(ctx, c);
+      }
+      Nest.props.draw(ctx, 'nest');
+      Nest.drawNestProps(ctx);
+      if (nest.length || Nest.blanket) Nest.room.drawBasketFront(ctx, bg);
     }
-    Nest.props.draw(ctx, 'nest');
-    Nest.drawNestProps(ctx);
-    if (nest.length || Nest.blanket) Nest.room.drawBasketFront(ctx, bg);
     for (const c of ground) c.drawShadow(ctx);
     Nest.gramo?.drawShadow?.(ctx);
     const layers = ground.map((c) => ({ y: creatureDepth(c), draw: () => { c.draw(ctx); drawCarried(ctx, c); } }));

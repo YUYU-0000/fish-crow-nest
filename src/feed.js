@@ -20,6 +20,7 @@
   const TREAT_TTL = 120;
   const CRUMB_COLS = ['#CDA574', '#A9824F'];
   const BERRY_CRUMB = ['#B5524A', '#F2B8B0'];
+  const FLAKE_COLS = ['#E8A04A', '#F2C46A'];
 
   const state = { crow: DEFAULT_VAL.crow, fish: DEFAULT_VAL.fish };
   const listeners = [];
@@ -103,18 +104,18 @@
   const floorY = () => floorSurf().y;
   const onSurface = (t) => t.on === 'floor' || t.on === 'desk';
 
-  function makeDots() {
+  function makeDots(cols = CRUMB_COLS) {
     const pts = [[0, 0, 0], [2, 0, 1], [4, 0, 0], [6, -1, 1], [5, 0, 0]];
     return pts.map(([dx, dy, ci]) => ({
       dx: dx + (chance(0.3) ? (chance(0.5) ? 1 : -1) : 0),
       dy,
-      col: CRUMB_COLS[ci],
+      col: cols[ci],
     }));
   }
 
   function trimOldTreats() {
     while (treats.length >= MAX_TREATS) {
-      const idx = treats.findIndex((t) => onSurface(t) && t !== grabbed && !Nest.crow?.busyWith(t));
+      const idx = treats.findIndex((t) => onSurface(t) && t !== grabbed && !Nest.crow?.busyWith(t) && !Nest.fish?.busyWith(t));
       if (idx < 0) break;
       treats.splice(idx, 1);
     }
@@ -123,11 +124,12 @@
   function dropTreat(kind, x, y, vx = 0, vy = -10) {
     trimOldTreats();
     const isBerry = kind === 'berry';
+    const isFlake = kind === 'flake';
     const bnd = P().bounds;
     const fl = floorSurf();
     const t = {
       id: `treat_${nextId++}`,
-      kind: isBerry ? 'berry' : 'crumb',
+      kind: isBerry ? 'berry' : isFlake ? 'flake' : 'crumb',
       w: isBerry ? 2 : 7,
       h: isBerry ? 3 : 2,
       x: clamp(x, fl.x0, bnd.xMax),
@@ -140,7 +142,7 @@
       freshAt: Nest.clock,
       snubbedAt: -999,
       hop: 0,
-      dots: isBerry ? null : makeDots(),
+      dots: isBerry ? null : makeDots(isFlake ? FLAKE_COLS : CRUMB_COLS),
     };
     treats.push(t);
     return t;
@@ -191,7 +193,7 @@
       t.y = Nest.BOWL.y - Nest.BOWL.r;
       return;
     }
-    if (desk && y0 <= desk.y && t.y >= desk.y && cx >= desk.x0 + 2 && cx <= desk.x1 - 2) {
+    if (t.kind !== 'flake' && desk && y0 <= desk.y && t.y >= desk.y && cx >= desk.x0 + 2 && cx <= desk.x1 - 2) {
       t.y = desk.y;
       t.x = clamp(Math.round(t.x), desk.x0 + 2, desk.x1 - t.w - 2);
       t.vx = t.vy = 0;
@@ -207,7 +209,7 @@
       t.vx *= 0.5;
       return;
     }
-    t.x = clamp(Math.round(t.x), bnd.xMin, bnd.xMax - t.w);
+    t.x = clamp(Math.round(t.x), Math.max(bnd.xMin, fl.x0), Math.min(bnd.xMax, fl.x1) - t.w);
     t.vx = t.vy = 0;
     t.on = 'floor';
     t.hop = 0.12;
@@ -351,7 +353,7 @@
     const full = isFull(c);
     if (full && Nest.clock - lastSnubAt < 5) return null;
     const pool = treats.filter((t) => {
-      if (!onSurface(t)) return false;
+      if (t.kind === 'flake' || !onSurface(t)) return false;
       if (t.on === 'desk' && !hasPlace('desk')) return false;
       if (freshOnly && Nest.clock - t.freshAt > 4) return false;
       if (full) {
@@ -374,11 +376,82 @@
     return crowEatTreat(c, t);
   }
 
+  function findFlakeForFish(f, freshOnly = false) {
+    if (isFull(f)) return null;
+    const pool = treats.filter((t) => {
+      if (t.kind !== 'flake' || t.on !== 'floor') return false;
+      if (freshOnly && Nest.clock - t.freshAt > 4) return false;
+      return true;
+    });
+    if (!pool.length) return null;
+    pool.sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x));
+    return pool[0];
+  }
+
+  function fishEatFlake(f, t) {
+    if (!treats.includes(t) || t.on !== 'floor') return false;
+    const tcx = t.x + t.w / 2;
+    const side = tcx - 8 >= f.xMin ? -1 : 1;
+    const dest = clamp(tcx + side * 8, f.xMin, f.xMax);
+    f.claim(t);
+    const eatNow = (w) => {
+      if (!treats.includes(t) || t.on !== 'floor') return w.idle();
+      w.face = tcx >= w.x ? 1 : -1;
+      const wasHungry = isHungry(w);
+      const peck = (idx) => ({
+        d: 0.24, img: 'fish_push', dy: 1, kick: 1.2,
+        on: () => {
+          if (!treats.includes(t)) return;
+          if (t.dots && t.dots.length > 1) t.dots.pop();
+          Nest.fx.add({
+            x: t.x + rnd(0, t.w),
+            y: t.y - 1,
+            vx: rnd(-5, 5),
+            vy: -rnd(4, 6),
+            g: 40,
+            life: 0.4,
+            color: FLAKE_COLS[idx % 2],
+          });
+        },
+      });
+      const up = { d: 0.22, img: null, dy: 0 };
+      let ate = false;
+      seq(w, [
+        { d: 0.14, kick: 1.2 },
+        peck(0), up, peck(1), up, peck(2),
+        {
+          d: 0.2, img: null, dy: 0,
+          on: (q) => {
+            if (!treats.includes(t)) return;
+            removeTreat(t);
+            eat(q, 20);
+            ate = true;
+          },
+        },
+        {
+          d: 0.7, img: 'fish_happy', kick: -1.4,
+          on: (q) => {
+            if (!ate) { q.act.dur = 0; return; }
+            if (wasHungry) Nest.fx.heart(q.x - 1, q.y - 14);
+          },
+        },
+        { d: 0.2, img: null },
+      ], { floor: true }, (q) => q.idle());
+    };
+    if (Math.abs(dest - f.x) < 2) eatNow(f);
+    else f.goTo(dest, () => eatNow(f));
+    return true;
+  }
+
   // 发呆时的饿值决策，乌鸦优先处理掉出的吃的，小鱼饿了会跳缸等喂或委屈讨食。
   function decide(c) {
     if (c === Nest.crow) {
       const t = findTreatForCrow(c, false);
       return t ? crowReact(c, t) : false;
+    }
+    if (c === Nest.fish && !hasPlace('bowl') && !Nest.life.sleepy(c) && c.isFree()) {
+      const fl = findFlakeForFish(c, false);
+      if (fl) return fishEatFlake(c, fl);
     }
     if (c === Nest.fish && isHungry(c) && !Nest.life.sleepy(c) && c.isFree() && chance(0.22)) {
       if (hasPlace('bowl') && chance(0.55)) {
@@ -429,7 +502,7 @@
         }
       } else {
         t.age += dt;
-        if (t.age > TREAT_TTL && t !== grabbed && !Nest.crow?.busyWith(t)) treats.splice(i, 1);
+        if (t.age > TREAT_TTL && t !== grabbed && !Nest.crow?.busyWith(t) && !Nest.fish?.busyWith(t)) treats.splice(i, 1);
       }
     }
 
@@ -437,6 +510,11 @@
     if (crow && crow.state === 'idle' && crow.isFree() && !Nest.life.sleepy(crow)) {
       const fresh = findTreatForCrow(crow, true);
       if (fresh && Nest.clock - fresh.freshAt >= 0.35) crowReact(crow, fresh);
+    }
+    const fish = Nest.fish;
+    if (!hasPlace('bowl') && fish && fish.state === 'idle' && fish.isFree() && !Nest.life.sleepy(fish)) {
+      const fresh = findFlakeForFish(fish, true);
+      if (fresh && Nest.clock - fresh.freshAt >= 0.35) fishEatFlake(fish, fresh);
     }
   }
 
@@ -519,6 +597,7 @@
     spend,
     set,
     dropTreat,
+    clearTreats: () => { treats.length = 0; grabbed = null; },
     decide,
     update,
     draw,
@@ -532,6 +611,7 @@
       set: (name, val) => set(name, val),
       dropBerry: (x, y) => dropTreat('berry', x ?? 58, y ?? 52, rnd(-8, 8), -12),
       dropCrumb: (x, y) => dropTreat('crumb', x ?? 62, y ?? 52, rnd(-8, 8), -10),
+      dropFlake: (x, y) => dropTreat('flake', x ?? 64, y ?? 52, rnd(-6, 6), -10),
       clearTreats: () => { treats.length = 0; grabbed = null; },
       snub: () => {
         set('crow', 95);

@@ -97,7 +97,57 @@
     },
   };
 
-  Nest.rooms = { nest };
+  const tent = {
+    bounds: { xMin: 8, xMax: 112, ceil: 2 },
+    crow: { x: 58, floor: 78, xMin: 46, xMax: 108 },
+    fish: { x: 74, floor: 80, xMin: 46, xMax: 106 },
+    surf: {
+      desk: { y: 44, x0: 52, x1: 79, parkX: 72, snackMaxX: 70, block: { x0: 58, x1: 64 } },
+      floor: { y: 79, x0: 42, x1: 114 },
+    },
+    nest: {
+      crow: { approach: 46, x: 21, y: 80, h: 12, face: 1 },
+      fish: { approach: 48, x: 27, y: 80, h: 12, face: -1 },
+      frontMask: 'tent_front_mask',
+      rimMask: 'tent_rim_mask',
+      crowOuter: { crow: { x: 24, y: 82 }, fish: { x: 23, y: 78, showW: 9 } },
+      propSpot: { x: 26, y: 78 },
+      hideSpot: { x: 26, y: 76 },
+      rimSpot: { x: 27, y: 77 },
+      shoveSpot: { x0: 33, x1: 36, y: 74 },
+      trinketSpots: [{ x: 22, y: 76 }, { x: 25, y: 76 }, { x: 28, y: 76 }],
+      trinketHome: { x: 25, y: 76 },
+      catch: { x0: 14, x1: 33, y: 78, landX0: 20, landX1: 28 },
+      squeezeHeart: { x: 24, y: 60 },
+      watchHideX: 50,
+      lidTargetX: 27,
+      lidEnterX: 46,
+    },
+    window: {
+      hit: { x0: 4, x1: 46, y0: 4, y1: 48 },
+      lookX: 50,
+      curtainX: 58,
+      stars: { crow: 50, fish: 62 },
+      staticSky: true,
+    },
+    lamp: {
+      hit: { x0: 55, x1: 66, y0: 32, y1: 43 },
+      pos: { x: 61, y: 38 },
+      stand: { crow: 70, fish: 71 },
+      bump: { x0: 63, x1: 79 },
+    },
+    cabinet: { x: 54, y: 48, hit: { x0: 53, x1: 79, y0: 46, y1: 60 }, openImg: 'tent_cab_open' },
+    heart: { hit: { x0: 86, x1: 95, y0: 30, y1: 40 }, pixels: [[91, 32], [93, 32], [92, 33]] },
+    rug: { crow: 58, fish: 74 },
+    shineFloorY: 76,
+    trinketFloorY: 78,
+    gramo: { home: { x: 95, y: 61 }, xMin: 40, xMax: 97, ceil: 2, floorMin: 70, floorMax: 86 },
+    propsHome: { fishfood: ['desk', 53], nut: ['desk', 64], berry: ['desk', 72] },
+    notes: [[87, 47], [94, 49], [102, 46], [109, 48]],
+  };
+
+  Nest.rooms = { nest, tent };
+  Nest.placeOf = (id) => Nest.rooms[id] || nest;
   Nest.place = nest;
   Nest.hasPlace = (...keys) => {
     const p = Nest.place;

@@ -120,12 +120,22 @@
     intoNest(then) {
       const n = this.nest;
       if (!n) return this.idle();
-      this.goTo(n.approach, () => this.jumpTo(n.x, n.y, 0.5, n.h, then, true));
+      this.goTo(n.approach, () => {
+        const o = Nest.other(this);
+        if (P().nest?.crowOuter && o.inNest()) Nest.room.resolveSleepOrder(this);
+        const order = P().nest?.crowOuter && o.inNest() ? Nest.room.sleepOrder : 'fishOuter';
+        const sl = Nest.room.nestSlot(this, order) || n;
+        this.jumpTo(sl.x, sl.y, 0.5, n.h, () => {
+          if (P().nest?.crowOuter && o.inNest()) Nest.room.syncTentSleepPos();
+          then();
+        }, true);
+      });
     }
     outOfNest(then = () => this.idle()) {
       const n = this.nest;
       if (!n) return then();
       this.jumpTo(n.approach, this.floor, 0.45, 10, then);
+      Nest.room.syncTentSleepPos();
     }
     goToBed() {
       if (!hasPlace('nest')) { this.floorBed = true; return this.settle(); }
@@ -251,7 +261,11 @@
           this.vx *= 0.8;
         } else {
           this.vx = this.vy = 0;
-          this.idle(this.night.pulled ? 0.3 : undefined);
+          if (this.xMin > bnd.xMin + 10 && this.x < this.xMin) {
+            this.goTo(this.xMin, () => this.idle(this.night.pulled ? 0.3 : undefined));
+          } else {
+            this.idle(this.night.pulled ? 0.3 : undefined);
+          }
         }
       }
     }
@@ -279,10 +293,15 @@
       this.y = this.nest.y;
       const nc = P().nest.catch;
       this.x = clamp(this.x, nc.landX0, nc.landX1);
+      const o = Nest.other(this);
+      if (P().nest?.crowOuter && o.inNest()) Nest.room.resolveSleepOrder(this);
       Nest.wake.landedInNest(this);
       Nest.acts.seq(this, [{ d: 0.45 }], { nest: true }, () => {
-        const n = this.nest;
-        this.jumpTo(n.x, n.y, 0.3, 3, () => Nest.acts.inNestChoice(this), true);
+        const sl = Nest.room.nestSlot(this, P().nest?.crowOuter && o.inNest() ? Nest.room.sleepOrder : 'fishOuter') || this.nest;
+        this.jumpTo(sl.x, sl.y, 0.3, 3, () => {
+          if (P().nest?.crowOuter && o.inNest()) Nest.room.syncTentSleepPos();
+          Nest.acts.inNestChoice(this);
+        }, true);
       });
     }
 
@@ -363,8 +382,14 @@
     // 睡窝和醒来。
     settle() {
       this.setState('settle');
-      if (this.nest && !this.floorBed) this.face = this.nest.face;
       const o = this === Nest.crow ? Nest.fish : Nest.crow;
+      if (this.nest && !this.floorBed) {
+        if (P().nest?.crowOuter && o.inNest()) {
+          Nest.room.resolveSleepOrder(this);
+          Nest.room.syncTentSleepPos();
+        }
+        this.face = this.nest.face;
+      }
       if (o.asleep()) Nest.fx.heart(this.x - 2, this.y - 16);
     }
     updateSleep(dt) {
@@ -374,7 +399,7 @@
         Nest.life.fellAsleep(this);
       }
       if (this.state === 'sleep') {
-        this.sq = Math.sin(this.t * 2.2) * 0.06;
+        this.sq = !this.floorBed && P().nest?.frontMask ? 0 : Math.sin(this.t * 2.2) * 0.06;
         this.sleepExtras?.(dt);
         Nest.life.tick(this);
         if (this.state !== 'sleep') return;
@@ -474,7 +499,7 @@
       ctx.fillRect(rx + bx, Math.round(topY) + by, 1, 1);
       ctx.restore();
     }
-    drawBody(ctx, lift, scaleX, scaleY) {
+    drawBody(ctx, lift, scaleX, scaleY, skipHat = false) {
       const name = this.imgName;
       const s = Nest.img[name];
       const flip = this.face !== this.nativeFace;
@@ -496,7 +521,7 @@
       if (!this.inWater()) {
         this.blit(ctx, s, 0, 0, s.width, s.height, ax, ay, ox, s.height, scaleX, scaleY, flip, name);
         if (pose && pose.blush) this.drawBlushDot(ctx, ax, topY, flip);
-        Nest.hats?.drawOnBody(ctx, this, ax, topY, flip, name);
+        if (!skipHat) Nest.hats?.drawOnBody(ctx, this, ax, topY, flip, name);
         return;
       }
       tctx.clearRect(0, 0, 48, 48);
@@ -556,12 +581,24 @@
       this.blit(ctx, im, frame * hs.cw, 0, hs.cw, hs.ch, ax, ay, hs.ox, hs.ch, 1, 1, flip);
       Nest.hats?.drawOnHop(ctx, this, ax, Math.round(ay - hs.ch), frame, flip);
     }
-    draw(ctx) {
+    drawHat(ctx) {
+      if (!this.hat || this.state === 'held' || this.state === 'hop' || this.state === 'walk') return;
+      const pose = this.state === 'act' ? this.pose : null;
+      if (pose && pose.q) return;
+      const name = this.imgName;
+      const s = Nest.img[name];
+      const flip = this.face !== this.nativeFace;
+      const ax = this.x + this.wig + (pose ? pose.dx : 0), ay = this.y + (pose ? pose.dy : 0);
+      const st = this.state === 'fall' ? Math.min(0.22, Math.abs(this.vy) / 1100) : 0;
+      const dh = Math.max(3, Math.round(s.height * (1 - this.sq + st)));
+      Nest.hats?.drawOnBody(ctx, this, ax, Math.round(ay - dh), flip, name);
+    }
+    draw(ctx, skipHat = false) {
       if (this.state === 'held') return this.drawHeld(ctx);
       if (this.state === 'hop') return this.drawHop(ctx);
       if (this.state === 'walk') return this.drawGait(ctx);
       const st = this.state === 'fall' ? Math.min(0.22, Math.abs(this.vy) / 1100) : 0;
-      this.drawBody(ctx, 0, 1 + this.sq * 0.8 - st * 0.5, 1 - this.sq + st);
+      this.drawBody(ctx, 0, 1 + this.sq * 0.8 - st * 0.5, 1 - this.sq + st, skipHat);
     }
 
     chooseGait() { return 'hop'; }

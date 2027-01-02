@@ -312,7 +312,7 @@
   }
   function today() {
     const d = dayKey(12);
-    if (d !== day) { day = d; life.tucked = null; rollPlan(); }
+    if (d !== day) { day = d; life.tucked = null; Nest.room?.resetNightOrder?.(); rollPlan(); }
     return plan;
   }
   const planOf = (c) => today().get(c);
@@ -453,7 +453,8 @@
   function watchOver(c) {
     const o = other(c);
     if (!hasPlace('nest') || c !== Nest.crow || !o.inBed()) return false;
-    const stand = (sec) => c.goTo(c.nest.approach - 4, () => { c.face = 1; c.idle(sec); });
+    const toNest = c.nest.x >= c.nest.approach ? 1 : -1;
+    const stand = (sec) => c.goTo(c.nest.approach - toNest * 4, () => { c.face = toNest; c.idle(sec); });
     if (o.napping) {
       if (life.glancedNap === o.napId || !chance(0.5)) return false;
       life.glancedNap = o.napId;
@@ -461,7 +462,7 @@
       return true;
     }
     const morning = noonMin() >= CROW_WAKE[0] - 30;
-    if (!morning && !life.tucked && o.asleep() && chance(0.5)) {
+    if (!morning && !life.tucked && Nest.place.nest?.tuckBlanket && o.asleep() && chance(0.5)) {
       life.tucked = day;
       Nest.acts.tuckIn(c);
       return true;

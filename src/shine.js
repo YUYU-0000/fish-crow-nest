@@ -9,9 +9,52 @@
   const hideSpot = () => P().nest?.hideSpot || null;
   const bowlSpot = () => P().bowl?.spot || null;
 
+  const SAVE_KEY = 'nest.shine';
+  const roomKey = (theme = Nest.room?.theme || 'home') => (theme === 'home' ? SAVE_KEY : `${SAVE_KEY}.${theme}`);
+  const floorMinX = () => Math.max(14, P().surf.floor.x0);
   const initHide = hideSpot() || { x: 98, y: 54 };
   Nest.shine = { id: 'shine', x: initHide.x, y: initHide.y, state: 'hidden', vx: 0, vy: 0, hop: 0 };
   const S = () => Nest.shine;
+
+  function save(theme = Nest.room?.theme || 'home') {
+    const s = S();
+    if (!s) return;
+    const pl = Nest.placeOf(theme);
+    const fl = pl.surf.floor;
+    let st = s.state;
+    let sx = Math.round(s.x), sy = Math.round(s.y);
+    if (st === 'rim') {
+      const hs = pl.nest?.hideSpot;
+      st = hs ? 'hidden' : 'floor';
+      sx = hs ? hs.x : clamp(sx, Math.max(14, fl.x0), 106);
+      sy = hs ? hs.y : pl.shineFloorY;
+    } else if (!['hidden', 'floor', 'bowl'].includes(st)) {
+      st = 'floor';
+      sx = clamp(sx, Math.max(14, fl.x0), 106);
+      sy = pl.shineFloorY;
+    }
+    Nest.store.set(roomKey(theme), { state: st, x: sx, y: sy });
+  }
+
+  function loadRoom(theme = Nest.room?.theme || 'home') {
+    clearCarry(S());
+    const pl = Nest.placeOf(theme);
+    const hs = pl.nest?.hideSpot || { x: 98, y: 54 };
+    const saved = Nest.store.get(roomKey(theme), null);
+    if (saved && typeof saved === 'object' && ['hidden', 'floor', 'bowl'].includes(saved.state)) {
+      if (saved.state === 'bowl' && !pl.bowl) {
+        Nest.shine = { id: 'shine', x: hs.x, y: hs.y, state: 'hidden', vx: 0, vy: 0, hop: 0 };
+        return;
+      }
+      const x = saved.state === 'hidden' ? hs.x : clamp(+saved.x || hs.x, Math.max(14, pl.surf.floor.x0), 106);
+      const y = saved.state === 'hidden' ? hs.y : saved.state === 'bowl' ? pl.bowl.spot.y : pl.shineFloorY;
+      Nest.shine = { id: 'shine', x, y, state: saved.state, vx: 0, vy: 0, hop: 0 };
+      return;
+    }
+    Nest.shine = { id: 'shine', x: hs.x, y: hs.y, state: 'hidden', vx: 0, vy: 0, hop: 0 };
+  }
+
+  loadRoom(Nest.room?.theme || 'home');
 
   function clearCarry(s) {
     if (!s) return;
@@ -35,14 +78,15 @@
     }
     s.state = next;
     if (extra) Object.assign(s, extra);
+    if (['hidden', 'floor', 'bowl'].includes(next)) save();
     return true;
   }
 
   const spawn = () => {
     clearCarry(S());
-    Nest.shine = { id: 'shine', x: Math.round(rnd(30, 80)), y: floorY(), state: 'floor', vx: 0, vy: 0, hop: 0 };
+    Nest.shine = { id: 'shine', x: Math.round(rnd(Math.max(30, floorMinX()), 80)), y: floorY(), state: 'floor', vx: 0, vy: 0, hop: 0 };
   };
-  const onFloorAt = (x) => setState('floor', { x: clamp(Math.round(x), 14, 106), y: floorY(), vx: 0, vy: 0, hop: 0 });
+  const onFloorAt = (x) => setState('floor', { x: clamp(Math.round(x), floorMinX(), 106), y: floorY(), vx: 0, vy: 0, hop: 0 });
   const dropFall = (s) => setState('falling', {
     x: clamp(s.x, 10, 108),
     y: Math.min(floorY() - 2, s.y),
@@ -107,7 +151,7 @@
     if (s.y >= fy) {
       s.y = fy;
       if (s.vy > 40) { s.vy = -s.vy * 0.4; s.vx *= 0.6; }
-      else setState('floor', { vx: 0, vy: 0 });
+      else setState('floor', { x: clamp(Math.round(s.x), floorMinX(), 106), vx: 0, vy: 0 });
     }
   }
 
@@ -230,7 +274,7 @@
       { d: 1.4, tick: look },
       { d: 0.12, face: f, kick: 1.8, tick: carry },
       { d: 0.25, img: 'crow_lean', dy: 1, kick: -1.4, tick: carry },
-      { d: 0.15, img: 'crow_lean_open', kick: 1.8, on: () => { setState('hidden', { x: 98, y: 54 }); } },
+      { d: 0.15, img: 'crow_lean_open', kick: 1.8, on: () => { const hs = hideSpot(); setState('hidden', { x: hs.x, y: hs.y }); } },
       { d: 0.35, img: 'crow_happy', dy: 0, kick: -2.4 },
     ], { nest: true }, sit(1.5));
   }
@@ -253,7 +297,7 @@
         );
       }
       seq(f, [...shove, { d: 0.8, img: 'fish_happy', kick: 1.8 }], { floor: true }, (w) => {
-        if (S() && S().state === 'floor') S().x = clamp(S().x, 14, 106);
+        if (S() && S().state === 'floor') S().x = clamp(S().x, floorMinX(), 106);
         const c = Nest.crow;
         if (!hasPlace('nest') || !c.isFree() || !S() || S().state !== 'floor' || !chance(0.6)) return w.idle();
         api.hide(c);
@@ -447,7 +491,7 @@
   api.decide = (c) => {
     const s = S();
     if (!s || !c.canCarry(s)) return false;
-    if (hasPlace('nest') && s.state === 'hidden' && c === Nest.fish && Nest.crow.isFree() && !Nest.life.sleepy(Nest.crow) &&
+    if (hasPlace('nest') && P().nest.stack && s.state === 'hidden' && c === Nest.fish && Nest.crow.isFree() && !Nest.life.sleepy(Nest.crow) &&
       Nest.clock > Nest.meet.coolUntil && chance(0.12) && Nest.actsMore?.stack?.()) {
       return true;
     }
@@ -457,6 +501,8 @@
     return false;
   };
 
+  api.saveRoom = save;
+  api.loadRoom = loadRoom;
   api.kit = { S, spawn, setState, onFloorAt, toMouth, carry, sit, busy };
   Nest.shineActs = api;
 })();

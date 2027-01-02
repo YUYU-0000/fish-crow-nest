@@ -282,12 +282,17 @@
     seq(c, dozeHere(c, 2), ground, rest);
   };
 
-  wake.demoSleep = () => {
+  wake.demoSleep = (order = null) => {
+    if (P().nest?.crowOuter) {
+      if (order) Nest.room.setSleepOrder(order);
+      else Nest.room.resolveSleepOrder('both');
+    }
     for (const c of Nest.creatures) {
-      const n = c.nest;
-      if (n) { c.x = n.x; c.y = n.y; c.face = n.face; }
+      const sl = Nest.room.nestSlot(c, order || (P().nest?.crowOuter ? Nest.room.sleepOrder : null));
+      if (sl) { c.x = sl.x; c.y = sl.y; c.face = sl.face; c.floorBed = false; }
       else c.floorBed = true;
       c.setState('sleep');
+      c.sq = 0;
     }
     Nest.room.setLamp('off', 0.01);
   };
@@ -339,7 +344,7 @@
       { d: 0.1, tick: still, kick: 1.2, on: dots },
       { d: 0.5, face: to, dx: to * 2, kick: -1.2 },
     ], bedPose(s), (w) => {
-      if (!w.floorBed) w.x = clamp(w.x + to * 2, n.x - 3, n.x + 3);
+      if (!w.floorBed && !P().nest?.crowOuter) w.x = clamp(w.x + to * 2, n.x - 3, n.x + 3);
       back2sleep(w);
     });
     noticed(by);
@@ -347,7 +352,7 @@
 
   function fedUp(s, by) {
     s.night.annoy = 0;
-    if (s === Nest.crow && by === Nest.fish && by.inNest() && roll(0.5, 'coax')) {
+    if (s === Nest.crow && by === Nest.fish && by.inNest() && P().nest?.tuckBlanket && roll(0.5, 'coax')) {
       return Nest.acts.tuckHere(s, (c) => {
         Nest.alert.drowse(by, rnd(5, 15));
         by.night.quiet = true;
@@ -563,7 +568,7 @@
       return join();
     }
     if (what === 'chase') return m.scenes.chase();
-    const mid = clamp((c.x + f.x) / 2, 30, 90);
+    const mid = clamp((c.x + f.x) / 2, Math.max(30, Math.max(c.xMin, f.xMin) + 8), 90);
     const side = c.x < f.x ? 1 : -1;
     m.gather(mid - 7 * side, mid + 6 * side, (cOk, fOk) => {
       c.face = side; f.face = -side;

@@ -14,6 +14,7 @@
   const GRAV = 260;
   const SAVE_KEY = 'nest.props';
 
+  const ALL_IDS = ['berry', 'plant', 'nut', 'fishfood'];
   const make = (id, on, x) => {
     const a = ART[id];
     const sf = surf();
@@ -22,9 +23,11 @@
       slide: 0, hop: 0, lift: 0, by: null, ox: 0, ovx: 0, oy: 0, ovy: 0, ax: null, ay: null, avx: 0, avy: 0,
     };
   };
-  const home = P().propsHome;
   const items = [
-    ...Object.keys(home).map((id) => make(id, ...home[id])),
+    ...ALL_IDS.map((id) => {
+      const h = P().propsHome[id];
+      return h ? make(id, h[0], h[1]) : make(id, 'away', 0);
+    }),
     ...Object.values(LID).map((id) => make(id, 'jar', 0)),
   ];
   const byId = (id) => items.find((p) => p.id === id);
@@ -43,48 +46,116 @@
   // 读写摆放和乌鸦喜好。
   const mind = { taste: SHELF_IDS.slice().sort(() => Math.random() - 0.5), tasteDay: null, insisted: 0, lastCrowLayout: null };
 
-  function save() {
-    Nest.store.set(SAVE_KEY, {
-      items: items.map((p) => ({ id: p.id, on: free(p) || p.on === 'jar' || p.on === 'nest' ? p.on : 'floor', x: Math.round(p.x), open: p.open })),
+  const roomKey = (theme = Nest.room?.theme || 'home') => (theme === 'home' ? SAVE_KEY : `${SAVE_KEY}.${theme}`);
+
+  function save(theme = Nest.room?.theme || 'home') {
+    const homeMap = Nest.placeOf(theme).propsHome || {};
+    const keep = (p) => (isLid(p) ? !!homeMap[jarOf(p).id] : !!homeMap[p.id]);
+    const list = theme === 'home' ? items : items.filter(keep);
+    const fl = Nest.placeOf(theme).surf.floor;
+    Nest.store.set(roomKey(theme), {
+      items: list.map((p) => {
+        const onVal = free(p) || p.on === 'jar' || p.on === 'nest' ? p.on : 'floor';
+        const px = onVal === 'floor' ? clamp(Math.round(p.x), fl.x0, fl.x1 - p.w) : Math.round(p.x);
+        return { id: p.id, on: onVal, x: px, open: p.open };
+      }),
       ...mind,
     });
   }
 
-  (function load() {
-    const s = Nest.store.get(SAVE_KEY, null);
-    if (!s) return;
-    for (const q of s.items || []) {
-      const p = byId(q.id);
-      if (!p) continue;
-      if (q.on === 'jar' || q.on === 'nest') { p.on = q.on; continue; }
-      const sf = surf();
-      if (!sf[q.on]) continue;
-      p.on = q.on; p.x = q.x; p.y = sf[q.on].y;
-      if (LID[p.id]) setOpen(p, !!q.open);
+  function loadRoom(theme = Nest.room?.theme || 'home') {
+    const pl = Nest.placeOf(theme);
+    const sf = pl.surf;
+    const homeMap = pl.propsHome || {};
+    for (const p of items) {
+      p.vx = p.vy = p.slide = p.hop = p.lift = 0;
+      p.by = null; p.bonk = null; p.onLand = null; p.parkedBy = null;
+      p.ox = p.ovx = p.oy = p.ovy = 0; p.ax = null;
+      if (isLid(p)) {
+        const jar = jarOf(p);
+        p.on = homeMap[jar.id] ? 'jar' : 'away';
+        p.x = 0; p.y = 0;
+      } else if (homeMap[p.id]) {
+        const [where, hx] = homeMap[p.id];
+        p.on = where; p.x = hx; p.y = sf[where] ? sf[where].y : sf.floor.y;
+        setOpen(p, false);
+      } else {
+        p.on = 'away'; p.x = 0; p.y = 0;
+        setOpen(p, false);
+      }
     }
-    // 盖子和罐子的开关状态对齐，避免读档后脱节。
-    for (const [jarId, lidId] of Object.entries(LID)) setOpen(byId(jarId), byId(lidId).on !== 'jar');
-    if (Array.isArray(s.taste) && s.taste.length === SHELF_IDS.length && SHELF_IDS.every((id) => s.taste.includes(id))) {
-      mind.taste = s.taste;
+    const s = Nest.store.get(roomKey(theme), null);
+    if (s) {
+      for (const q of s.items || []) {
+        const p = byId(q.id);
+        if (!p || p.on === 'away') continue;
+        if (q.on === 'jar' || q.on === 'nest') { p.on = q.on; continue; }
+        if (!sf[q.on]) continue;
+        p.on = q.on; p.x = q.x; p.y = sf[q.on].y;
+        if (LID[p.id]) setOpen(p, !!q.open);
+      }
+      if (theme === 'home') {
+        if (Array.isArray(s.taste) && s.taste.length === SHELF_IDS.length && SHELF_IDS.every((id) => s.taste.includes(id))) {
+          mind.taste = s.taste;
+        }
+        mind.tasteDay = s.tasteDay || null;
+        mind.insisted = s.insisted || 0;
+        mind.lastCrowLayout = s.lastCrowLayout || null;
+      }
     }
-    mind.tasteDay = s.tasteDay || null;
-    mind.insisted = s.insisted || 0;
-    mind.lastCrowLayout = s.lastCrowLayout || null;
-  })();
+    for (const [jarId, lidId] of Object.entries(LID)) {
+      const jar = byId(jarId), lid = byId(lidId);
+      if (jar.on === 'away') { lid.on = 'away'; continue; }
+      setOpen(jar, lid.on !== 'jar');
+    }
+  }
+
+  function saveRoom(theme = Nest.room?.theme || 'home') {
+    const fl = Nest.placeOf(theme).surf.floor;
+    for (const p of items) {
+      if (p.on === 'away') continue;
+      if (p.on === 'carried' || p.on === 'held' || p.on === 'fall') {
+        release(p);
+        p.on = 'floor';
+        p.y = fl.y;
+        p.x = clamp(Math.round(p.x), fl.x0, fl.x1 - p.w);
+        p.vx = p.vy = p.slide = p.hop = p.lift = 0;
+        still(p);
+      }
+    }
+    save(theme);
+  }
+
+  loadRoom(Nest.room?.theme || 'home');
 
   // 台面排布，叠住了往最近空位让一让，鱼缸架上顺手避开鱼缸玻璃中间。
   const on = (where) => items.filter((p) => p.on === where).sort((a, b) => a.x - b.x);
   const overlaps = (p, x, list) => list.some((q) => q !== p && x < q.x + q.w + 1 && q.x < x + p.w + 1);
-  const inBowlSpan = (p, where, x) => {
-    const sp = P().bowl?.span;
-    return where === 'stand' && !!sp && x + p.w > sp.x0 && x < sp.x1;
+  const inSurfBlock = (p, where, x) => {
+    if (where === 'stand') {
+      const sp = P().bowl?.span;
+      if (sp && x + p.w > sp.x0 && x < sp.x1) return true;
+    }
+    const bl = surf()[where]?.block;
+    return !!bl && x + p.w > bl.x0 && x < bl.x1;
   };
   function fitX(p, where, x) {
     const s = surf()[where], list = on(where).filter((q) => q !== p);
     x = clamp(Math.round(x), s.x0, s.x1 - p.w);
     for (let d = 0; d <= s.x1 - s.x0; d++) {
       for (const t of [x - d, x + d]) {
-        if (t >= s.x0 && t <= s.x1 - p.w && !inBowlSpan(p, where, t) && !overlaps(p, t, list)) return t;
+        if (t >= s.x0 && t <= s.x1 - p.w && !inSurfBlock(p, where, t) && !overlaps(p, t, list)) return t;
+      }
+    }
+    const touches = (t) => list.some((q) => q !== p && t < q.x + q.w && q.x < t + p.w);
+    for (let d = 0; d <= s.x1 - s.x0; d++) {
+      for (const t of [x - d, x + d]) {
+        if (t >= s.x0 && t <= s.x1 - p.w && !inSurfBlock(p, where, t) && !touches(t)) return t;
+      }
+    }
+    for (let d = 0; d <= s.x1 - s.x0; d++) {
+      for (const t of [x - d, x + d]) {
+        if (t >= s.x0 && t <= s.x1 - p.w && !inSurfBlock(p, where, t)) return t;
       }
     }
     return where === 'stand' && P().bowl ? (x < P().bowl.x ? s.x0 : s.x1 - p.w) : x;
@@ -219,7 +290,8 @@
   const SHAKE_WAIT = 0.5, SWING = 6, SWING_SPEED = 60, SHAKE_CD = 0.22;
   function shake(p) {
     const isFish = p.id === 'fishfood';
-    const readyZone = isFish ? overBowl(cx(p), p.y - p.h) : p.y - p.h < surf().floor.y - 6;
+    const hasBowl = hasPlace('bowl');
+    const readyZone = isFish && hasBowl ? overBowl(cx(p), p.y - p.h) : p.y - p.h < surf().floor.y - 6;
     if (Nest.clock - p.heldAt < SHAKE_WAIT || !readyZone) { p.swingFrom = cx(p); p.shakeDir = 0; return; }
     const dir = Math.sign(p.avx);
     if (Math.abs(p.avx) < SWING_SPEED || dir === p.shakeDir) return;
@@ -237,7 +309,8 @@
     }
     if (Nest.clock - (p.shookAt || -99) < SHAKE_CD) return;
     p.shookAt = Nest.clock;
-    if (isFish) sprinkle(cx(p), p.y - p.h, 3);
+    if (isFish && hasBowl) sprinkle(cx(p), p.y - p.h, 3);
+    else if (isFish) Nest.feed?.dropTreat?.('flake', cx(p) + rnd(-1, 1), p.y - p.h, dir * rnd(8, 16), -12);
     else Nest.feed?.dropTreat?.(p.id === 'berry' ? 'berry' : 'crumb', cx(p) + rnd(-1, 1), p.y - p.h, dir * rnd(8, 16), -12);
   }
 
@@ -265,7 +338,7 @@
 
   const looks = () => Nest.room.looks();
   function drawOne(ctx, p) {
-    if (p.on === 'jar') return;
+    if (p.on === 'jar' || p.on === 'away') return;
     const ns = p.on === 'nest' ? nestSpot() : null;
     const x = ns ? ns.x : Math.round(p.x + p.ox);
     const y = ns ? ns.y - p.h : Math.round(p.y + p.oy - p.h - (p.hop > 0.05 ? 1 : 0));
@@ -357,6 +430,8 @@
   Nest.propsKit = kit;
 
   api.decide = (c) => (c === Nest.fish ? api.fishDecide(c) : api.crowDecide(c));
+  api.saveRoom = saveRoom;
+  api.loadRoom = loadRoom;
   api.items = items;
   api.demo = {
     move(id, where, x) { const p = byId(id); Object.assign(p, { on: where, x, y: surf()[where].y, slide: 0 }); },

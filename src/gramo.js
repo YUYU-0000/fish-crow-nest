@@ -47,8 +47,9 @@
   const listeners = new Set();
   const vanishes = [];
 
-  function clampFloor() {
-    const g = gp();
+  const roomKey = (theme = Nest.room?.theme || 'home') => (theme === 'home' ? SAVE_KEY : `${SAVE_KEY}.${theme}`);
+
+  function clampFloor(g = gp()) {
     item.x = clamp(Math.round(item.x), g.xMin, g.xMax);
     item.y = clamp(Math.round(item.y), g.floorMin - H, g.floorMax - H);
   }
@@ -59,16 +60,35 @@
     item.bounces = 0;
   }
 
-  function save() {
-    Nest.store.set(SAVE_KEY, {
+  function save(theme = Nest.room?.theme || 'home') {
+    Nest.store.set(roomKey(theme), {
       x: Math.round(item.x),
       y: Math.round(item.y),
       placed,
     });
   }
 
-  (function load() {
-    const raw = Nest.store.get(SAVE_KEY, null);
+  function saveRoom(theme = Nest.room?.theme || 'home') {
+    stopListeners(false);
+    vanishes.length = 0;
+    item.dropAnim = null;
+    item.state = 'rest';
+    still();
+    clampFloor(Nest.placeOf(theme).gramo);
+    save(theme);
+  }
+
+  function loadRoom(theme = Nest.room?.theme || 'home') {
+    stopListeners(false);
+    vanishes.length = 0;
+    item.dropAnim = null;
+    item.state = 'rest';
+    still();
+    const g = Nest.placeOf(theme).gramo;
+    placed = true;
+    item.x = g.home.x;
+    item.y = g.home.y;
+    const raw = Nest.store.get(roomKey(theme), null);
     if (raw && typeof raw === 'object') {
       if (typeof raw.placed === 'boolean') placed = raw.placed;
       if (Number.isFinite(+raw.x) && Number.isFinite(+raw.y)) {
@@ -76,9 +96,12 @@
         item.y = +raw.y;
       }
     }
-    clampFloor();
+    clampFloor(g);
+    item.floorY = item.y + H;
     visualPlaced = placed;
-  })();
+  }
+
+  loadRoom(Nest.room?.theme || 'home');
 
   function ensureFrames() {
     if (frames) return frames;
@@ -520,6 +543,8 @@
     collectLayers,
     drawFront,
     save,
+    saveRoom,
+    loadRoom,
     demo: {
       listen: (who) => startListen(who || Nest.crow),
       stop: () => stopListeners(true),

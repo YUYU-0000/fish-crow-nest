@@ -67,7 +67,8 @@
     const c = Nest.crow, f = Nest.fish;
     if (!f.hat) return;
     const dir = s >= 0 ? 1 : -1;
-    const cx0 = dir > 0 ? clamp(m - 12, 18, 76) : clamp(m + 12, 44, 102);
+    const minX = Math.max(c.xMin, f.xMin);
+    const cx0 = dir > 0 ? clamp(m - 12, Math.max(18, minX), 76) : clamp(m + 12, Math.max(44, minX + 24), 102);
     const fx0 = cx0 + 24 * dir;
     Nest.meet.gather(cx0, fx0, (cAlive, fAlive) => {
       if (!f.hat) { c.idle(); f.idle(); return; }
@@ -129,7 +130,8 @@
     const c = Nest.crow, f = Nest.fish;
     if (!c.hat || f.hat) return;
     const dir = s >= 0 ? 1 : -1;
-    const cx0 = dir > 0 ? clamp(m - 11, 20, 78) : clamp(m + 11, 42, 100);
+    const minX = Math.max(c.xMin, f.xMin);
+    const cx0 = dir > 0 ? clamp(m - 11, Math.max(20, minX), 78) : clamp(m + 11, Math.max(42, minX + 22), 100);
     const fx0 = cx0 + 22 * dir;
     Nest.meet.gather(cx0, fx0, (cAlive, fAlive) => {
       const hatId = c.hat;
@@ -311,7 +313,7 @@
 
   // 五，圣诞帽专属彩蛋，两只都戴圣诞帽时乌鸦挂袜子到窗框并掉亮片进缸。
   function santaSock(c, f) {
-    if (!hasPlace('bowl', 'window') || c.hat !== 'santa' || f.hat !== 'santa' || f.state !== 'swim' || !c.canCarry()) return false;
+    if (!hasPlace('bowl', 'window') || !P().window.sock || c.hat !== 'santa' || f.hat !== 'santa' || f.state !== 'swim' || !c.canCarry()) return false;
     const B = Nest.BOWL;
     const token = {};
     c.pair = f.pair = token;
@@ -482,7 +484,7 @@
     if (c.hat === f.hat) {
       const spec = Nest.HATS[c.hat];
       for (const name of spec?.exclusiveRim || []) {
-        if (name === 'santaSock' && !hasPlace('window')) continue;
+        if (name === 'santaSock' && (!hasPlace('window') || !P().window.sock)) continue;
         if (EXCLUSIVE_RIM[name]) opts.push([() => EXCLUSIVE_RIM[name](c, f), 2]);
       }
     }

@@ -46,7 +46,7 @@
     const done = () => { c.face = 1; then(c); };
     if (atDesk(c)) return Math.abs(c.x - x) < 1 ? done() : c.jumpTo(x, dy, 0.3, 2, done);
     if (atStand(c)) return offStand(c, (w) => onDesk(w, x, then));
-    c.goTo(x + (c.x < x ? -8 : 8), () => c.jumpTo(x, dy, 0.5, 10, done));
+    c.goTo(clamp(x + (c.x < x ? -8 : 8), c.xMin, c.xMax), () => c.jumpTo(x, dy, 0.5, 10, done));
   }
   const offDesk = (c, then = (w) => w.idle()) => c.jumpTo(Math.min(c.xMax, c.x + 12), c.floor, 0.45, 6, () => then(c));
   const offStand = (c, then = (w) => w.idle()) => {
@@ -136,10 +136,19 @@
 
   function deliver(c, p, then) {
     if (!holdingProp(c, p)) return then(c);
-    if (p.id === 'fishfood') {
+    const home = P().propsHome?.[p.id];
+    if (!home) return then(c);
+    const [where, hx] = home;
+    if (where === 'stand') {
       if (!hasPlace('stand')) return then(c);
       const s = surf().stand;
       return onStand(c, s.x1 + 6, (w) => seq(w, placeSteps(w, p, 'stand', s.x1 - p.w - 1), deskPose, (x) => offStand(x, then)));
+    }
+    if (where === 'desk') {
+      if (!hasPlace('desk')) return then(c);
+      const tx = fitX(p, 'desk', hx);
+      const spot = Math.max(surf().desk.x0 + 6, Math.round(tx + p.w / 2 - 9));
+      return onDesk(c, spot, (w) => seq(w, placeSteps(w, p, 'desk', tx), deskPose, then));
     }
     if (!hasPlace('shelf', 'desk')) return then(c);
     const x = wanted(p.id)[p.id];

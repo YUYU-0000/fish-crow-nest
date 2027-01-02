@@ -57,11 +57,13 @@
   const savedRoom = Nest.store.get(ROOM_KEY, null);
   const initRoom = findRoom(typeof savedRoom === 'string' ? savedRoom : null);
   if (savedRoom !== null && initRoom.id !== savedRoom) Nest.store.set(ROOM_KEY, initRoom.id);
+  Nest.place = Nest.placeOf(initRoom.id);
 
   const room = {
     theme: initRoom.id,
     curt: 'open', lamp: 'on', time: null, prev: null, fade: 1, fadeDur: 1, darkFor: 0,
     cabinet: false, cabFade: 0, heartState: 'normal',
+    sleepOrder: 'fishOuter', nightOrder: null,
   };
   const roomState = () => ({
     theme: room.theme,
@@ -72,6 +74,70 @@
   });
   const roomAsset = (st) => `${st.prefix}_${st.time}_${st.curt}_${st.lamp}`;
   const roomLook = (st) => `${st.time}_${st.curt}_${st.lamp}`;
+
+  const maskRunsCache = new Map();
+  function getMaskRuns(name) {
+    let runs = maskRunsCache.get(name);
+    if (runs) return runs;
+    const im = Nest.img[name];
+    if (!im) return [];
+    const src = readImgPixels(im);
+    runs = [];
+    for (let y = 0; y < src.h; y++) {
+      let x = 0;
+      while (x < src.w) {
+        while (x < src.w && !src.data[(y * src.w + x) * 4 + 3]) x++;
+        const x0 = x;
+        while (x < src.w && src.data[(y * src.w + x) * 4 + 3]) x++;
+        if (x > x0) runs.push([x0, y, x - x0]);
+      }
+    }
+    maskRunsCache.set(name, runs);
+    return runs;
+  }
+
+  room.drawMask = (ctx, bg, name) => {
+    for (const [x, y, w] of getMaskRuns(name)) ctx.drawImage(bg, x, y, w, 1, x, y, w, 1);
+  };
+
+  room.resetNightOrder = () => {
+    room.nightOrder = null;
+    room.sleepOrder = 'fishOuter';
+  };
+  room.resolveSleepOrder = (who) => {
+    if (!P().nest?.crowOuter) { room.sleepOrder = 'fishOuter'; return 'fishOuter'; }
+    if (!room.nightOrder) {
+      if (who === 'both') room.nightOrder = Math.random() < 0.5 ? 'fishOuter' : 'crowOuter';
+      else if (who === Nest.crow) room.nightOrder = 'crowOuter';
+      else if (who === Nest.fish) room.nightOrder = 'fishOuter';
+    }
+    room.sleepOrder = room.nightOrder || 'fishOuter';
+    return room.sleepOrder;
+  };
+  room.setSleepOrder = (order) => {
+    if (order !== 'fishOuter' && order !== 'crowOuter') return;
+    room.nightOrder = order;
+    room.sleepOrder = order;
+    room.syncTentSleepPos();
+  };
+  room.isCrowOuterActive = () =>
+    !!P().nest?.crowOuter && room.sleepOrder === 'crowOuter' && !!Nest.crow?.inNest() && !!Nest.fish?.inNest();
+  room.nestSlot = (c, forceOrder = null) => {
+    const np = P().nest;
+    if (!np) return null;
+    const base = np[c.name];
+    const useCrowOuter = !!np.crowOuter && (forceOrder === 'crowOuter' || (!forceOrder && room.isCrowOuterActive()));
+    if (!useCrowOuter) return base;
+    return { ...base, ...np.crowOuter[c.name] };
+  };
+  room.syncTentSleepPos = () => {
+    if (!P().nest?.crowOuter || !Nest.crow || !Nest.fish) return;
+    for (const c of Nest.creatures) {
+      if (!c.inNest() || c.state === 'jump') continue;
+      const sl = room.nestSlot(c);
+      if (sl) { c.x = sl.x; c.y = sl.y; }
+    }
+  };
 
   // 鱼缸下的推拉小木柜，拉开时左门滑进右门后面。
   const CABINET_CLOSED_ART = {
@@ -158,6 +224,7 @@
 
   room.click = (x, y) => {
     const pl = P();
+    if (Nest.notes?.click?.(x, y)) return true;
     if (inside(pl.window?.hit, x, y)) {
       room.setCurtain(room.curt === 'open' ? 'closed' : 'open', CLICK_FADE);
       return true;
@@ -177,6 +244,10 @@
     }
     return false;
   };
+  room.isHotspot = (x, y) => {
+    const pl = P();
+    return inside(pl.cabinet?.hit, x, y) || inside(pl.heart?.hit, x, y) || !!Nest.notes?.hit?.(x, y);
+  };
 
   room.setCabinet = (open, instant = false) => {
     room.cabinet = !!open;
@@ -191,10 +262,85 @@
   room.setTheme = (id, dur = THEME_FADE) => {
     const next = rooms().find((r) => r.id === id);
     if (!next) return false;
-    const changed = next.id !== room.theme;
+    const oldTheme = room.theme;
+    const changed = next.id !== oldTheme;
     if (changed) {
-      if (dur > 0) changeRoom(() => { room.theme = next.id; }, dur);
-      else { room.theme = next.id; room.prev = null; room.fade = 1; }
+      const snapSleep = (c) => (c ? {
+        inBed: c.inBed(),
+        napping: c.napping,
+        napTarget: c.napTarget,
+        napId: c.napId,
+        night: c.night,
+        sleepImg: c.sleepImg,
+      } : null);
+      const savedSleep = { crow: snapSleep(Nest.crow), fish: snapSleep(Nest.fish) };
+
+      if (Nest.hand) {
+        Nest.hand.holding = null;
+        Nest.hand.pending = null;
+        Nest.hand.press = null;
+      }
+      Nest.blanket = null;
+      if (Nest.crow) Nest.crow.clearActive(false);
+      if (Nest.fish) Nest.fish.clearActive(false);
+      Nest.props?.saveRoom?.(oldTheme);
+      Nest.gramo?.saveRoom?.(oldTheme);
+      Nest.shineActs?.saveRoom?.(oldTheme);
+      Nest.trinkets?.saveRoom?.(oldTheme);
+      Nest.feed?.clearTreats?.();
+
+      const apply = () => {
+        room.theme = next.id;
+        Nest.place = Nest.placeOf(next.id);
+      };
+      if (dur > 0) changeRoom(apply, dur);
+      else { apply(); room.prev = null; room.fade = 1; }
+
+      room.resetNightOrder();
+      Nest.props?.loadRoom?.(next.id);
+      Nest.gramo?.loadRoom?.(next.id);
+      Nest.shineActs?.loadRoom?.(next.id);
+      Nest.trinkets?.loadRoom?.(next.id);
+      Nest.notes?.loadRoom?.(next.id);
+
+      const cSleep = savedSleep.crow?.inBed;
+      const fSleep = savedSleep.fish?.inBed;
+      if (cSleep && fSleep && P().nest?.crowOuter) room.resolveSleepOrder('both');
+
+      for (const c of Nest.creatures || []) {
+        const ss = savedSleep[c.name];
+        c.vx = c.vy = c.sq = c.sqv = c.wig = 0;
+        c.act = null;
+        c.pose = null;
+        c.jump = null;
+        c.then = null;
+        c.busy = null;
+        c.pair = null;
+        if (ss && ss.inBed && hasPlace('nest')) {
+          const sl = room.nestSlot(c, cSleep && fSleep ? room.sleepOrder : 'fishOuter');
+          c.x = sl.x;
+          c.y = sl.y;
+          c.face = sl.face;
+          c.floorBed = false;
+          c.napping = ss.napping;
+          c.napTarget = ss.napTarget;
+          c.napId = ss.napId;
+          c.night = ss.night;
+          c.sleepImg = ss.sleepImg;
+          c.setState('sleep');
+        } else {
+          const pl = P()[c.name];
+          c.x = pl.x;
+          c.y = pl.floor;
+          c.face = c.nativeFace;
+          c.floorBed = false;
+          c.napping = false;
+          c.napTarget = 0;
+          c.sleepImg = null;
+          c.idle(rnd(1, 2.5));
+        }
+      }
+      Nest.wardrobe?.refresh?.();
     }
     Nest.store.set(ROOM_KEY, room.theme);
     if (changed) {
@@ -247,13 +393,22 @@
     if (!img) return;
     ctx.globalAlpha = 1;
     ctx.drawImage(img, 0, 0);
-    if (st.curt === 'open' && hasPlace('window')) drawOpenWindow(ctx, img, st.time);
+    const pl = Nest.placeOf(st.theme);
+    if (st.curt === 'open' && pl.window && !pl.window.staticSky) drawOpenWindow(ctx, img, st.time);
   }
 
   // 小木柜先按单一光影合成开合状态，再跟着房间渐变过渡明暗。
   function drawCabinetForLook(ctx, look, alpha) {
     const cab = P().cabinet;
     if (!cab) return;
+    if (cab.openImg) {
+      if (room.cabFade <= 0) return;
+      const im = Nest.img[cab.openImg];
+      if (!im) return;
+      ctx.globalAlpha = alpha * room.cabFade;
+      ctx.drawImage(litImage(cab.openImg, im, cab.x, cab.y, look), cab.x, cab.y);
+      return;
+    }
     cabCtx.clearRect(0, 0, 22, 5);
     cabCtx.globalAlpha = 1;
     cabCtx.drawImage(litSprite('cabinet_closed', CABINET_CLOSED_ART, cab.x, cab.y, look), 0, 0);
@@ -265,6 +420,8 @@
     ctx.globalAlpha = alpha;
     ctx.drawImage(cabBuf, cab.x, cab.y);
   }
+
+  const HEART_PIX_COL = { drift: '#7CC0E8', alert: '#FFFFFF' };
 
   const roomLooks = () => {
     const now = `${room.time}_${room.curt}_${room.lamp}`;
@@ -278,6 +435,7 @@
 
   room.draw = (ctx) => {
     const cur = roomState();
+    const themeFade = room.fade < 1 && room.prev && room.prev.theme !== room.theme ? room.fade : 1;
     if (room.fade < 1 && room.prev) {
       paintRoomLayer(ctx, room.prev);
       paintRoomLayer(lookCtx, cur);
@@ -289,9 +447,21 @@
     const heartArt = HEART_ART[room.heartState];
     const ht = P().heart;
     for (const [look, alpha] of roomLooks()) {
-      drawCabinetForLook(ctx, look, alpha);
-      if (heartArt && ht) {
-        ctx.globalAlpha = alpha;
+      drawCabinetForLook(ctx, look, alpha * themeFade);
+      if (ht && ht.pixels) {
+        const col = HEART_PIX_COL[room.heartState];
+        if (col) {
+          const [time, curt, lamp] = look.split('_');
+          const rgb = hex(col);
+          ctx.globalAlpha = alpha * themeFade;
+          for (const [px, py] of ht.pixels) {
+            const [r, g, b] = lightPx(rgb, px, py, time, curt, lamp);
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+            ctx.fillRect(px, py, 1, 1);
+          }
+        }
+      } else if (heartArt && ht) {
+        ctx.globalAlpha = alpha * themeFade;
         ctx.drawImage(litSprite(`heart_${room.heartState}`, heartArt, ht.x, ht.y, look), ht.x, ht.y);
       }
     }
@@ -335,7 +505,7 @@
     r = Math.min(255, Math.floor(r * m[0]));
     g = Math.min(255, Math.floor(g * m[1]));
     b = Math.min(255, Math.floor(b * m[2]));
-    if (time === 'day' && curt === 'open' && y >= 62) {
+    if (!P().window?.staticSky && time === 'day' && curt === 'open' && y >= 62) {
       const t = y - 62;
       if (14 + t * 1.1 <= x && x <= 40 + t * 1.6) {
         r = Math.min(255, Math.floor(r * 1.18));
@@ -362,8 +532,8 @@
     return rec;
   }
 
-  function litImage(id, im, x0, y0, look) {
-    const key = `im|${id}|${x0}|${y0}|${look}`;
+  function litImage(id, im, x0, y0, look, strength = 1) {
+    const key = `im|${room.theme}|${id}|${x0}|${y0}|${look}|${strength}`;
     let cv = spriteCache.get(key);
     if (cv) return cv;
     if (spriteCache.size > 400) spriteCache.clear();
@@ -377,8 +547,15 @@
       for (let x = 0; x < src.w; x++) {
         const i = (y * src.w + x) * 4;
         if (!sd[i + 3]) continue;
-        const [r, g, b] = lightPx([sd[i], sd[i + 1], sd[i + 2]], x0 + x, y0 + y, time, curt, lamp);
-        od[i] = r; od[i + 1] = g; od[i + 2] = b; od[i + 3] = sd[i + 3];
+        const [lr, lg, lb] = lightPx([sd[i], sd[i + 1], sd[i + 2]], x0 + x, y0 + y, time, curt, lamp);
+        if (strength < 1) {
+          od[i] = Math.round(sd[i] + (lr - sd[i]) * strength);
+          od[i + 1] = Math.round(sd[i + 1] + (lg - sd[i + 1]) * strength);
+          od[i + 2] = Math.round(sd[i + 2] + (lb - sd[i + 2]) * strength);
+        } else {
+          od[i] = lr; od[i + 1] = lg; od[i + 2] = lb;
+        }
+        od[i + 3] = sd[i + 3];
       }
     }
     c.putImageData(out, 0, 0);
@@ -386,24 +563,24 @@
     return cv;
   }
 
-  function drawLitImage(ctx, id, im, x0, y0, alpha = 1) {
+  function drawLitImage(ctx, id, im, x0, y0, alpha = 1, strength = 1) {
     if (!im || alpha <= 0.01) return;
     const rx = Math.round(x0), ry = Math.round(y0);
     const prev = ctx.globalAlpha;
     if (alpha >= 0.99 || room.fade >= 1 || !room.prev) {
       for (const [look, a] of roomLooks()) {
         ctx.globalAlpha = prev * alpha * a;
-        ctx.drawImage(litImage(id, im, rx, ry, look), rx, ry);
+        ctx.drawImage(litImage(id, im, rx, ry, look, strength), rx, ry);
       }
     } else {
       ctx.globalAlpha = prev * alpha;
-      ctx.drawImage(litImage(id, im, rx, ry, `${room.time}_${room.curt}_${room.lamp}`), rx, ry);
+      ctx.drawImage(litImage(id, im, rx, ry, `${room.time}_${room.curt}_${room.lamp}`, strength), rx, ry);
     }
     ctx.globalAlpha = prev;
   }
 
   function litSprite(id, art, x0, y0, look) {
-    const key = `${id}|${x0}|${y0}|${look}`;
+    const key = `${room.theme}|${id}|${x0}|${y0}|${look}`;
     let cv = spriteCache.get(key);
     if (cv) return cv;
     if (spriteCache.size > 400) spriteCache.clear();
@@ -450,7 +627,7 @@
   const beamX = (y) => (y < 62 ? [12 + (y - 44) * 0.1, 38 + (y - 44) * 0.1] : [14 + (y - 62) * 1.1, 40 + (y - 62) * 1.6]);
   const inBeam = (x, y) => { const [a, b] = beamX(y); return x >= a && x <= b; };
   function updateMotes(dt) {
-    const on = hasPlace('window') && room.time === 'day' && room.curt === 'open';
+    const on = hasPlace('window') && !P().window.staticSky && room.time === 'day' && room.curt === 'open';
     while (on && motes.length < 9) {
       const y = rnd(46, 86), [a, b] = beamX(y);
       motes.push({ x: rnd(a, b), y, vx: rnd(-1, 1.5), vy: rnd(-1.2, 0.6), ph: rnd(0, 6) });
@@ -555,7 +732,7 @@
     dawn: [[14, 12], [29, 11]],
   };
   function updateWindow(dt) {
-    if (!hasPlace('window')) { bird = null; shoot = null; return; }
+    if (!hasPlace('window') || P().window.staticSky) { bird = null; shoot = null; return; }
     for (const c of clouds) {
       c.x += c.speed * dt;
       if (c.x > 42) c.x = 10 - c.shape[0].length;
@@ -612,13 +789,13 @@
   // 窗帘下摆被风吹晃一下。
   let breeze = 0, breezeWait = rnd(15, 40);
   function updateCurtain(dt) {
-    if (!hasPlace('window')) { breeze = 0; return; }
+    if (!hasPlace('window') || P().window.staticSky) { breeze = 0; return; }
     breezeWait -= dt;
     if (breezeWait <= 0) { breeze = 0.8; breezeWait = rnd(15, 40); }
     breeze = Math.max(0, breeze - dt);
   }
   function drawCurtain(ctx, bg) {
-    if (!hasPlace('window') || !breeze) return;
+    if (!hasPlace('window') || P().window.staticSky || !breeze) return;
     const push = Math.round(Math.sin((0.8 - breeze) / 0.8 * Math.PI));
     if (!push) return;
     copy(ctx, bg, 5, 40, 5 + push, 40, 6, 6);

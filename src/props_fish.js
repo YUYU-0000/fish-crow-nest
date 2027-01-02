@@ -12,12 +12,14 @@
     f.claim(p);
     const np = P().nest;
     const toNest = hasPlace('nest') && p.id === 'berry_lid' && Nest.forced('toNest', () => chance(0.5));
-    const toward = toNest ? np.lidTargetX : chance(0.3) ? (chance(0.5) ? 92 : 30) : cx(p) + (chance(0.5) ? 20 : -20);
+    const leftAim = clamp(30, f.xMin, f.xMax);
+    const toward = toNest ? np.lidTargetX : chance(0.3) ? (chance(0.5) ? 92 : leftAim) : cx(p) + (chance(0.5) ? 20 : -20);
     const dir = Math.sign(toward - cx(p)) || 1;
     const n = 2 + Math.floor(Math.random() * 2);
     const round = (k) => {
       if (p.on !== 'floor') return f.idle();
-      if (toNest && cx(p) >= np.lidEnterX) {
+      const arrivedNest = np && (np.lidTargetX >= np.lidEnterX ? cx(p) >= np.lidEnterX : cx(p) <= np.lidEnterX);
+      if (toNest && arrivedNest) {
         p.on = 'nest'; save();
         const ns = np.propSpot;
         return f.intoNest(() => seq(f, [

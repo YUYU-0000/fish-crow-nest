@@ -55,7 +55,7 @@
 
   // 乌鸦整理窝。
   acts.tidy = (c) => {
-    if (!hasPlace('nest')) return c.idle();
+    if (!hasPlace('nest') || !P().nest.tidyBlanket) return c.idle();
     const f = c.face = c.nest.face;
     const np = P().nest;
     const tb = np.tidyBlanket;
@@ -116,7 +116,7 @@
     ];
   };
   acts.tuckIn = (c) => {
-    if (!hasPlace('nest')) return c.idle();
+    if (!hasPlace('nest') || !P().nest.tuckBlanket) return c.idle();
     const n = c.nest;
     c.goTo(n.approach, () => c.jumpTo(n.x - 2, n.y, 0.5, n.h, () => {
       c.face = -1;
@@ -125,7 +125,7 @@
     }, true));
   };
   acts.tuckHere = (c, done) => {
-    if (!hasPlace('nest')) return done?.(c);
+    if (!hasPlace('nest') || !P().nest.tuckBlanket) return done?.(c);
     c.face = -1;
     seq(c, [{ d: 0.5, img: c.drowsyName }, ...tuckSteps(Nest.fish)], inNest, done);
   };
@@ -237,7 +237,9 @@
     if (Nest.life.sleepy(c)) return c.settle();
     if (Nest.alert.drowsy(c)) return Nest.wake.nestLoop(c);
     const o = other(c);
-    const opts = [['sit', 3], ['own', 2], ['leave', 2]];
+    const opts = [['sit', 3]];
+    if (c !== Nest.crow || P().nest.tidyBlanket) opts.push(['own', 2]);
+    opts.push(['leave', 2]);
     if (o.state === 'sit') opts.push(['squeeze', 3]);
     const what = Nest.pick(opts);
     if (what === 'squeeze') return acts.squeeze(c);
@@ -252,12 +254,13 @@
     const opts = [];
     if (o.state === 'sit') opts.push(['squeeze', 3]);
     if (c === Nest.crow) {
-      opts.push(['tidy', 2], ['shine', 2]);
+      if (P().nest.tidyBlanket) opts.push(['tidy', 2]);
+      opts.push(['shine', 2]);
     } else {
       opts.push(['roll', 3]);
       if (Nest.shine && Nest.shine.state === 'hidden') {
         opts.push(['sneak', 2]);
-        if (Nest.crow.isFree() && !Nest.life.sleepy(Nest.crow) && Nest.clock > meet.coolUntil) opts.push(['stack', 1.4]);
+        if (P().nest.stack && Nest.crow.isFree() && !Nest.life.sleepy(Nest.crow) && Nest.clock > meet.coolUntil) opts.push(['stack', 1.4]);
       }
     }
     opts.push(['sit', 1.2], ['bounce', 1.2]);
@@ -601,7 +604,8 @@
     },
     chase() {
       const c = Nest.crow, f = Nest.fish;
-      const CX = 62, CY = 81, RX = 24, RY = 4, DUR = 5.71;
+      const RX = 24, RY = 4, DUR = 5.71;
+      const CX = Math.max(62, Math.max(c.xMin, f.xMin) + RX), CY = 81;
       const a0 = (c.x + f.x) / 2 < CX ? Math.PI : 0;
       gather(CX + RX * Math.cos(a0 - 0.75), CX + RX * Math.cos(a0), (cOk, fOk) => {
         const roam = { floor: true, roam: true };
@@ -685,7 +689,7 @@
     if (near && !meet.wasNear && Nest.clock > meet.coolUntil && Math.random() < MEET_CHANCE) {
       meet.coolUntil = Nest.clock + rnd(...COOL);
       const s = c.x < f.x ? 1 : -1;
-      const m = clamp((c.x + f.x) / 2, 30, 95);
+      const m = clamp((c.x + f.x) / 2, Math.max(30, Math.max(c.xMin, f.xMin) + 10), 95);
       const pool = [
         ...Object.keys(scenes).map((name) => [() => scenes[name](m, s), 1]),
         ...(Nest.actsMore ? Nest.actsMore.groundPool(m, s) : []),
