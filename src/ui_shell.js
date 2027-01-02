@@ -240,9 +240,175 @@
     drawTileIcon(document.querySelector(`#${key} canvas.btIcon`), key);
   }
 
-  // 左侧按钮顺序读写与拖动排序。
+  // 左侧按钮顺序读写，滚动与拖动排序。
   const BAR_ORDER_KEY = 'nest.barOrder';
+  const BAR_SCROLL_KEY = 'nest.barScroll';
+  const BAR_BTN = 24;
+  const BAR_GAP = 2;
+  const BAR_STEP = BAR_BTN + BAR_GAP;
+  const BAR_HALF = 12;
+  const BAR_VIEW_H = 194;
+  const barView = document.getElementById('barView');
   const barTop = document.getElementById('barTop');
+  const barEdgeTop = document.getElementById('barEdgeTop');
+  const barEdgeBot = document.getElementById('barEdgeBot');
+
+  let barScrollY = 0;
+  let barScrollRaf = 0;
+  let barScrollTarget = 0;
+  let barSnapTimer = null;
+  let barWheelDir = 0;
+  let barGestureBaseIdx = 0;
+  let barGestureActive = false;
+  let pendingRevealBtn = null;
+  let revealTargetBtn = null;
+
+  function barMaxScroll() {
+    if (!barTop) return 0;
+    const n = barTop.children.length;
+    return Math.max(0, n > 0 ? n * BAR_STEP - BAR_GAP - BAR_VIEW_H : 0);
+  }
+
+  function barStops() {
+    const maxS = barMaxScroll();
+    if (maxS <= 0) return [0];
+    const out = [0];
+    for (let k = 1; ; k++) {
+      const y = BAR_HALF + (k - 1) * BAR_STEP;
+      if (y >= maxS) {
+        out.push(maxS);
+        break;
+      }
+      out.push(y);
+    }
+    return out;
+  }
+
+  function nearestStopIdx(y, stops = barStops()) {
+    let best = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < stops.length; i++) {
+      const d = Math.abs(stops[i] - y);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }
+
+  function paintEdge(el, hasAlert, hasGold) {
+    if (!el) return;
+    if (!hasAlert && !hasGold) {
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    if (hasAlert && hasGold) el.style.background = 'linear-gradient(90deg, var(--alert) 50%, var(--gold) 50%)';
+    else el.style.background = hasAlert ? 'var(--alert)' : 'var(--gold)';
+  }
+
+  function syncBarEdges() {
+    if (!barTop || !barEdgeTop || !barEdgeBot) return;
+    const maxS = barMaxScroll();
+    if (maxS <= 0) {
+      barEdgeTop.hidden = true;
+      barEdgeBot.hidden = true;
+      return;
+    }
+    let topAlert = false, topGold = false, botAlert = false, botGold = false;
+    const list = barTop.children;
+    for (let i = 0; i < list.length; i++) {
+      const el = list[i];
+      if (el.classList.contains('dragSlot')) continue;
+      const isAlert = el.classList.contains('alert');
+      const isGold = el.classList.contains('hasUpdate');
+      if (!isAlert && !isGold) continue;
+      const top = i * BAR_STEP - barScrollY;
+      const bot = top + BAR_BTN;
+      if (top < -1) {
+        if (isAlert) topAlert = true;
+        if (isGold) topGold = true;
+      }
+      if (bot > BAR_VIEW_H + 1) {
+        if (isAlert) botAlert = true;
+        if (isGold) botGold = true;
+      }
+    }
+    paintEdge(barEdgeTop, topAlert, topGold);
+    paintEdge(barEdgeBot, botAlert, botGold);
+  }
+
+  function applyBarScroll(y, save = false) {
+    const maxS = barMaxScroll();
+    barScrollY = Nest.clamp(y, 0, maxS);
+    if (barTop) {
+      const py = barScrollRaf ? (-barScrollY).toFixed(2) : String(-Math.round(barScrollY));
+      barTop.style.transform = `translateY(${py}px)`;
+    }
+    syncBarEdges();
+    if (save) Nest.store.set(BAR_SCROLL_KEY, Math.round(barScrollY));
+  }
+
+  function stopBarScrollAnim() {
+    if (barScrollRaf) { cancelAnimationFrame(barScrollRaf); barScrollRaf = 0; }
+    if (barSnapTimer) { clearTimeout(barSnapTimer); barSnapTimer = null; }
+    revealTargetBtn = null;
+  }
+
+  function animateBarScroll(targetY, dur = 150, onDone = null) {
+    stopBarScrollAnim();
+    const maxS = barMaxScroll();
+    const to = Nest.clamp(Math.round(targetY), 0, maxS);
+    const from = barScrollY;
+    barScrollTarget = to;
+    if (Math.abs(to - from) < 0.5) {
+      applyBarScroll(to, true);
+      if (onDone) onDone();
+      return;
+    }
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Nest.clamp((now - t0) / dur, 0, 1);
+      const e = 1 - (1 - k) ** 3;
+      if (k < 1) {
+        barScrollRaf = requestAnimationFrame(step);
+        applyBarScroll(from + (to - from) * e, false);
+      } else {
+        barScrollRaf = 0;
+        applyBarScroll(to, true);
+        if (onDone) onDone();
+      }
+    };
+    barScrollRaf = requestAnimationFrame(step);
+  }
+
+  function stopForButton(btn) {
+    if (!barTop || !btn) return null;
+    const idx = [...barTop.children].indexOf(btn);
+    if (idx < 0) return null;
+    const stops = barStops();
+    const top = idx * BAR_STEP;
+    const bot = top + BAR_BTN;
+    if (top - barScrollY < -0.5) {
+      for (let i = stops.length - 1; i >= 0; i--) {
+        if (stops[i] <= top) return stops[i];
+      }
+      return 0;
+    }
+    if (bot - barScrollY > BAR_VIEW_H + 0.5) {
+      for (let i = 0; i < stops.length; i++) {
+        if (stops[i] >= bot - BAR_VIEW_H) return stops[i];
+      }
+      return stops[stops.length - 1];
+    }
+    return null;
+  }
+
+  function restoreBarScroll() {
+    const stops = barStops();
+    const saved = Nest.store.get(BAR_SCROLL_KEY, 0);
+    const idx = nearestStopIdx(Number.isFinite(+saved) ? +saved : 0, stops);
+    barScrollTarget = stops[idx];
+    applyBarScroll(stops[idx], false);
+  }
 
   function applySavedBarOrder() {
     if (!barTop) return;
@@ -254,7 +420,8 @@
       if (el) { barTop.appendChild(el); byId.delete(id); }
     }
     for (const [id, el] of byId.entries()) {
-      const anchor = id === 'bEgg' ? document.getElementById('bHealth') : null;
+      const anchorId = id === 'bEgg' ? 'bHealth' : id === 'bScene' ? 'bWardrobe' : null;
+      const anchor = anchorId ? document.getElementById(anchorId) : null;
       if (anchor && anchor.parentNode === barTop) anchor.after(el);
       else barTop.appendChild(el);
     }
@@ -266,19 +433,69 @@
   }
 
   applySavedBarOrder();
+  restoreBarScroll();
+
+  if (barTop && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(syncBarEdges).observe(barTop, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
 
   let barDrag = null;
   let suppressBarClickUntil = 0;
   const shellEl = document.getElementById('shell');
 
-  if (barTop && shellEl) {
+  if (bar && barView && barTop) {
+    bar.addEventListener('wheel', (ev) => {
+      const maxS = barMaxScroll();
+      if (maxS <= 0 || barDrag?.active) return;
+      const dy = ev.deltaMode === 1 ? ev.deltaY * BAR_STEP : ev.deltaMode === 2 ? ev.deltaY * BAR_VIEW_H : ev.deltaY;
+      if (!dy) return;
+      ev.preventDefault();
+      const stops = barStops();
+      const discrete = !barGestureActive && (ev.deltaMode !== 0 || Math.abs(dy) >= 40);
+      if (discrete) {
+        barGestureActive = false;
+        const baseIdx = barScrollRaf ? nearestStopIdx(barScrollTarget, stops) : nearestStopIdx(barScrollY, stops);
+        const nextIdx = Nest.clamp(baseIdx + Math.sign(dy), 0, stops.length - 1);
+        animateBarScroll(stops[nextIdx], 150);
+        return;
+      }
+      if (!barGestureActive) {
+        barGestureActive = true;
+        barGestureBaseIdx = nearestStopIdx(barScrollY, stops);
+      }
+      barWheelDir = Math.sign(dy);
+      if (barScrollRaf) { cancelAnimationFrame(barScrollRaf); barScrollRaf = 0; }
+      applyBarScroll(barScrollY + dy, false);
+      if (barSnapTimer) clearTimeout(barSnapTimer);
+      barSnapTimer = setTimeout(() => {
+        barSnapTimer = null;
+        const st = barStops();
+        const baseY = st[Nest.clamp(barGestureBaseIdx, 0, st.length - 1)];
+        let idx = nearestStopIdx(barScrollY, st);
+        if (idx === barGestureBaseIdx && Math.abs(barScrollY - baseY) >= 4 && barWheelDir) {
+          idx = Nest.clamp(barGestureBaseIdx + barWheelDir, 0, st.length - 1);
+        }
+        barGestureActive = false;
+        animateBarScroll(st[idx], 130);
+      }, 100);
+    }, { passive: false });
+  }
+
+  if (barTop && barView && shellEl) {
     const HOLD_MS = 220;
     const DRAG_START_MOVE = 4;
     const HYST = 2;
+    const EDGE_ZONE = 16;
+    const EDGE_SPEED = 110;
+
+    const stopDragEdgeRaf = (st) => {
+      if (st && st.edgeRaf) { cancelAnimationFrame(st.edgeRaf); st.edgeRaf = 0; }
+    };
 
     const cleanupBarDrag = (save = false) => {
       if (!barDrag) return;
       clearTimeout(barDrag.timer);
+      stopDragEdgeRaf(barDrag);
       const { btn, ghost, active, pid } = barDrag;
       barDrag = null;
       try { if (barTop.hasPointerCapture(pid)) barTop.releasePointerCapture(pid); } catch {}
@@ -287,26 +504,76 @@
       if (!active) return;
       clearCustomTip('上下挪好顺序松手就行，我替你记着。');
       if (save) saveBarOrder();
+      const revealY = stopForButton(btn);
+      const stops = barStops();
+      const snapY = revealY !== null ? revealY : stops[nearestStopIdx(barScrollY, stops)];
+      animateBarScroll(snapY, 120);
       suppressBarClickUntil = performance.now() + 80;
+    };
+
+    const updateBarDragPos = (st, clientY) => {
+      const gy = Nest.clamp(clientY - st.shellTop - st.grabOffY, st.minTop, st.maxTop);
+      st.ghost.style.top = `${Math.round(gy)}px`;
+
+      const count = barTop.children.length;
+      const contentCenterY = (gy + BAR_BTN / 2) - (st.viewTop - st.shellTop) + barScrollY;
+      let target = st.idx;
+      while (target > 0 && contentCenterY < (target - 1) * BAR_STEP + BAR_BTN / 2 + BAR_STEP / 2 - HYST) {
+        target--;
+      }
+      while (target < count - 1 && contentCenterY > target * BAR_STEP + BAR_BTN / 2 + BAR_STEP / 2 + HYST) {
+        target++;
+      }
+      if (target !== st.idx) {
+        const ref = target > st.idx ? barTop.children[target + 1] || null : barTop.children[target];
+        barTop.insertBefore(st.btn, ref);
+        st.idx = target;
+      }
+    };
+
+    const startDragEdgeRaf = (st) => {
+      let last = performance.now();
+      const tick = (now) => {
+        if (barDrag !== st || !st.active) return;
+        const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+        last = now;
+        const maxS = barMaxScroll();
+        if (maxS > 0) {
+          let moved = false;
+          if (st.cy < st.viewTop + EDGE_ZONE && barScrollY > 0) {
+            applyBarScroll(barScrollY - EDGE_SPEED * dt, false);
+            moved = true;
+          } else if (st.cy > st.viewBot - EDGE_ZONE && barScrollY < maxS) {
+            applyBarScroll(barScrollY + EDGE_SPEED * dt, false);
+            moved = true;
+          }
+          if (moved) updateBarDragPos(st, st.cy);
+        }
+        st.edgeRaf = requestAnimationFrame(tick);
+      };
+      st.edgeRaf = requestAnimationFrame(tick);
     };
 
     const activateBarDrag = (st) => {
       if (barDrag !== st || st.active) return;
       clearTimeout(st.timer);
+      stopBarScrollAnim();
       const items = [...barTop.children];
       if (items.length < 2) return;
       const sr = shellEl.getBoundingClientRect();
-      const rects = items.map((el) => el.getBoundingClientRect());
+      const vr = barView.getBoundingClientRect();
       const curIdx = items.indexOf(st.btn);
       if (curIdx < 0) return;
+      const btnRect = st.btn.getBoundingClientRect();
 
       st.active = true;
       st.shellTop = sr.top;
-      st.slotTops = rects.map((r) => r.top - sr.top);
-      st.slotLeft = rects[0].left - sr.left;
-      st.minTop = st.slotTops[0] - 2;
-      st.maxTop = st.slotTops[st.slotTops.length - 1] + 2;
-      st.grabOffY = st.sy - rects[curIdx].top;
+      st.viewTop = vr.top;
+      st.viewBot = vr.bottom;
+      st.slotLeft = vr.left - sr.left;
+      st.minTop = vr.top - sr.top - 2;
+      st.maxTop = vr.bottom - sr.top - BAR_BTN + 2;
+      st.grabOffY = Nest.clamp(st.sy - btnRect.top, 0, BAR_BTN);
       st.idx = curIdx;
 
       const ghost = document.createElement('div');
@@ -328,27 +595,10 @@
       shellEl.appendChild(ghost);
       st.ghost = ghost;
       st.btn.classList.add('dragSlot');
+      syncBarEdges();
       try { barTop.setPointerCapture(st.pid); } catch {}
       setCustomTip('上下挪好顺序松手就行，我替你记着。');
-    };
-
-    const updateBarDragPos = (st, clientY) => {
-      const gy = Nest.clamp(clientY - st.shellTop - st.grabOffY, st.minTop, st.maxTop);
-      st.ghost.style.top = `${Math.round(gy)}px`;
-
-      const centerY = gy + 12;
-      let target = st.idx;
-      while (target > 0 && centerY < st.slotTops[target - 1] + 12 + (st.slotTops[target] - st.slotTops[target - 1]) / 2 - HYST) {
-        target--;
-      }
-      while (target < st.slotTops.length - 1 && centerY > st.slotTops[target] + 12 + (st.slotTops[target + 1] - st.slotTops[target]) / 2 + HYST) {
-        target++;
-      }
-      if (target !== st.idx) {
-        const ref = target > st.idx ? barTop.children[target + 1] || null : barTop.children[target];
-        barTop.insertBefore(st.btn, ref);
-        st.idx = target;
-      }
+      startDragEdgeRaf(st);
     };
 
     barTop.addEventListener('pointerdown', (ev) => {
@@ -365,6 +615,7 @@
         active: false,
         ghost: null,
         timer: null,
+        edgeRaf: 0,
       };
       st.timer = setTimeout(() => activateBarDrag(st), HOLD_MS);
       barDrag = st;
@@ -375,7 +626,6 @@
       barDrag.cx = ev.clientX;
       barDrag.cy = ev.clientY;
       if (!barDrag.active) {
-        // 按住不动满时间，或者按下立刻拖动超过四像素，都马上起拖不落空。
         if (Math.hypot(ev.clientX - barDrag.sx, ev.clientY - barDrag.sy) >= DRAG_START_MOVE) {
           activateBarDrag(barDrag);
         } else {
@@ -397,6 +647,30 @@
       if (performance.now() < suppressBarClickUntil) {
         ev.preventDefault();
         ev.stopImmediatePropagation();
+        return;
+      }
+      const btn = ev.target.closest('.barBtn');
+      if (!btn || !barTop.contains(btn)) return;
+      if (pendingRevealBtn === btn) {
+        pendingRevealBtn = null;
+        return;
+      }
+      if (revealTargetBtn === btn) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        return;
+      }
+      const revealY = stopForButton(btn);
+      if (revealY !== null) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        animateBarScroll(revealY, 150, () => {
+          revealTargetBtn = null;
+          if (!sidebarOpen || barDrag) return;
+          pendingRevealBtn = btn;
+          btn.click();
+        });
+        revealTargetBtn = btn;
       }
     }, true);
   }
@@ -494,6 +768,9 @@
   function showPanel(el) {
     closePanels(el);
     el.hidden = false;
+    const grp = groups.find((g) => g.panels.includes(el));
+    const revealY = grp && grp.btn ? stopForButton(grp.btn) : null;
+    if (revealY !== null) animateBarScroll(revealY, 150);
     syncBarActive();
   }
 
@@ -677,6 +954,8 @@
     hasOpenPanel: () => panels.some((p) => !p.hidden),
     applySidebar,
     initWindowDrag,
-    setNetAlert: (on) => bNet.classList.toggle('alert', !!on),
+    setNetAlert: (on) => { bNet.classList.toggle('alert', !!on); syncBarEdges(); },
+    syncBarEdges,
+    barScroll: () => ({ y: barScrollY, max: barMaxScroll(), stops: barStops() }),
   };
 })();

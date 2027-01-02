@@ -44,13 +44,14 @@ html, body {
   pointer-events: none;
 }
 #bar {
+  position: relative;
   width: 31px;
   height: 224px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 3px 0;
+  padding: 2px 0;
   background: var(--wood-light);
   border: 3px solid var(--line);
   border-right: none;
@@ -65,17 +66,37 @@ html, body {
   pointer-events: auto;
 }
 #bar.instant { transition: none; }
+#barView {
+  position: relative;
+  width: 24px;
+  height: 194px;
+  flex: 0 0 auto;
+  overflow: hidden;
+}
 #barTop {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
+  will-change: transform;
 }
+.barEdge {
+  position: absolute;
+  left: 2px;
+  width: 24px;
+  height: 2px;
+  z-index: 4;
+  pointer-events: none;
+}
+.barEdge.top { top: 0; }
+.barEdge.bot { top: 196px; }
+.barEdge[hidden] { display: none; }
 .barBtn, .barFold {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
   padding: 0;
   cursor: pointer;
   background: var(--wood);
@@ -86,16 +107,9 @@ html, body {
 .barFold { width: 24px; height: 18px; }
 .barBtn:hover, .barFold:hover { background: var(--hi); }
 .barBtn.on { background: var(--hi); }
-#bManage.hasUpdate::after {
-  content: '';
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  width: 5px;
-  height: 5px;
-  background: var(--alert);
-  border: 1px solid var(--line);
-  pointer-events: none;
+#bManage.hasUpdate:not(.dragSlot) {
+  border-color: var(--gold);
+  box-shadow: inset 1px 1px 0 #9f7932;
 }
 .barBtn.dragSlot {
   background: #4b2e1e;
