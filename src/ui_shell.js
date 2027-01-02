@@ -6,7 +6,6 @@
   const bFold = document.getElementById('bFold');
   const tip = document.getElementById('tip');
   const note = document.getElementById('note');
-  note.onclick = () => { note.hidden = true; };
 
   // 工具栏九乘九奶油风像素图标，贴合细木条宽度。
   const ICONS = {
@@ -801,18 +800,35 @@
   // 点击面板外部收起当前弹窗。
   window.addEventListener('pointerdown', (ev) => {
     const openPanel = panels.find((p) => !p.hidden);
-    if (!openPanel || openPanel.contains(ev.target) || bar.contains(ev.target)) return;
+    if (!openPanel || openPanel.contains(ev.target) || bar.contains(ev.target) || note.contains(ev.target)) return;
     ev.stopPropagation();
     closePanels();
   }, true);
 
   let noteTimer = null;
-  function showNote(msg, autoHideMs = 4500) {
+  let noteClick = null;
+  function hideNote() {
     if (noteTimer) { clearTimeout(noteTimer); noteTimer = null; }
+    noteClick = null;
+    note.classList.remove('top');
+    note.hidden = true;
+  }
+  note.onclick = () => {
+    if (noteClick) {
+      const fn = noteClick;
+      fn();
+      return;
+    }
+    hideNote();
+  };
+  function showNote(msg, autoHideMs = 4500, opts = null) {
+    if (noteTimer) { clearTimeout(noteTimer); noteTimer = null; }
+    noteClick = opts && typeof opts.onClick === 'function' ? opts.onClick : null;
+    note.classList.toggle('top', !!(opts && opts.top));
     note.textContent = msg;
     note.hidden = false;
     if (autoHideMs > 0) {
-      noteTimer = setTimeout(() => { note.hidden = true; noteTimer = null; }, autoHideMs);
+      noteTimer = setTimeout(() => { hideNote(); }, autoHideMs);
     }
   }
 
@@ -950,6 +966,7 @@
     bindLeaveClear,
     clearTipIfNotHovered,
     showNote,
+    hideNote,
     setTile,
     setTag,
     drawTileIcon,

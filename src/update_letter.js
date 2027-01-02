@@ -1,4 +1,4 @@
-// 新版本来信的逐帧屋里演播，等点信后播完开信动画再打开管理页并出底部提示条。
+// 新版本粉色来信与更新完成金色来信的逐帧屋里演播和提示条交互。
 (() => {
   const { rnd, clamp } = Nest;
   const D = () => Nest.LETTER_DATA;
@@ -10,20 +10,34 @@
     'mail_open', 'mail_roll_0', 'mail_roll_1', 'mail_roll_2', 'mail_roll_3', 'mail_roll_4',
     'mail_heart', 'mail_heart_2', 'mail_heart_3', 'mail_heart_4', 'mail_text',
   ]);
+  const SEEN_VER_KEY = 'nest.seenVersion';
   const NOTE_NEW_TEXT = '小窝有新版本啦，点现在更新就行，点这关掉。';
+  const NOTE_DONE_INTRO = '小窝更新好了，点这看看更新了什么。';
+  const NOTE_DONE_EMPTY = '小窝更新好了，点这把信收好。';
+  const NOTE_DONE_NEXT = '点这看下一条。';
+  const NOTE_DONE_CLOSE = '点这把信收好。';
 
   let phase = 'idle';
   let activeKind = null;
   let version = '';
   let queuedNewVer = '';
+  let queuedDoneVer = '';
+  let bootReady = false;
   let retryAt = 0;
   let prep = null;
   let clip = null;
+  let doneLines = [];
+  let doneLineIdx = 0;
+  let doneNoteOpen = false;
   let stowedGramo = false;
   let stowedProps = [];
 
   function roomOffset() {
     return Nest.room?.theme === 'tent' ? { dx: 0, dy: 0 } : { dx: -3, dy: 0 };
+  }
+
+  function cleanVer(v) {
+    return String(v || '').replace(/^v/i, '').trim();
   }
 
   function findInFrame(fr, pred) {
@@ -37,6 +51,16 @@
       if (frameIdx >= r.from && frameIdx <= r.to && r.name === name) return r.clipY;
     }
     return null;
+  }
+
+  function buildDoneLines(ver) {
+    const raw = Nest.RELEASE_NOTES && Nest.RELEASE_NOTES[ver];
+    if (!Array.isArray(raw) || !raw.length) return [NOTE_DONE_EMPTY];
+    const out = [NOTE_DONE_INTRO];
+    for (let i = 0; i < raw.length; i++) {
+      out.push(raw[i] + (i === raw.length - 1 ? NOTE_DONE_CLOSE : NOTE_DONE_NEXT));
+    }
+    return out;
   }
 
   function stowRoomItems(xMin, xMax, animate = true) {
@@ -107,7 +131,7 @@
     }
   }
 
-  function releaseCreatures(lastFr, off, skipWho = null) {
+  function releaseCreatures(lastFr, off, skipWho = null, fishExitNest = false) {
     const cf = findInFrame(lastFr, isCrowName);
     const ff = findInFrame(lastFr, isFishName);
     const visHold = (c) => !!Nest.visitors?.holdsCreature?.(c);
@@ -123,14 +147,23 @@
       Nest.crow.idle(rnd(1.2, 2.6));
     }
     if (Nest.fish && Nest.fish !== skipWho && Nest.fish.state !== 'held' && !visHold(Nest.fish)) {
-      Nest.fish.setState('idle');
       Nest.fish.pose = null;
       Nest.fish.act = null;
-      Nest.fish.x = clamp(ff ? Math.round(ff[1] + off.dx + ff[3] / 2) : Nest.fish.x, Nest.fish.xMin, Nest.fish.xMax);
-      Nest.fish.y = Nest.fish.floor;
-      Nest.fish.face = ff ? (ff[5] ? 1 : -1) : Nest.fish.face;
       Nest.fish.sq = Nest.fish.sqv = 0;
-      Nest.fish.idle(rnd(1.2, 2.6));
+      if (fishExitNest && Nest.fish.nest) {
+        const sl = Nest.room.nestSlot(Nest.fish, 'fishOuter') || Nest.fish.nest;
+        Nest.fish.x = sl.x;
+        Nest.fish.y = sl.y;
+        Nest.fish.face = 1;
+        Nest.fish.pose = { nest: true };
+        Nest.fish.outOfNest(() => Nest.fish.idle(rnd(1.2, 2.6)));
+      } else {
+        Nest.fish.setState('idle');
+        Nest.fish.x = clamp(ff ? Math.round(ff[1] + off.dx + ff[3] / 2) : Nest.fish.x, Nest.fish.xMin, Nest.fish.xMax);
+        Nest.fish.y = Nest.fish.floor;
+        Nest.fish.face = ff ? (ff[5] ? 1 : -1) : Nest.fish.face;
+        Nest.fish.idle(rnd(1.2, 2.6));
+      }
     }
   }
 
@@ -182,10 +215,6 @@
     prep = {
       kind: 'new',
       clipName: 'letter_new_in',
-      crowTx,
-      crowFace,
-      fishTx,
-      fishFace,
       crowDone: false,
       fishDone: false,
       t: 0,
@@ -219,12 +248,79 @@
     return true;
   }
 
+  function beginDonePrep(clean) {
+    const cdata = D()?.letter_done_in;
+    if (!cdata || !Nest.crow || !Nest.fish) return false;
+    const off = roomOffset();
+    const inTent = Nest.room?.theme === 'tent';
+    const f0 = cdata.frames[0];
+    const cf = findInFrame(f0, isCrowName);
+    const ff = findInFrame(f0, isFishName);
+    const crowTx = cf ? clamp(Math.round(cf[1] + off.dx + cf[3] / 2), Nest.crow.xMin, Nest.crow.xMax) : Nest.crow.x;
+    const crowFace = cf ? (cf[5] ? -1 : 1) : -1;
+    const fishTx = ff ? clamp(Math.round(ff[1] + off.dx + ff[3] / 2), Nest.fish.xMin, Nest.fish.xMax) : Nest.fish.x;
+    const fishFace = ff ? (ff[5] ? 1 : -1) : 1;
+
+    queuedDoneVer = '';
+    version = clean;
+    activeKind = 'done';
+    phase = 'prep';
+    doneLines = [];
+    doneLineIdx = 0;
+    doneNoteOpen = false;
+    stowRoomItems(10 + off.dx, 92 + off.dx, true);
+
+    prep = {
+      kind: 'done',
+      clipName: 'letter_done_in',
+      crowDone: false,
+      fishDone: false,
+      t: 0,
+    };
+    const pRef = prep;
+    const holdAt = (c, face, key, pose = { floor: true }) => {
+      if (prep !== pRef) return;
+      c.face = face;
+      pRef[key] = true;
+      c.play({ dur: 14, step() {}, pose });
+    };
+    const ch = Nest.propsKit?.crowHelpers;
+    Nest.crow.clearActive(false);
+    const walkCrow = () => {
+      if (prep !== pRef) return;
+      if (Math.abs(Nest.crow.x - crowTx) < 1.5) holdAt(Nest.crow, crowFace, 'crowDone');
+      else Nest.crow.goTo(crowTx, () => holdAt(Nest.crow, crowFace, 'crowDone'));
+    };
+    if (Nest.crow.inNest()) Nest.crow.outOfNest(walkCrow);
+    else if (ch?.atDesk?.(Nest.crow)) ch.offDesk(Nest.crow, walkCrow);
+    else walkCrow();
+
+    Nest.fish.clearActive(false);
+    if (inTent && Nest.fish.nest) {
+      if (Nest.fish.inNest()) {
+        holdAt(Nest.fish, 1, 'fishDone', { nest: true });
+      } else {
+        Nest.fish.intoNest(() => holdAt(Nest.fish, 1, 'fishDone', { nest: true }));
+      }
+    } else {
+      const walkFish = () => {
+        if (prep !== pRef) return;
+        if (Math.abs(Nest.fish.x - fishTx) < 1.5) holdAt(Nest.fish, fishFace, 'fishDone');
+        else Nest.fish.goTo(fishTx, () => holdAt(Nest.fish, fishFace, 'fishDone'));
+      };
+      if (Nest.fish.inNest()) Nest.fish.outOfNest(walkFish);
+      else walkFish();
+    }
+    return true;
+  }
+
   function start(ver, opts = null) {
-    const clean = String(ver || '').replace(/^v/i, '').trim();
+    const clean = cleanVer(ver);
     if (!clean) return;
     Nest.manageUi?.setPendingUpdate?.(clean);
     if (phase !== 'idle' && activeKind === 'new' && version === clean) return;
     if (opts && opts.immediate) {
+      if (doneNoteOpen) { doneNoteOpen = false; Nest.ui?.hideNote?.(); }
       queuedNewVer = '';
       version = clean;
       activeKind = 'new';
@@ -235,15 +331,58 @@
       return;
     }
     queuedNewVer = clean;
-    if (phase === 'idle' && Nest.clock >= retryAt && canStartNow()) beginNewPrep(clean);
+    if (bootReady && !queuedDoneVer && phase === 'idle' && Nest.clock >= retryAt && canStartNow()) {
+      beginNewPrep(clean);
+    }
   }
 
-  function canClickNewLetter() {
-    return phase === 'play' && activeKind === 'new' && clip?.name === 'letter_new_in' && clip.frame >= (clip.loop ? clip.loop[0] : 220);
+  function startDone(ver, opts = null) {
+    const clean = cleanVer(ver);
+    if (!clean) return;
+    if (phase !== 'idle' && activeKind === 'done' && version === clean) return;
+    if (opts && opts.immediate) {
+      if (doneNoteOpen) { doneNoteOpen = false; Nest.ui?.hideNote?.(); }
+      queuedDoneVer = '';
+      version = clean;
+      activeKind = 'done';
+      prep = null;
+      doneLines = [];
+      doneLineIdx = 0;
+      const off = roomOffset();
+      stowRoomItems(10 + off.dx, 92 + off.dx, false);
+      startClip('letter_done_in');
+      return;
+    }
+    queuedDoneVer = clean;
+    if (phase === 'idle' && Nest.clock >= retryAt && canStartNow()) beginDonePrep(clean);
+  }
+
+  function checkBootDone(ver) {
+    const clean = cleanVer(ver);
+    if (!clean) return false;
+    const seen = Nest.store.get(SEEN_VER_KEY, null);
+    if (Nest.isFirstInstall && !seen) {
+      Nest.store.set(SEEN_VER_KEY, clean);
+      return false;
+    }
+    if (seen === clean) return false;
+    queuedDoneVer = clean;
+    return true;
+  }
+
+  function canClickLetter() {
+    if (phase !== 'play' || !clip) return false;
+    if (activeKind === 'new') {
+      return clip.name === 'letter_new_in' && clip.frame >= (clip.loop ? clip.loop[0] : 220);
+    }
+    if (activeKind === 'done') {
+      return clip.name === 'letter_done_wait';
+    }
+    return false;
   }
 
   function hitLetter(rx, ry) {
-    if (!canClickNewLetter()) return false;
+    if (!canClickLetter()) return false;
     const off = clip.off;
     const x0 = 62 + off.dx;
     const y0 = 77 + off.dy;
@@ -251,9 +390,46 @@
   }
 
   function openLetter() {
-    if (!canClickNewLetter()) return false;
-    startClip('letter_new_open');
-    return true;
+    if (!canClickLetter()) return false;
+    if (activeKind === 'new') {
+      startClip('letter_new_open');
+      return true;
+    }
+    if (activeKind === 'done') {
+      startClip('letter_done_open');
+      return true;
+    }
+    return false;
+  }
+
+  function showCurrentDoneNote() {
+    if (!doneLines.length || doneLineIdx >= doneLines.length) return;
+    doneNoteOpen = true;
+    Nest.ui.showNote(doneLines[doneLineIdx], 0, { top: true, onClick: advanceDoneNote });
+  }
+
+  function enterDoneRead() {
+    doneLines = buildDoneLines(version);
+    doneLineIdx = 0;
+    startClip('letter_done_read');
+    showCurrentDoneNote();
+  }
+
+  function advanceDoneNote() {
+    if (phase !== 'play' || activeKind !== 'done' || clip?.name !== 'letter_done_read') {
+      doneNoteOpen = false;
+      Nest.ui?.hideNote?.();
+      return;
+    }
+    doneLineIdx++;
+    if (doneLineIdx < doneLines.length) {
+      showCurrentDoneNote();
+      return;
+    }
+    doneNoteOpen = false;
+    Nest.ui?.hideNote?.();
+    if (version) Nest.store.set(SEEN_VER_KEY, version);
+    startClip('letter_done_close');
   }
 
   function finishNewOpen() {
@@ -271,21 +447,54 @@
     Nest.ui.showNote(NOTE_NEW_TEXT, 0);
   }
 
+  function finishDoneClose() {
+    const c = clip;
+    const lastFr = c ? c.frames[c.frames.length - 1] : null;
+    const off = c ? c.off : roomOffset();
+    if (version) Nest.store.set(SEEN_VER_KEY, version);
+    clip = null;
+    phase = 'idle';
+    activeKind = null;
+    doneLines = [];
+    doneLineIdx = 0;
+    doneNoteOpen = false;
+    releaseCreatures(lastFr, off);
+    restoreRoomItems(true);
+    retryAt = Math.max(retryAt, Nest.clock + 0.6);
+  }
+
   function abortActive({ skipWho = null, animate = true, requeue = false, delay = 0 } = {}) {
     if (phase === 'idle') return;
     const wasKind = activeKind;
     const wasVer = version;
-    const wasWaiting = prep !== null || clip?.name === 'letter_new_in';
+    const wasClipName = clip?.name || '';
+    const wasWaitingNew = wasKind === 'new' && (prep !== null || wasClipName === 'letter_new_in');
+    const wasUnfinishedDone = wasKind === 'done' && wasClipName !== 'letter_done_close';
     const fr = clip ? clip.frames[Math.min(clip.frame, clip.frames.length - 1)] : null;
     const off = clip ? clip.off : roomOffset();
+    const ff = findInFrame(fr, isFishName);
+    const fishInTentNest = animate && wasKind === 'done' && Nest.room?.theme === 'tent' && (
+      (prep !== null && Nest.fish?.inNest?.()) ||
+      (wasClipName === 'letter_done_in' && fr && (fr.some((o) => o[0] === 'nest_front') || (ff && ff[1] + ff[3] / 2 < 32)))
+    );
+
+    if (doneNoteOpen) {
+      doneNoteOpen = false;
+      Nest.ui?.hideNote?.();
+    }
     prep = null;
     clip = null;
     phase = 'idle';
     activeKind = null;
-    releaseCreatures(fr, off, skipWho);
+    doneLines = [];
+    doneLineIdx = 0;
+    releaseCreatures(fr, off, skipWho, fishInTentNest);
     restoreRoomItems(animate);
-    if (requeue && wasKind === 'new' && wasWaiting && wasVer) {
+    if (requeue && wasWaitingNew && wasVer) {
       queuedNewVer = wasVer;
+      if (delay > 0) retryAt = Nest.clock + delay;
+    } else if (requeue && wasUnfinishedDone && wasVer) {
+      queuedDoneVer = wasVer;
       if (delay > 0) retryAt = Nest.clock + delay;
     }
   }
@@ -313,7 +522,11 @@
       return;
     }
     if (phase === 'idle') {
-      if (queuedNewVer && Nest.clock >= retryAt && canStartNow()) beginNewPrep(queuedNewVer);
+      if (queuedDoneVer && Nest.clock >= retryAt && canStartNow()) {
+        beginDonePrep(queuedDoneVer);
+      } else if (bootReady && queuedNewVer && Nest.clock >= retryAt && canStartNow()) {
+        beginNewPrep(queuedNewVer);
+      }
       return;
     }
     if (phase === 'prep' && prep) {
@@ -336,7 +549,11 @@
         const span = Math.max(1, clip.loop[1] - clip.loop[0]);
         clip.frame = clip.loop[0] + ((rawIdx - clip.loop[0]) % span);
       } else if (rawIdx >= clip.frames.length) {
-        if (clip.name === 'letter_new_open') finishNewOpen();
+        const finished = clip.name;
+        if (finished === 'letter_new_open') finishNewOpen();
+        else if (finished === 'letter_done_in') startClip('letter_done_wait');
+        else if (finished === 'letter_done_open') enterDoneRead();
+        else if (finished === 'letter_done_close') finishDoneClose();
         else abortActive({ animate: true, requeue: false });
         return;
       } else {
@@ -426,6 +643,7 @@
     if (phase !== 'play' || !clip) return;
     const fr = clip.frames[clip.frame];
     const off = clip.off;
+    const inNestFrame = Nest.room?.theme === 'tent' && fr.some((o) => o[0] === 'nest_front');
     for (const o of fr) {
       const [name, rawX, rawY, w, h] = o;
       const x = rawX + off.dx;
@@ -442,7 +660,7 @@
         Nest.drawShadow(ctx, cx, Math.max(80 + off.dy, bot), { lift: Math.max(0, 80 + off.dy - bot) });
       } else if (isFishName(name)) {
         if (bot < 58) continue;
-        if (Nest.room?.theme === 'tent' && cx < 36) continue;
+        if (Nest.room?.theme === 'tent' && (inNestFrame || cx < 32)) continue;
         Nest.drawShadow(ctx, cx, Math.max(81 + off.dy, bot), { lift: Math.max(0, 81 + off.dy - bot) });
       }
     }
@@ -471,6 +689,19 @@
   }
 
   const desk = window.desk;
+  if (desk && desk.getVersion) {
+    desk.getVersion().then((v) => {
+      checkBootDone(v);
+      bootReady = true;
+    }).catch(() => {
+      bootReady = true;
+    });
+  } else {
+    const verEl = document.getElementById('mVer');
+    checkBootDone(verEl ? verEl.textContent : '');
+    bootReady = true;
+  }
+
   if (desk) {
     if (desk.onUpdateAvailable) {
       desk.onUpdateAvailable((info) => {
@@ -486,6 +717,7 @@
 
   Nest.updateLetter = {
     start,
+    startDone,
     openLetter,
     hitLetter,
     cancel,
@@ -499,6 +731,12 @@
     drawShadow,
     draw,
     demo: {
+      checkBootDone,
+      advanceDoneNote,
+      clearDone() {
+        queuedDoneVer = '';
+        if (activeKind === 'done') abortActive({ animate: false, requeue: false });
+      },
       setFrame(idx) {
         if (!clip) return;
         clip.frame = clamp(idx, 0, clip.frames.length - 1);
@@ -510,9 +748,14 @@
         activeKind,
         version,
         queuedNewVer,
+        queuedDoneVer,
+        bootReady,
         clip: clip ? { name: clip.name, frame: clip.frame, off: clip.off } : null,
         prep: prep ? { kind: prep.kind, crowDone: prep.crowDone, fishDone: prep.fishDone } : null,
-        canClick: canClickNewLetter(),
+        canClick: canClickLetter(),
+        doneLines: doneLines.slice(),
+        doneLineIdx,
+        doneNoteOpen,
         stowedGramo,
         stowedProps: stowedProps.slice(),
       }),

@@ -70,7 +70,8 @@ window.Nest = {};
     'pudding_air1_l', 'pudding_air1_r', 'pudding_air_l', 'pudding_air_r',
     'mail_heart', 'mail_heart_2', 'mail_heart_3', 'mail_heart_4',
     'mail_open', 'mail_pink', 'mail_pink_o0', 'mail_pink_o1', 'mail_pink_p',
-    'mail_roll_0', 'mail_roll_1',
+    'mail_gold', 'mail_gold_o0', 'mail_gold_o1', 'mail_gold_p',
+    'mail_roll_0', 'mail_roll_1', 'mail_roll_2', 'mail_roll_3', 'mail_roll_4', 'mail_text',
   ];
   for (const r of ROOMS) {
     if (r.thumb) NAMES.push(r.thumb);
@@ -201,6 +202,16 @@ window.Nest = {};
   };
 
   const rawStore = (() => { try { return window.localStorage; } catch { return null; } })();
+  Nest.isFirstInstall = (() => {
+    if (!rawStore) return true;
+    try {
+      for (let i = 0; i < rawStore.length; i++) {
+        const k = rawStore.key(i);
+        if (k && k.startsWith('nest.')) return false;
+      }
+    } catch {}
+    return true;
+  })();
   Nest.store = {
     get(key, fallback = null) {
       if (!rawStore) return fallback;

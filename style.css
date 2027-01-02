@@ -453,6 +453,10 @@ html, body {
   box-shadow: inset 1px 1px 0 var(--hi);
   cursor: pointer;
 }
+#note.top {
+  top: 4px;
+  bottom: auto;
+}
 #note[hidden] { display: none; }
 #note::-webkit-scrollbar { width: 8px; }
 #note::-webkit-scrollbar-track { background: var(--wood); }
