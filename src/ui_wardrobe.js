@@ -150,7 +150,7 @@
           cv.getContext('2d').drawImage(ic, 0, 0);
           cell.appendChild(cv);
         }
-        ui.bindTip(cell, entry.name);
+        ui.bindTip(cell, `${entry.name}。`);
         cell.onclick = () => onHatClick(entry.id);
       } else {
         const placed = entry.id === 'gramo' && Nest.gramo.isPlaced();

@@ -16,6 +16,7 @@
     fish: { sq: 0, sqv: 0 },
   };
   const lastOff = { crow: { dx: 0, dy: 0 }, fish: { dx: 0, dy: 0 } };
+  const lastPose = { crow: { dx: 0, dy: 0 }, fish: { dx: 0, dy: 0 } };
   const easeOff = { crow: null, fish: null };
   const mote1 = { dx: 0, dy: 0 };
   let lastStageClock = 0;
@@ -176,6 +177,41 @@
     return startBuilt(built, startOffset);
   }
 
+  function capturePose(now) {
+    if (itemShow && itemShow.snapshot) {
+      const snap = itemShow.snapshot(now - itemShow.start);
+      if (snap && snap.c && snap.f) {
+        return {
+          crow: { dx: snap.c.dx || 0, dy: snap.c.dy || 0 },
+          fish: { dx: snap.f.dx || 0, dy: snap.f.dy || 0 },
+        };
+      }
+    }
+    return {
+      crow: { dx: lastPose.crow.dx || 0, dy: lastPose.crow.dy || 0 },
+      fish: { dx: lastPose.fish.dx || 0, dy: lastPose.fish.dy || 0 },
+    };
+  }
+
+  function isOffBase(pose) {
+    if (!pose) return false;
+    return Math.abs(pose.crow.dx) > 0.25 || Math.abs(pose.crow.dy) > 0.25 ||
+      Math.abs(pose.fish.dx) > 0.25 || Math.abs(pose.fish.dy) > 0.25;
+  }
+
+  function startOrGlide(pose, nextId, hatReq = null, oldSnap = null) {
+    const trans = Nest.wardrobeTrans;
+    if (trans && isOffBase(pose)) {
+      trailFx = null;
+      return startBuilt(trans.createGlideShow(pose, nextId, hatReq ? { hatReq, overrideHats: oldSnap } : {}), 0);
+    }
+    if (hatReq) {
+      trailFx = null;
+      return startBuilt(Nest.wardrobeHat?.createHatAction?.(hatReq), 0);
+    }
+    return playShow(nextId);
+  }
+
   function triggerItem(itemId) {
     const now = Nest.clock || 0;
     const trans = Nest.wardrobeTrans;
@@ -183,6 +219,11 @@
       itemShow.setNext(itemId, now - itemShow.start);
       return true;
     }
+    if (itemShow && itemShow.kind === 'glide') {
+      itemShow.setNext(itemId);
+      return true;
+    }
+    const pose = capturePose(now);
     if (itemShow && !itemShow.kind && trans) {
       const snap = itemShow.snapshot ? itemShow.snapshot(now - itemShow.start) : null;
       if (itemShow.itemId === itemId) {
@@ -190,14 +231,14 @@
           trailFx = null;
           return startBuilt(trans.createCancelShow(snap, now), 0);
         }
-        return playShow(itemId);
+        return startOrGlide(pose, itemId);
       }
       if (snap && snap.hasProp && !snap.inEnding) {
         trailFx = null;
         return startBuilt(trans.createSwitchShow(snap, itemId), 0);
       }
     }
-    return playShow(itemId);
+    return startOrGlide(pose, itemId);
   }
 
   function triggerHat(req) {
@@ -210,6 +251,11 @@
       itemShow.setNext(null, now - itemShow.start, req);
       return true;
     }
+    if (itemShow && itemShow.kind === 'glide') {
+      itemShow.setNext(null, req);
+      return true;
+    }
+    const pose = capturePose(now);
     if (itemShow && !itemShow.kind && trans) {
       const snap = itemShow.snapshot ? itemShow.snapshot(now - itemShow.start) : null;
       if (snap && snap.hasProp && !snap.inEnding) {
@@ -217,23 +263,31 @@
         return startBuilt(trans.createSwitchShow(snap, null, { hatReq: req, overrideHats: oldSnap }), 0);
       }
     }
-    trailFx = null;
-    return startBuilt(hatMod.createHatAction(req), 0);
+    return startOrGlide(pose, null, req, oldSnap);
   }
 
   function cancelItem(itemId) {
     const now = Nest.clock || 0;
     const trans = Nest.wardrobeTrans;
     if (!itemShow) return false;
+    if (itemShow.kind === 'glide' && itemShow.nextId === itemId) {
+      itemShow.setNext(null);
+      return true;
+    }
     if (itemShow.kind === 'switch' && itemShow.nextId === itemId) {
       stopShow(true);
       return true;
     }
     if (!itemShow.kind && itemShow.itemId === itemId) {
+      const pose = capturePose(now);
       const snap = itemShow.snapshot ? itemShow.snapshot(now - itemShow.start) : null;
       if (trans && snap && snap.hasProp && !snap.inEnding) {
         trailFx = null;
         return startBuilt(trans.createCancelShow(snap, now), 0);
+      }
+      if (trans && isOffBase(pose)) {
+        trailFx = null;
+        return startBuilt(trans.createGlideShow(pose, null), 0);
       }
       stopShow(true);
       return true;
@@ -250,6 +304,8 @@
     stageSpring.fish.sq = stageSpring.fish.sqv = 0;
     lastOff.crow.dx = lastOff.crow.dy = 0;
     lastOff.fish.dx = lastOff.fish.dy = 0;
+    lastPose.crow.dx = lastPose.crow.dy = 0;
+    lastPose.fish.dx = lastPose.fish.dy = 0;
     easeOff.crow = easeOff.fish = null;
     nextIdleAt = null;
   }
@@ -262,6 +318,8 @@
     stageSpring.fish.sq = stageSpring.fish.sqv = 0;
     lastOff.crow.dx = lastOff.crow.dy = 0;
     lastOff.fish.dx = lastOff.fish.dy = 0;
+    lastPose.crow.dx = lastPose.crow.dy = 0;
+    lastPose.fish.dx = lastPose.fish.dy = 0;
     easeOff.crow = easeOff.fish = null;
     mote1.dx = mote1.dy = 0;
     pointerHover = null;
@@ -429,6 +487,8 @@
     }
     lastOff[who.name].dx = dx;
     lastOff[who.name].dy = dy;
+    lastPose[who.name].dx = dx;
+    lastPose[who.name].dy = dy;
     return { imgName, dx, dy, flip, heart, bubbles };
   }
 
@@ -497,6 +557,8 @@
 
     lastOff[who.name].dx = S.pyRound(dx);
     lastOff[who.name].dy = S.pyRound(topY - (isCrow ? 13 : 17));
+    lastPose[who.name].dx = dx;
+    lastPose[who.name].dy = dy;
 
     if (itemShow && itemShow.hideAutoHat) return;
     const ov = itemShow && itemShow.overrideHats;
@@ -532,12 +594,12 @@
       if (easeOff[name].t >= easeOff[name].dur) easeOff[name] = null;
     }
     if (itemShow && now - itemShow.start >= itemShow.dur) {
-      if (itemShow.kind === 'switch' && itemShow.handoff) {
+      if ((itemShow.kind === 'switch' || itemShow.kind === 'glide') && itemShow.handoff) {
         const ho = itemShow.handoff();
         const prevStart = itemShow.start;
         const next = ho.hatReq
           ? Nest.wardrobeHat?.createHatAction?.(ho.hatReq)
-          : Nest.wardrobeShows?.createShow?.(ho.nextId, { noIntroEmo: ho.noIntroEmo });
+          : (ho.nextId ? Nest.wardrobeShows?.createShow?.(ho.nextId, { noIntroEmo: ho.noIntroEmo }) : null);
         trailFx = ho.vanishFx ? { fx: ho.vanishFx, start: prevStart } : null;
         if (next) {
           startBuilt(next, ho.entryT || 0);
@@ -545,12 +607,16 @@
           itemShow = null;
           lastOff.crow.dx = lastOff.crow.dy = 0;
           lastOff.fish.dx = lastOff.fish.dy = 0;
+          lastPose.crow.dx = lastPose.crow.dy = 0;
+          lastPose.fish.dx = lastPose.fish.dy = 0;
           nextIdleAt = null;
         }
       } else {
         itemShow = null;
         lastOff.crow.dx = lastOff.crow.dy = 0;
         lastOff.fish.dx = lastOff.fish.dy = 0;
+        lastPose.crow.dx = lastPose.crow.dy = 0;
+        lastPose.fish.dx = lastPose.fish.dy = 0;
         nextIdleAt = null;
       }
     }
@@ -634,6 +700,7 @@
     stopShow,
     currentShow: () => (itemShow ? itemShow.id : null),
     currentState: () => (itemShow ? { id: itemShow.id, kind: itemShow.kind || 'show', itemId: itemShow.itemId || null, nextId: itemShow.nextId || null } : null),
+    currentPose: () => ({ crow: { ...lastPose.crow }, fish: { ...lastPose.fish } }),
     reset,
     syncClock: () => { lastStageClock = Nest.clock || 0; },
     setPointerHover: (who) => { pointerHover = who || null; },

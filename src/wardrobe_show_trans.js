@@ -43,6 +43,56 @@
     actor.dy += ddy * rem;
   }
 
+  function createGlideShow(fromPose, nextId, opts = {}) {
+    const c0 = fromPose && fromPose.crow ? { dx: fromPose.crow.dx || 0, dy: fromPose.crow.dy || 0 } : { dx: 0, dy: 0 };
+    const f0 = fromPose && fromPose.fish ? { dx: fromPose.fish.dx || 0, dy: fromPose.fish.dy || 0 } : { dx: 0, dy: 0 };
+    const dur = Math.max(
+      Math.abs(c0.dx) > 8 ? 0.35 : 0.2,
+      Math.abs(f0.dx) > 8 ? 0.35 : 0.2,
+    );
+    const initHats = opts.overrideHats
+      ? { crow: opts.overrideHats.crow || null, fish: opts.overrideHats.fish || null }
+      : { crow: Nest.hats.get(Nest.crow), fish: Nest.hats.get(Nest.fish) };
+    let pendingId = nextId;
+    let pendingHat = opts.hatReq || null;
+    let overrideHats = opts.hatReq ? initHats : null;
+
+    const resolveHatReq = (req) => {
+      if (!req) return null;
+      const target = req.action === 'off' ? null : req.hatId;
+      if (!target && !initHats.crow && !initHats.fish) return { action: 'none' };
+      if (!target) return { action: 'off', hatId: initHats.crow || initHats.fish || req.hatId, oldCrowHat: initHats.crow, oldFishHat: initHats.fish };
+      if (initHats.crow === target && initHats.fish === target) return { action: 'none' };
+      const hasOther = (initHats.crow && initHats.crow !== target) || (initHats.fish && initHats.fish !== target);
+      return { action: hasOther ? 'swap' : 'on', hatId: target, oldCrowHat: initHats.crow, oldFishHat: initHats.fish };
+    };
+
+    return {
+      id: 'glide',
+      kind: 'glide',
+      dur,
+      get overrideHats() { return overrideHats; },
+      get nextId() { return pendingId; },
+      setNext(id, hatReq = null) {
+        pendingId = id;
+        pendingHat = resolveHatReq(hatReq);
+        overrideHats = pendingHat ? initHats : null;
+      },
+      handoff() {
+        if (pendingHat) return { hatReq: pendingHat.action === 'none' ? null : pendingHat, nextId: null, entryT: 0, noIntroEmo: false };
+        return { nextId: pendingId, entryT: 0, noIntroEmo: false };
+      },
+      render(ctx, s, drawActor) {
+        const c = { img: 'crow', dx: 0, dy: 0, sq: 0, flip: false };
+        const f = { img: 'fish', dx: 0, dy: 0, sq: 0, flip: false };
+        blendPose(c, c0, 0, 0, s, 0.2);
+        blendPose(f, f0, 0, 0, s, 0.2);
+        drawActor(Nest.crow, c);
+        drawActor(Nest.fish, f);
+      },
+    };
+  }
+
   function createSwitchShow(snap, nextId, opts = {}) {
     const vanishFx = createVanishFx(snap.props, opts.mode);
     const eat = !!snap.fishEating;
@@ -599,6 +649,7 @@
 
   Nest.wardrobeTrans = {
     createVanishFx,
+    createGlideShow,
     createSwitchShow,
     createCancelShow,
     createBlameShow,
