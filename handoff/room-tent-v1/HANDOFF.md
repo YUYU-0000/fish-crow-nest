@@ -8,7 +8,7 @@
 
 - 「tent_时段_窗帘_灯」24 张，命名跟现在的房间一样。
 - 「scene_tent」是图鉴小图。
-- 「tent_front_mask」盖在窝里两只前面的部分，不透明的格子从当前底图原样再画一遍。
+- 「tent_front_mask」帐篷布加窝沿，「tent_rim_mask」只有窝沿。不透明的格子从当前底图原样再画一遍，盖在两只前面。
 - 「tent_cab_open」柜子左门打开的样子。
 - 「note_paper_0–3」四种纸，其余「note_」是图案，都是 5 乘 5，纸在下图案在上。
 
@@ -31,6 +31,8 @@ const tent = {
     crow: { approach: 46, x: 21, y: 80, h: 12, face: 1 },
     fish: { approach: 48, x: 27, y: 80, h: 12, face: -1 },
     frontMask: 'tent_front_mask',
+    rimMask: 'tent_rim_mask',
+    crowOuter: { crow: { x: 24, y: 82 }, fish: { x: 23, y: 78, showW: 9 } },
     propSpot: { x: 26, y: 78 },
     hideSpot: { x: 26, y: 76 },
     rimSpot: { x: 27, y: 77 },
@@ -73,8 +75,18 @@ const tent = {
 - 没有鱼缸，没有墙上木架，没有鱼缸架，没有热杯子。
 - 没有「tidyBlanket」「tuckBlanket」「tidySparkle」「stack」「sock」这些，用到它们的动作在这间屋不抽。
 - 「desk.block」是台灯底座，罐子不能放在这一段，灯罩底下可以放。
-- 睡觉时小鱼画在乌鸦前面，再盖「tent_front_mask」。走在帐篷前面的不盖。
+- 走在帐篷前面的不盖遮罩，只盖进了窝的。
 - 罐子的家在柜面上，掉了就叼回柜面。绿植没有家，这间屋不出现，回旧屋子还在。
 - 窗外用图里画好的，不画云，流星和小鸟。
 - 画像里的爱心就是旧屋子墙上那颗，点画像跟点爱心一样。断网时把三个格子改色，颜色用原来的两种。
 - 柜子跟旧屋子的小木柜一样，点了开，打开侧边栏。
+
+## 两种睡法
+
+看「preview/sleep.png」，上面白天，下面夜里。图用现在的「crow_shut」「fish_shut」，不缩放。
+
+- 左边，小鱼在外侧。坐标用表里的「nest.crow」「nest.fish」。先画乌鸦，再画小鱼，再盖「tent_front_mask」。
+- 右边，乌鸦在外侧。坐标用「crowOuter」。先画小鱼，只画图左边 9 列，再盖「tent_front_mask」，再画乌鸦，最后盖「tent_rim_mask」。
+
+后进窝的那只在外侧，一起进的随机。睡着以后不换，第二晚重新定。只有一只在窝里时，用左边那种的坐标和遮罩。
+半夜醒了坐着，打哈欠这些，位置和遮罩跟当晚的睡法走。
