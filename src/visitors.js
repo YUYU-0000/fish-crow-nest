@@ -384,6 +384,7 @@
     const [x0, x1] = cfg.stayRange;
     active = visitorId;
     phase = 'stay';
+    Nest.notes?.markVisited?.(visitorId);
     if (cfg.duo) {
       const gx = Number.isFinite(extra?.gx) ? clamp(Math.round(extra.gx), 36, 98) : 76;
       const bx = Number.isFinite(extra?.bx) ? clamp(Math.round(extra.bx), 36, 98) : 88;
