@@ -105,6 +105,11 @@
       stage.draw();
       return;
     }
+    if (item.curio) {
+      Nest.roomShows?.toggleCurio?.(item.id);
+      renderGrid();
+      return;
+    }
     stage.triggerItem(item.id);
     stage.draw();
   }
@@ -153,7 +158,11 @@
         ui.bindTip(cell, `${entry.name}。`);
         cell.onclick = () => onHatClick(entry.id);
       } else {
-        const placed = entry.id === 'gramo' && Nest.gramo.isPlaced();
+        const placed = entry.id === 'gramo'
+          ? Nest.gramo.isPlaced()
+          : entry.curio
+            ? !!Nest.roomShows?.isCurioPlaced?.(entry.id)
+            : false;
         cell.className = 'wSlot' + (placed ? ' placed' : '');
         cell.dataset.item = entry.id;
         const cv = makeIconCanvas(entry);
@@ -206,6 +215,7 @@
     if (except !== panel) {
       stage.reset();
       Nest.gramo?.endPanel?.();
+      Nest.roomShows?.endPanel?.();
     }
   });
 
@@ -218,6 +228,7 @@
   bWardrobe.onclick = () => {
     if (!ui.toggleHome(panel)) return;
     Nest.gramo?.beginPanel?.();
+    Nest.roomShows?.beginPanel?.();
     stage.reset();
     stage.syncClock();
     stage.playAnim(Nest.fish, 'greet');

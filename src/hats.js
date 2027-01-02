@@ -172,7 +172,7 @@
 
   const isCrowSprite = (n) => n === 'crow' || n.startsWith('crow_');
   const isFishSprite = (n) => n === 'fish' || n.startsWith('fish_');
-  const isHeartSprite = (n) => n === 'heart' || n === 'heart_small' || n === 'heart_dot';
+  const isHeartSprite = (n) => n === 'heart' || n === 'heart_small' || n === 'heart_dot' || n === 'px:f07a8e';
 
   function findEmoOwner(fr, x, y, w, h, isBodyFn) {
     const ecx = x + w / 2;

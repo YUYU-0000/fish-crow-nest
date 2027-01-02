@@ -18,6 +18,7 @@
     { id: 'sequin', cat: 'find', name: '亮片', desc: '乌鸦觉得它最亮。', iconType: 'trinket', iconKey: 'sequin' },
     { id: 'pebble', cat: 'find', name: '小石子', desc: '挑了很久的一颗。', iconType: 'trinket', iconKey: 'pebble' },
     { id: 'flower', cat: 'find', name: '小花', desc: '送给小鱼的。', iconType: 'trinket', iconKey: 'flower' },
+    { id: 'camera', cat: 'find', name: '相机', desc: '咔嚓一下，会吐照片出来。', placeable: true, curio: true, iconType: 'img', iconKey: 'camera' },
   ];
 
   const ITEM_BY_ID = Object.fromEntries(ITEMS.map((it) => [it.id, it]));

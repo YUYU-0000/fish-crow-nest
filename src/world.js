@@ -307,6 +307,7 @@
       Nest.shineActs?.loadRoom?.(next.id);
       Nest.trinkets?.loadRoom?.(next.id);
       Nest.notes?.loadRoom?.(next.id);
+      Nest.roomShows?.loadRoom?.(next.id);
 
       const cSleep = savedSleep.crow?.inBed;
       const fSleep = savedSleep.fish?.inBed;
@@ -689,6 +690,10 @@
 
     const finalA1 = a1 * liftFade * alphaMul;
     ctx.fillStyle = `rgba(20,10,6,${finalA1.toFixed(3)})`;
+    if (opts?.exact) {
+      ctx.fillRect(Math.round(opts.x), y, Math.max(1, Math.round(opts.w)), 1);
+      return;
+    }
     ctx.fillRect(r1L, y, Math.max(1, r1R - r1L), 1);
     if (r2L !== null && r2R > r2L) {
       ctx.fillStyle = `rgba(20,10,6,${(finalA1 * 0.5).toFixed(3)})`;

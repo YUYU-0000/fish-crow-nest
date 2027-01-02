@@ -157,7 +157,7 @@
     if (!hasBoxes() || !vcfgOf(id)) return false;
     if (active || phase !== 'idle') return false;
     if (coolLeft > 0 || nearBedtime() || creaturesBlocked()) return false;
-    if (Nest.eggs?.isPlaying?.() || Nest.updateLetter?.isActive?.()) return false;
+    if (Nest.eggs?.isPlaying?.() || Nest.updateLetter?.isActive?.() || Nest.roomShows?.isBusy?.()) return false;
     return true;
   }
 
@@ -226,7 +226,7 @@
       if (c.inBed() || c.inNest() || c.state === 'held' || Nest.hand?.holding === c) return true;
       if (Nest.feed?.isEating?.(c)) return true;
     }
-    if (Nest.eggs?.isPlaying?.() || Nest.updateLetter?.isActive?.()) return true;
+    if (Nest.eggs?.isPlaying?.() || Nest.updateLetter?.isActive?.() || Nest.roomShows?.isBusy?.()) return true;
     return false;
   }
 
@@ -1752,7 +1752,7 @@
     if (clickFront(x, y)) return true;
 
     if (hitBox(eggHitBox(), x, y)) {
-      if (!creaturesBlocked() && !nearBedtime()) {
+      if (!creaturesBlocked() && !nearBedtime() && !Nest.roomShows?.isBusy?.()) {
         const cfg = vcfgOf('parrot');
         startPrep('arrive', 'parrot', cfg.arrive);
       }
@@ -2363,6 +2363,7 @@
     isClipPlaying: () => phase === 'play' || phase === 'pause',
     isPrepping: () => phase === 'prep',
     isPresent: () => hasBoxes() && (active !== null || phase !== 'idle'),
+    nearBedtime,
     hasLeftoverEggs,
     holdsCreature,
     stayZones,

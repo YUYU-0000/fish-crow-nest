@@ -1,22 +1,97 @@
-// 屋里爱心互动（送爱心，睡着冒爱心），后续相机和本子共用这套演播。
+// 屋里爱心和帐篷小屋相机互动与演播。
 (() => {
   const { rnd, clamp } = Nest;
   const D = () => Nest.ROOM_SHOW_DATA;
+  const inTent = () => Nest.room?.theme === 'tent';
   const isCrowName = (n) => n === 'crow' || n.startsWith('crow_');
   const isFishName = (n) => n === 'fish' || n.startsWith('fish_');
   const isHeartName = (n) => n === 'heart' || n === 'heart_small' || n === 'heart_dot';
 
+  const SAVE_KEY = 'nest.roomShows';
+  const PHOTOS = ['photo_back', 'photo_half', 'photo_face', 'photo_two'];
+  const CAM_STEP_CLIPS = ['snap_1', 'snap_2', 'snap_3', 'find'];
+  const CAM_CLIPS = new Set(['snap_1', 'snap_2', 'snap_3', 'find', 'hang']);
+  const LIT_SPRITES = new Set([
+    'camera', 'frame_paper', 'frame_drawing',
+    'photo_back', 'photo_half', 'photo_face', 'photo_two',
+  ]);
+  const CAM_HOME = { x: 62, y: 75, w: 8, h: 6 };
+  const CAM_FIND_X = 84;
+  const FRAME_HIT = { x0: 86, x1: 95, y0: 30, y1: 40 };
+  const HANG_DEBRIS = {
+    photos: [
+      ['photo_back', 33, 80, 6, 7],
+      ['photo_half', 23, 80, 6, 7],
+      ['photo_face', 43, 80, 6, 7],
+    ],
+    shadows: [
+      [33, 87, 6],
+      [23, 87, 6],
+      [43, 87, 6],
+    ],
+    crumbs: [
+      ['#c89446', 32, 86, 1],
+      ['#c89446', 44, 84, 1],
+      ['#f2cf78', 18, 85, 2],
+      ['#f2cf78', 46, 87, 2],
+    ],
+  };
+
   const SLEEP_HEART_MAX = 2;
   const SLEEP_HEART_FIRST = [30, 90];
   const SLEEP_HEART_GAP = [140, 260];
+  const CAM_AUTO_WAIT = [45, 95];
+
+  const st = {
+    curio: null,
+    camStep: 0,
+    camPhotoIdx: 0,
+    camLastDay: null,
+  };
+
+  function loadStore() {
+    const raw = Nest.store.get(SAVE_KEY, null);
+    if (!raw || typeof raw !== 'object') return;
+    if (raw.curio === 'camera') st.curio = raw.curio;
+    if (Number.isInteger(raw.camStep)) st.camStep = clamp(raw.camStep, 0, 4);
+    if (Number.isInteger(raw.camPhotoIdx)) st.camPhotoIdx = clamp(raw.camPhotoIdx, 0, Math.max(0, st.camStep - 1));
+    if (typeof raw.camLastDay === 'string') st.camLastDay = raw.camLastDay;
+  }
+
+  function saveStore() {
+    Nest.store.set(SAVE_KEY, {
+      curio: st.curio,
+      camStep: st.camStep,
+      camPhotoIdx: st.camPhotoIdx,
+      camLastDay: st.camLastDay,
+    });
+  }
+
+  loadStore();
 
   let clip = null;
+  let prep = null;
   let sleepClip = null;
   let sleepHeartDay = null;
   let sleepHeartCount = 0;
   let sleepHeartTimer = -1;
 
+  let curioVisual = inTent() ? st.curio : null;
+  let camX = CAM_HOME.x;
+  let panelOpen = false;
+  let openSnap = null;
+  let visitorHidden = false;
+  let dropAnim = null;
+  const vanishes = [];
+  let camHop = 0;
+  let camFlash = null;
+  let camEject = null;
+  let hangDebris = null;
+  let autoTimer = -1;
+
+  const todayKey = () => new Date().toDateString() + (Nest.fakeDay || '');
   const nightKey = () => new Date(Date.now() - 12 * 3600 * 1000).toDateString() + (Nest.fakeDay || '');
+  const isCamClip = (n) => !!n && CAM_CLIPS.has(n);
 
   function isAnniversary() {
     const now = new Date();
@@ -38,9 +113,102 @@
     return null;
   }
 
+  function curioMeta(id) {
+    if (id === 'camera') return { img: 'camera', x: camX, y: CAM_HOME.y, w: CAM_HOME.w, h: CAM_HOME.h };
+    return null;
+  }
+
+  function spawnDrop(id, x, y, w, h, delay = 0) {
+    dropAnim = { id, x, y, w, h, t: -delay, dur: 0.60 };
+  }
+
+  function spawnVanish(id, x, y) {
+    const m = curioMeta(id);
+    if (!m) return;
+    vanishes.push({ img: m.img, x, y, w: m.w, h: m.h, t: 0, dur: 0.72 });
+  }
+
+  function applyVisualCurio(prevId, nextId) {
+    if (prevId === nextId) return;
+    if (prevId) {
+      if (prep && prevId === 'camera') cancelPrep();
+      if (clip && isCamClip(clip.name) && prevId === 'camera') cancelClip();
+      if (inTent() && !visitorHidden && curioVisual === prevId) {
+        spawnVanish(prevId, prevId === 'camera' ? camX : CAM_HOME.x, CAM_HOME.y);
+      }
+      if (prevId === 'camera') {
+        camX = CAM_HOME.x;
+        camFlash = null;
+        camEject = null;
+        camHop = 0;
+      }
+    }
+    curioVisual = inTent() && !visitorHidden ? nextId : null;
+    dropAnim = null;
+    if (curioVisual === 'camera') {
+      camX = CAM_HOME.x;
+      spawnDrop('camera', CAM_HOME.x, CAM_HOME.y, CAM_HOME.w, CAM_HOME.h);
+    }
+    autoTimer = -1;
+  }
+
+  function setCurio(id) {
+    const next = id === 'camera' ? 'camera' : null;
+    if (st.curio === next) return st.curio;
+    const prev = st.curio;
+    st.curio = next;
+    saveStore();
+    if (!panelOpen) applyVisualCurio(prev, next);
+    else if (prev && prev !== next) {
+      if (prep && prev === 'camera') cancelPrep();
+      if (clip && isCamClip(clip.name) && prev === 'camera') cancelClip();
+    }
+    return st.curio;
+  }
+
+  function toggleCurio(id) {
+    return setCurio(st.curio === id ? null : id);
+  }
+
+  function beginPanel() {
+    openSnap = st.curio;
+    panelOpen = true;
+  }
+
+  function endPanel() {
+    if (!panelOpen) return;
+    panelOpen = false;
+    const was = openSnap;
+    openSnap = null;
+    if (was !== st.curio) {
+      applyVisualCurio(was, st.curio);
+    } else if (inTent() && !visitorHidden && curioVisual !== st.curio) {
+      applyVisualCurio(curioVisual, st.curio);
+    }
+  }
+
+  function gramoAtTentHome() {
+    const g = Nest.gramo;
+    if (!g || !g.isVisualPlaced?.()) return true;
+    return g.item.state === 'rest' && Math.round(g.item.x) === 95 && Math.round(g.item.y) === 61;
+  }
+
+  function canStartCurioShow() {
+    if (!inTent() || clip || prep) return false;
+    if (Nest.visitors?.isPresent?.() || Nest.visitors?.nearBedtime?.()) return false;
+    if (Nest.eggs?.isPlaying?.() || Nest.updateLetter?.isActive?.()) return false;
+    if (!gramoAtTentHome()) return false;
+    if (!Nest.crow || !Nest.fish) return false;
+    for (const c of Nest.creatures) {
+      if (!c.isFree() || c.inBed() || c.inNest() || c.carrying) return false;
+      if (Nest.life?.sleepy?.(c) || Nest.feed?.isEating?.(c)) return false;
+    }
+    return true;
+  }
+
   function heartGiftSpotBlocked() {
     if (!Nest.crow || !Nest.fish) return true;
-    if (clip || Nest.visitors?.isClipPlaying?.() || Nest.visitors?.isPrepping?.()) return true;
+    if (clip || prep || Nest.visitors?.isClipPlaying?.() || Nest.visitors?.isPrepping?.()) return true;
     if (Nest.eggs?.isPlaying?.() || Nest.updateLetter?.isActive?.()) return true;
     for (const c of Nest.creatures) {
       if (c.state === 'held' || c.inBed() || c.inNest() || Nest.life?.sleepy?.(c)) return true;
@@ -111,9 +279,25 @@
     }
   }
 
+  function returnCameraHome(animate = true) {
+    if (camX === CAM_HOME.x) return;
+    const oldX = camX;
+    camX = CAM_HOME.x;
+    if (animate && inTent() && curioVisual === 'camera' && !visitorHidden) {
+      spawnVanish('camera', oldX, CAM_HOME.y);
+      spawnDrop('camera', CAM_HOME.x, CAM_HOME.y, CAM_HOME.w, CAM_HOME.h, 0.26);
+    } else {
+      dropAnim = null;
+    }
+  }
+
   function startClip(name, opts = null) {
     const cdata = D()?.clips?.[name];
     if (!cdata) return false;
+    camFlash = null;
+    camEject = null;
+    camHop = 0;
+    if (name === 'find' || name === 'hang') camX = CAM_FIND_X;
     if (Nest.crow && Nest.crow.state !== 'held') {
       Nest.crow.clearActive(false);
       Nest.crow.play({ dur: 9999, step() {}, pose: { roomShow: true, floor: true } });
@@ -137,17 +321,120 @@
   function finishClip() {
     const c = clip;
     if (!c) return;
+    if (c.name === 'find') {
+      const nextData = D()?.clips?.hang;
+      if (nextData) {
+        clip = {
+          name: 'hang',
+          fps: nextData.fps,
+          frames: nextData.frames,
+          t: 0,
+          frame: 0,
+          opts: c.opts,
+        };
+        syncCreaturesToFrame(nextData.frames[0]);
+        return;
+      }
+    }
     const lastFr = c.frames[c.frames.length - 1];
     clip = null;
     releaseCreatures(lastFr);
-    if (c.name === 'heart_gift') Nest.spendEnergy?.([Nest.crow, Nest.fish], 1);
+    if (c.name === 'heart_gift') {
+      Nest.spendEnergy?.([Nest.crow, Nest.fish], 1);
+      return;
+    }
+    const doneStep = { snap_1: 1, snap_2: 2, snap_3: 3, hang: 4 }[c.name];
+    if (doneStep) {
+      if (doneStep > st.camStep) st.camStep = doneStep;
+      st.camPhotoIdx = clamp(doneStep - 1, 0, Math.max(0, st.camStep - 1));
+      st.camLastDay = todayKey();
+      saveStore();
+      if (c.name === 'hang') {
+        hangDebris = { t: 0, hold: 2.2, fade: 1.0 };
+        returnCameraHome(true);
+      }
+      Nest.spendEnergy?.([Nest.crow, Nest.fish], 1);
+    }
   }
 
-  function cancelClip(skipWho = null) {
+  function cancelClip(skipWho = null, animateCam = true) {
     if (!clip) return;
+    const wasCam = isCamClip(clip.name);
     const fr = clip.frames[Math.min(clip.frame, clip.frames.length - 1)];
     clip = null;
     releaseCreatures(fr, skipWho);
+    if (wasCam) returnCameraHome(animateCam);
+  }
+
+  function startCurioPrep(clipName, opts = null) {
+    const cdata = D()?.clips?.[clipName];
+    if (!cdata || !Nest.crow || !Nest.fish) return false;
+    const f0 = cdata.frames[0];
+    const cf = findInFrame(f0, isCrowName);
+    const ff = findInFrame(f0, isFishName);
+    const crowTx = cf ? clamp(Math.round(cf[1] + cf[3] / 2), Nest.crow.xMin, Nest.crow.xMax) : Nest.crow.x;
+    const fishTx = ff ? clamp(Math.round(ff[1] + ff[3] / 2), Nest.fish.xMin, Nest.fish.xMax) : Nest.fish.x;
+    const crowFace = cf ? (cf[5] ? -1 : 1) : 1;
+    const fishFace = ff ? (ff[5] ? 1 : -1) : -1;
+
+    camFlash = null;
+    camEject = null;
+    camHop = 0;
+
+    let waitCamDrop = false;
+    if (clipName === 'find' && camX !== CAM_FIND_X) {
+      if (inTent() && curioVisual === 'camera' && !visitorHidden) {
+        spawnVanish('camera', camX, CAM_HOME.y);
+        camX = CAM_FIND_X;
+        spawnDrop('camera', CAM_FIND_X, CAM_HOME.y, CAM_HOME.w, CAM_HOME.h, 0.26);
+        waitCamDrop = true;
+      } else {
+        camX = CAM_FIND_X;
+      }
+    }
+
+    prep = {
+      clipName,
+      opts: opts || {},
+      crowTx,
+      crowFace,
+      fishTx,
+      fishFace,
+      crowDone: false,
+      fishDone: false,
+      waitCamDrop,
+      t: 0,
+    };
+
+    const pRef = prep;
+    const holdAt = (c, face, key) => {
+      if (prep !== pRef) return;
+      c.face = face;
+      pRef[key] = true;
+      c.play({ dur: 12, step() {}, pose: { floor: true } });
+    };
+
+    Nest.crow.clearActive(false);
+    Nest.fish.clearActive(false);
+    if (Math.abs(Nest.crow.x - crowTx) < 1.5) holdAt(Nest.crow, crowFace, 'crowDone');
+    else Nest.crow.goTo(crowTx, () => holdAt(Nest.crow, crowFace, 'crowDone'));
+
+    if (Math.abs(Nest.fish.x - fishTx) < 1.5) holdAt(Nest.fish, fishFace, 'fishDone');
+    else Nest.fish.goTo(fishTx, () => holdAt(Nest.fish, fishFace, 'fishDone'));
+
+    return true;
+  }
+
+  function cancelPrep(skipWho = null, animateCam = true) {
+    if (!prep) return;
+    const wasCam = isCamClip(prep.clipName);
+    prep = null;
+    for (const c of [Nest.crow, Nest.fish]) {
+      if (!c || c === skipWho || c.state === 'held') continue;
+      c.clearActive(false);
+      c.idle(rnd(1, 2));
+    }
+    if (wasCam) returnCameraHome(animateCam);
   }
 
   function tryHeartGift(force = false) {
@@ -192,7 +479,7 @@
       sleepClip.frame = target;
       return;
     }
-    if (!bothAsleep || clip || Nest.visitors?.isClipPlaying?.()) {
+    if (!bothAsleep || clip || prep || Nest.visitors?.isClipPlaying?.()) {
       sleepHeartTimer = -1;
       return;
     }
@@ -209,22 +496,161 @@
     }
   }
 
+  function updateAutoCamera(dt) {
+    if (!inTent() || curioVisual !== 'camera' || visitorHidden || panelOpen) {
+      autoTimer = -1;
+      return;
+    }
+    if (st.camStep >= 4 || st.camLastDay === todayKey()) {
+      autoTimer = -1;
+      return;
+    }
+    if (!canStartCurioShow()) return;
+    if (autoTimer < 0) {
+      autoTimer = rnd(...CAM_AUTO_WAIT);
+      return;
+    }
+    autoTimer -= dt * (Nest.simScale || 1);
+    if (autoTimer <= 0) {
+      autoTimer = -1;
+      const nextClip = CAM_STEP_CLIPS[st.camStep];
+      if (nextClip) startCurioPrep(nextClip);
+    }
+  }
+
   Nest.onDrop((who, isPickUp) => {
-    if (isPickUp && clip) cancelClip(who);
+    if (isPickUp && prep) cancelPrep(who, true);
+    if (isPickUp && clip) cancelClip(who, true);
     if (isPickUp && sleepClip) sleepClip = null;
   });
 
   function update(dt) {
+    for (let i = vanishes.length - 1; i >= 0; i--) {
+      vanishes[i].t += dt;
+      if (vanishes[i].t >= vanishes[i].dur) vanishes.splice(i, 1);
+    }
+    if (dropAnim) {
+      dropAnim.t += dt;
+      if (dropAnim.t >= dropAnim.dur) dropAnim = null;
+    }
+    if (camHop > 0) camHop = Math.max(0, camHop - dt);
+    if (camFlash) {
+      camFlash.t += dt;
+      if (camFlash.t >= camFlash.dur) camFlash = null;
+    }
+    if (camEject) {
+      camEject.t += dt;
+      if (camEject.t >= camEject.emerge + camEject.hold + camEject.fade) camEject = null;
+    }
+    if (hangDebris) {
+      hangDebris.t += dt;
+      if (hangDebris.t >= hangDebris.hold + hangDebris.fade) hangDebris = null;
+    }
+
+    const visNow = inTent() && !!Nest.visitors?.isPresent?.();
+    if (visNow !== visitorHidden) {
+      visitorHidden = visNow;
+      if (visNow) {
+        if (prep) cancelPrep(null, false);
+        if (curioVisual) {
+          spawnVanish(curioVisual, curioVisual === 'camera' ? camX : CAM_HOME.x, CAM_HOME.y);
+          curioVisual = null;
+          dropAnim = null;
+          camX = CAM_HOME.x;
+          camFlash = null;
+          camEject = null;
+          camHop = 0;
+        }
+      } else if (!panelOpen && inTent() && st.curio) {
+        camX = CAM_HOME.x;
+        curioVisual = st.curio;
+        spawnDrop('camera', CAM_HOME.x, CAM_HOME.y, CAM_HOME.w, CAM_HOME.h);
+      }
+    }
+
     updateSleepHeart(dt);
-    if (!clip) return;
-    clip.t += dt;
-    const target = Math.floor(clip.t * clip.fps);
-    if (target >= clip.frames.length) {
-      finishClip();
+
+    if (prep) {
+      prep.t += dt;
+      if (!inTent() || visitorHidden || Nest.visitors?.nearBedtime?.() || !gramoAtTentHome()
+        || Nest.crow?.state === 'held' || Nest.fish?.state === 'held' || prep.t > 12) {
+        cancelPrep(null, inTent());
+      } else if (prep.crowDone && prep.fishDone && (!prep.waitCamDrop || !dropAnim)) {
+        const name = prep.clipName;
+        const opts = prep.opts;
+        prep = null;
+        startClip(name, opts);
+      }
       return;
     }
-    clip.frame = target;
-    syncCreaturesToFrame(clip.frames[clip.frame]);
+
+    if (clip) {
+      clip.t += dt;
+      const target = Math.floor(clip.t * clip.fps);
+      if (target >= clip.frames.length) {
+        finishClip();
+        return;
+      }
+      clip.frame = target;
+      syncCreaturesToFrame(clip.frames[clip.frame]);
+      return;
+    }
+
+    updateAutoCamera(dt);
+  }
+
+  function dropOffset(a) {
+    if (!a) return { dy: 0, alpha: 1 };
+    const q = a.t;
+    if (q < 0) return { dy: 0, alpha: 0 };
+    let dy = 0;
+    if (q < 0.20) dy = -Math.round(10 * (1 - (q / 0.20) ** 2));
+    else if (q < 0.38) dy = -Math.round(2 * Math.sin((Math.PI * (q - 0.20)) / 0.18));
+    const alpha = Math.min(1, 0.3 + q / 0.12);
+    return { dy, alpha };
+  }
+
+  function drawDropFx(ctx, a) {
+    if (!a || a.t < 0.20 || a.t >= 0.60) return;
+    const u = (a.t - 0.20) / 0.40;
+    const dustIm = Nest.img.fx_dust;
+    const starIm = Nest.img.fx_star_pale;
+    if (dustIm) {
+      for (const s of [-1, 1]) {
+        const dx = Math.round(a.x + a.w / 2 - 1 + s * (a.w / 2 + 1 + 3 * u));
+        const dy = Math.round(a.y + a.h - 2 - Math.round(2 * u));
+        Nest.light.drawImage(ctx, 'fx_dust', dustIm, dx, dy, 1 - u * 0.6);
+      }
+    }
+    if (starIm) {
+      const sx = Math.round(a.x + a.w - 1);
+      const sy = Math.round(a.y - 3 - Math.round(3 * u));
+      ctx.save();
+      ctx.globalAlpha = 1 - u * 0.5;
+      ctx.drawImage(starIm, sx, sy);
+      ctx.restore();
+    }
+  }
+
+  function drawVanish(ctx, v) {
+    const im = Nest.img[v.img];
+    if (im && v.t < 0.25) {
+      const rise = Math.round((v.t / 0.20) * 3);
+      const alpha = Math.max(0, 1 - v.t / 0.25);
+      Nest.light.drawImage(ctx, `${v.img}_vanish`, im, Math.round(v.x), Math.round(v.y - rise), alpha);
+    }
+    const offsets = [[-2, 0], [3, -3], [6, -1]];
+    for (let k = 0; k < offsets.length; k++) {
+      const q = v.t - 0.10 - k * 0.07;
+      if (q <= 0 || q >= 0.45) continue;
+      const sim = Nest.img[k % 2 ? 'fx_star_gold' : 'fx_star_pale'];
+      if (!sim) continue;
+      const [dx, dy] = offsets[k];
+      ctx.save();
+      ctx.globalAlpha = q < 0.30 ? 1 : 0.5;
+      ctx.drawImage(sim, Math.round(v.x + dx), Math.round(v.y + dy - Math.round(q * 8)));
+      ctx.restore();
+    }
   }
 
   function drawScaled(ctx, name, x, y, w, h, flip, alpha = 1) {
@@ -243,8 +669,31 @@
     ctx.restore();
   }
 
+  function drawLitScaled(ctx, name, x, y, w, h, flip, alpha = 1) {
+    const im = Nest.img[name];
+    if (!im || alpha <= 0.01) return;
+    const sp = w === im.width && h === im.height ? im : Nest.squash(im, w, h, name);
+    const id = w === im.width && h === im.height ? name : `${name}_${w}x${h}`;
+    if (!flip) {
+      Nest.light.drawImage(ctx, id, sp, x, y, alpha);
+      return;
+    }
+    const rx = Math.round(x), ry = Math.round(y);
+    const prev = ctx.globalAlpha;
+    for (const [look, a] of Nest.room.looks()) {
+      const lit = Nest.light.image(id, sp, rx, ry, look);
+      ctx.save();
+      ctx.globalAlpha = prev * alpha * a;
+      ctx.translate(rx + w, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(lit, 0, ry);
+      ctx.restore();
+    }
+  }
+
   function drawEntry(ctx, o, dy = 0, bg = null) {
     const [name, x, rawY, w, h, flip] = o;
+    if (name === 'shadow') return;
     const alpha = o.length >= 7 && typeof o[6] === 'number' ? o[6] : 1;
     if (alpha <= 0.01) return;
     const y = rawY + dy;
@@ -259,16 +708,16 @@
       if (bg) ctx.drawImage(bg, x, y, w, h, x, y, w, h);
       return;
     }
-    if (name === 'shadow') {
-      Nest.drawShadow(ctx, x + w / 2, y, { half: Math.max(2, Math.round(w / 2)), alpha: Math.min(1, alpha / 0.294) });
-      return;
-    }
     if (name.startsWith('px:')) {
       ctx.save();
       if (alpha < 0.99) ctx.globalAlpha *= alpha;
       ctx.fillStyle = `#${name.slice(3)}`;
       ctx.fillRect(Math.round(x), Math.round(y), w, h);
       ctx.restore();
+      return;
+    }
+    if (LIT_SPRITES.has(name)) {
+      drawLitScaled(ctx, name, x, y, w, h, flip, alpha);
       return;
     }
     drawScaled(ctx, name, x, y, w, h, flip, alpha);
@@ -279,11 +728,50 @@
     }
   }
 
+  function drawBack(ctx) {
+    if (!inTent()) return;
+    if (clip && isCamClip(clip.name)) return;
+    if (st.camStep >= 1) {
+      const fp = Nest.img.frame_paper;
+      const photoName = PHOTOS[clamp(st.camPhotoIdx, 0, st.camStep - 1)];
+      const ph = Nest.img[photoName];
+      if (fp) Nest.light.drawImage(ctx, 'frame_paper', fp, 87, 31);
+      if (ph) Nest.light.drawImage(ctx, photoName, ph, 88, 32);
+    }
+    if (st.camStep >= 4) {
+      const fd = Nest.img.frame_drawing;
+      if (fd) Nest.light.drawImage(ctx, 'frame_drawing', fd, 69, 35);
+    }
+  }
+
   function drawShadow(ctx) {
+    if (inTent() && hangDebris && (!clip || !isCamClip(clip.name))) {
+      const a = hangDebris.t <= hangDebris.hold
+        ? 1
+        : Math.max(0, 1 - (hangDebris.t - hangDebris.hold) / hangDebris.fade);
+      for (const [sx, sy, sw] of HANG_DEBRIS.shadows) {
+        Nest.drawShadow(ctx, sx + sw / 2, sy, { exact: true, x: sx, w: sw, alpha: a });
+      }
+    }
+    if (inTent() && curioVisual === 'camera' && (!clip || !isCamClip(clip.name))) {
+      const dr = dropOffset(dropAnim?.id === 'camera' ? dropAnim : null);
+      const lift = (camHop > 0.04 ? 1 : 0) + Math.max(0, -dr.dy);
+      Nest.drawShadow(ctx, camX + 4, CAM_HOME.y + CAM_HOME.h, { half: 4, lift, alpha: dr.alpha });
+    }
     if (!clip) return;
     const fr = clip.frames[clip.frame];
     for (const o of fr) {
       const [name, x, y, w, h] = o;
+      if (name === 'shadow') {
+        const rawA = o.length >= 7 && typeof o[6] === 'number' ? o[6] : 0.294;
+        Nest.drawShadow(ctx, x + w / 2, y, { exact: true, x, w, alpha: Math.min(1, rawA / 0.294) });
+        continue;
+      }
+      if (name === 'camera') {
+        const bot = y + h;
+        Nest.drawShadow(ctx, x + w / 2, Math.max(81, bot), { half: 4, lift: Math.max(0, 81 - bot) });
+        continue;
+      }
       const cx = x + w / 2;
       const bot = y + h;
       if (isCrowName(name)) {
@@ -296,11 +784,42 @@
     }
   }
 
+  function drawRestingCamera(ctx) {
+    const im = Nest.img.camera;
+    if (!im) return;
+    const dr = dropOffset(dropAnim?.id === 'camera' ? dropAnim : null);
+    const hopY = camHop > 0.04 ? -1 : 0;
+    if (camEject) {
+      const e = camEject;
+      const ph = Nest.img[e.photo];
+      if (ph) {
+        const p = Math.min(1, e.t / e.emerge);
+        const py = Math.round(e.yBase + 1 - p * 7);
+        const fadeStart = e.emerge + e.hold;
+        const a = e.t <= fadeStart ? 1 : Math.max(0, 1 - (e.t - fadeStart) / e.fade);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, 120, e.yBase + 1);
+        ctx.clip();
+        Nest.light.drawImage(ctx, e.photo, ph, e.x, py, a);
+        ctx.restore();
+      }
+    }
+    Nest.light.drawImage(ctx, 'camera', im, camX, CAM_HOME.y + hopY + dr.dy, dr.alpha);
+    if (dropAnim?.id === 'camera') drawDropFx(ctx, dropAnim);
+    if (camFlash) {
+      const fname = camFlash.t < camFlash.dur / 2 ? 'cam_flash_0' : 'cam_flash_1';
+      const fim = Nest.img[fname];
+      if (fim) ctx.drawImage(fim, Math.round(camFlash.x), Math.round(camFlash.y));
+    }
+  }
+
   function drawClip(ctx, bg = null) {
     if (!clip) return;
     const fr = clip.frames[clip.frame];
     const emoOpts = clip.name === 'heart_gift' ? { skipHeart: true } : null;
     for (const o of fr) {
+      if (o[0] === 'shadow') continue;
       const cy = boxClipY(clip.name, clip.frame, o[0]);
       const hatDy = Nest.hats?.emoLift?.(fr, o, clip.frame, clip.frames, null, emoOpts) || 0;
       if (cy !== null) {
@@ -317,8 +836,38 @@
   }
 
   function collectLayers(layers, ctx, bg = null) {
-    if (!clip) return;
-    layers.push({ y: 79.6, draw: () => drawClip(ctx, bg) });
+    if (inTent() && hangDebris && (!clip || !isCamClip(clip.name))) {
+      const a = hangDebris.t <= hangDebris.hold
+        ? 1
+        : Math.max(0, 1 - (hangDebris.t - hangDebris.hold) / hangDebris.fade);
+      if (a > 0.01) {
+        layers.push({
+          y: 86.5,
+          draw: () => {
+            for (const [pn, px, py] of HANG_DEBRIS.photos) {
+              const im = Nest.img[pn];
+              if (im) Nest.light.drawImage(ctx, pn, im, px, py, a);
+            }
+            ctx.save();
+            ctx.globalAlpha = a;
+            for (const [col, cx, cy, cw] of HANG_DEBRIS.crumbs) {
+              ctx.fillStyle = col;
+              ctx.fillRect(cx, cy, cw, 1);
+            }
+            ctx.restore();
+          },
+        });
+      }
+    }
+    if (inTent() && curioVisual === 'camera' && (!clip || !isCamClip(clip.name))) {
+      layers.push({ y: CAM_HOME.y + CAM_HOME.h, draw: () => drawRestingCamera(ctx) });
+    }
+    for (const v of vanishes) {
+      layers.push({ y: v.y + v.h + 0.2, draw: () => drawVanish(ctx, v) });
+    }
+    if (clip) {
+      layers.push({ y: 79.6, draw: () => drawClip(ctx, bg) });
+    }
   }
 
   function drawFront(ctx) {
@@ -333,28 +882,91 @@
     }
   }
 
+  function hitCamera(x, y) {
+    if (!inTent() || curioVisual !== 'camera' || clip || prep || dropAnim) return false;
+    return x >= camX - 1 && x <= camX + CAM_HOME.w + 1 && y >= CAM_HOME.y - 1 && y <= CAM_HOME.y + CAM_HOME.h + 1;
+  }
+
+  function hitFrame(x, y) {
+    if (!inTent() || st.camStep < 1 || clip) return false;
+    return x >= FRAME_HIT.x0 && x <= FRAME_HIT.x1 && y >= FRAME_HIT.y0 && y <= FRAME_HIT.y1;
+  }
+
+  function click(x, y) {
+    if (hitCamera(x, y)) {
+      camHop = 0.14;
+      camFlash = { t: 0, dur: 0.24, x: camX, y: CAM_HOME.y - 2 };
+      const pool = st.camStep > 0 ? PHOTOS.slice(0, st.camStep) : ['photo_back'];
+      const photo = pool[Math.floor(Math.random() * pool.length)];
+      camEject = { photo, x: camX + 1, yBase: CAM_HOME.y, t: 0, emerge: 0.25, hold: 2.0, fade: 0.45 };
+      return true;
+    }
+    if (hitFrame(x, y)) {
+      st.camPhotoIdx = (st.camPhotoIdx + 1) % st.camStep;
+      saveStore();
+      return true;
+    }
+    return false;
+  }
+
+  function isHotspot(x, y) {
+    return hitCamera(x, y) || hitFrame(x, y);
+  }
+
   function onRoomLeave() {
     sleepClip = null;
     sleepHeartTimer = -1;
-    if (clip) cancelClip();
+    if (prep) cancelPrep(null, false);
+    if (clip) cancelClip(null, false);
+    vanishes.length = 0;
+    dropAnim = null;
+    camFlash = null;
+    camEject = null;
+    camHop = 0;
+    hangDebris = null;
+    camX = CAM_HOME.x;
+    visitorHidden = false;
+    curioVisual = null;
+    autoTimer = -1;
+  }
+
+  function loadRoom(theme) {
+    camX = CAM_HOME.x;
+    visitorHidden = false;
+    curioVisual = theme === 'tent' ? st.curio : null;
+    autoTimer = -1;
   }
 
   window.addEventListener('beforeunload', onRoomLeave);
 
   Nest.roomShows = {
     update,
-    drawBack: () => {},
+    drawBack,
     drawShadow,
     collectLayers,
     drawFront,
-    click: () => false,
-    isHotspot: () => false,
+    click,
+    isHotspot,
     isClipPlaying: () => !!clip,
+    isPrepping: () => !!prep,
+    isBusy: () => !!clip || !!prep,
+    isCurioPlaced: (id) => st.curio === id,
+    setCurio,
+    toggleCurio,
+    beginPanel,
+    endPanel,
     tryHeartGift,
     onRoomLeave,
+    loadRoom,
     demo: {
       playHeartGift: () => startClip('heart_gift'),
       playHeartSleep: () => startHeartSleep(),
+      playClip(name) { return startClip(name); },
+      triggerCameraNext() {
+        const nextClip = CAM_STEP_CLIPS[st.camStep];
+        if (!nextClip) return false;
+        return startCurioPrep(nextClip);
+      },
       setFrame(idx) {
         if (!clip) return;
         clip.frame = clamp(idx, 0, clip.frames.length - 1);
@@ -362,11 +974,28 @@
         syncCreaturesToFrame(clip.frames[clip.frame]);
       },
       resetSleepCount() { sleepHeartCount = 0; sleepHeartDay = null; sleepHeartTimer = -1; },
+      resetCamera() {
+        st.camStep = 0; st.camPhotoIdx = 0; st.camLastDay = null;
+        hangDebris = null; camFlash = null; camEject = null;
+        saveStore();
+      },
+      clearDayLimit() { st.camLastDay = null; saveStore(); },
       state: () => ({
         clip: clip ? { name: clip.name, frame: clip.frame } : null,
+        prep: prep ? { clipName: prep.clipName, crowDone: prep.crowDone, fishDone: prep.fishDone } : null,
         sleepClip: sleepClip ? { frame: sleepClip.frame } : null,
         sleepHeartCount,
         isAnniversary: isAnniversary(),
+        curio: st.curio,
+        curioVisual,
+        camX,
+        camStep: st.camStep,
+        camPhotoIdx: st.camPhotoIdx,
+        camLastDay: st.camLastDay,
+        visitorHidden,
+        hasFlash: !!camFlash,
+        hasEject: !!camEject,
+        hasDebris: !!hangDebris,
       }),
     },
   };

@@ -49,6 +49,8 @@ window.Nest = {};
     'hankie', 'hankie_cloth', 'hankie_cloth_l', 'hankie_drop1', 'hankie_drop2',
     'hankie_flat', 'hankie_flat_shut', 'hankie_open1', 'hankie_open2',
     'heart_small', 'heart_dot',
+    'cam_flash_0', 'cam_flash_1', 'camera', 'frame_drawing', 'frame_paper',
+    'photo_back', 'photo_face', 'photo_half', 'photo_two',
   ];
   for (const r of ROOMS) {
     if (r.thumb) NAMES.push(r.thumb);
