@@ -308,8 +308,8 @@
   function syncBarEdges() {
     if (!barTop || !barEdgeTop || !barEdgeBot) return;
     const maxS = barMaxScroll();
-    if (barMore) barMore.hidden = maxS <= 0 || barScrollY >= maxS - 0.5;
     if (maxS <= 0) {
+      if (barMore) barMore.hidden = true;
       barEdgeTop.hidden = true;
       barEdgeBot.hidden = true;
       return;
@@ -335,6 +335,7 @@
     }
     paintEdge(barEdgeTop, topAlert, topGold);
     paintEdge(barEdgeBot, botAlert, botGold);
+    if (barMore) barMore.hidden = !botGold;
   }
 
   function applyBarScroll(y, save = false) {
