@@ -39,8 +39,8 @@ def frame(t):
         else:k=ez(t,2.72,3.05);b(21+5*k,G,4*k)
     crumbs(W,t,3.67,27,25);crumbs(W,t,6.32,20,25)
     if 4.45<=t<6.32:
-        if t<4.75:k=(t-4.45)/.3;b(11,-3+17*k*k)
-        elif t<5.2:k=(t-4.75)/.45;b(11+12*k,14+15*k*k-9*4*k*(1-k)*.5,k*4)
+        if t<4.75:pass
+        elif t<5.2:pass
         elif t<5.4:b(23,G+hop(t,5.2,.2,2),0)
         elif t<5.66:b(23,G,0)
         else:k=ez(t,5.66,5.9);b(23-4*k,G,4-4*k)
