@@ -1933,22 +1933,58 @@
 
   function drawShadow(ctx) {
     if (!hasBoxes()) return;
+    if ((phase === 'play' || phase === 'pause') && clip) {
+      const fr = clip.frames[clip.frame];
+      const cfg = vcfgOf(clip.visitorId);
+      for (const o of fr) {
+        const [name, x, y, w, h] = o;
+        const cx = x + w / 2;
+        const bot = y + h;
+        if (isCrowName(name)) {
+          if (bot < 58) continue;
+          Nest.drawShadow(ctx, cx, 79, { lift: Math.max(0, 79 - bot) });
+        } else if (isFishName(name)) {
+          if (bot < 58) continue;
+          Nest.drawShadow(ctx, cx, Nest.fish.floor, { lift: Math.max(0, 80 - bot) });
+        } else if (isBodyOf(clip.visitorId, name)) {
+          if (boxClipY(clip.name, clip.frame, name) !== null || cx < 34) continue;
+          if (cfg?.duo) {
+            if (bot < 62 || (clip.name === 'ghost_hide' && x >= 94 && bot <= 73)) continue;
+            Nest.drawShadow(ctx, cx, 81, { lift: Math.max(3, 81 - bot) });
+          } else {
+            if (bot < 65) continue;
+            const gbot = clip.visitorId === 'puffer' ? 81 : 82;
+            Nest.drawShadow(ctx, cx, 81, { lift: Math.max(0, gbot - bot) });
+          }
+        }
+      }
+      return;
+    }
     if ((phase === 'stay' || phase === 'prep') && stay) {
       const cfg = vcfgOf(stay.id);
       if (cfg?.duo) {
         if (stay.nestNap?.phase === 'sleep') return;
-        ctx.fillStyle = 'rgba(0,0,0,0.16)';
-        const gx = Math.round(stay.girl.x + 4.5);
-        const bx = Math.round(stay.boy.x + 4.5);
-        ctx.fillRect(gx - 3, 81, 6, 1);
-        ctx.fillRect(bx - 3, 81, 6, 1);
+        const pos = ghostDrawPos(stay);
+        for (const who of [pos.girl, pos.boy]) {
+          const cx = who.x + who.w / 2;
+          if (cx < 34) continue;
+          Nest.drawShadow(ctx, cx, 81, { lift: Math.max(3, 81 - (who.y + who.h)) });
+        }
         return;
       }
-      const sz = cfg?.staySize || { w: 14, shadowW: 14 };
-      const cx = Math.round(stay.x + sz.w / 2);
-      const half = Math.max(4, Math.round((sz.shadowW || 14) / 2) - 2);
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.fillRect(cx - half, 81, half * 2, 1);
+      let lift = 0;
+      if (stay.id === 'puffer') {
+        if (stay.puff) lift = stay.puff.deflating ? 1 : 3;
+        else if (stay.hop) lift = Math.round(Math.sin((stay.hop.t / stay.hop.dur) * Math.PI) * 3);
+        else lift = Math.sin(stay.t * 2.4) > 0.65 ? 1 : 0;
+      } else if (stay.id === 'parrot') {
+        if (stay.pokeHop) lift = Math.round(Math.sin((stay.pokeHop.t / stay.pokeHop.dur) * Math.PI) * 4);
+        else if (stay.hop) lift = Math.round(Math.sin((stay.hop.t / stay.hop.dur) * Math.PI) * 3);
+      } else if (stay.id === 'crab' && stay.walk && Math.floor(stay.walk.t / 0.14) % 2 === 1) {
+        lift = 1;
+      }
+      const sz = cfg?.staySize || { w: 14 };
+      Nest.drawShadow(ctx, stay.x + sz.w / 2, 81, { lift });
     }
   }
 

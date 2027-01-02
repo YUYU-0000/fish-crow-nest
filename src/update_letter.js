@@ -180,12 +180,6 @@
     }
   }
 
-  function drawShadow(ctx, cx, groundY, lift = 0) {
-    const half = Math.max(2, Math.round(5 - lift * 0.18));
-    ctx.fillStyle = `rgba(0,0,0,${Math.max(0.14, 0.28 - lift * 0.006).toFixed(3)})`;
-    ctx.fillRect(Math.round(cx) - half, Math.round(groundY), half * 2, 1);
-  }
-
   function drawSquashed(ctx, im, key, x, bottomY, sq, flip = false) {
     const dw = Math.max(3, Math.round(im.width * (1 + sq * 0.8)));
     const dh = Math.max(3, Math.round(im.height * (1 - sq)));
@@ -239,7 +233,7 @@
 
     const fishIm = Nest.img && Nest.img[fn];
     if (fishIm) {
-      drawShadow(ctx, fx + 8, BOT + 1, Math.max(0, -fdy));
+      Nest.drawShadow(ctx, fx + 8, BOT + 1, { lift: Math.max(0, -fdy) });
       const box = drawSquashed(ctx, fishIm, fn, fx, BOT + 1 + fdy, sf.sq, false);
       Nest.hats?.drawOnBody?.(ctx, Nest.fish, fx + 8, box.dy, false, fn);
     }
@@ -275,7 +269,7 @@
     if (onFloor) drawSquashed(ctx, envCv, 'update_env', ex, BOT, se.sq, false);
     const crowIm = Nest.img && Nest.img[cn];
     if (crowIm) {
-      drawShadow(ctx, cx + 8, BOT, Math.max(0, -cdy));
+      Nest.drawShadow(ctx, cx + 8, BOT, { lift: Math.max(0, -cdy) });
       const box = drawSquashed(ctx, crowIm, cn, cx, BOT + cdy, sc.sq, false);
       const ax = cx + (cn === 'crow_puff' ? 9 : 8);
       Nest.hats?.drawOnBody?.(ctx, Nest.crow, ax, box.dy, false, cn);
@@ -320,7 +314,7 @@
     }
     const fishIm = Nest.img && Nest.img[fn];
     if (fishIm) {
-      drawShadow(ctx, 76, fy, Math.max(0, -fdy));
+      Nest.drawShadow(ctx, 76, fy, { lift: Math.max(0, -fdy) });
       const box = drawSquashed(ctx, fishIm, fn, 68, fy + fdy, sf.sq, false);
       Nest.hats?.drawOnBody?.(ctx, Nest.fish, 76, box.dy, false, fn);
     }
@@ -329,7 +323,7 @@
       const jitter = Math.floor(leaveT / 0.08) % 2 ? 1 : -1;
       const im = Nest.img && Nest.img.crow_puff;
       if (im) {
-        drawShadow(ctx, 48 + jitter, BOT, 0);
+        Nest.drawShadow(ctx, 48 + jitter, BOT);
         const box = drawSquashed(ctx, im, 'crow_puff', 40 + jitter, BOT, sc.sq, false);
         drawBlush(ctx, 40 + jitter, box.dy, false);
         Nest.hats?.drawOnBody?.(ctx, Nest.crow, 49 + jitter, box.dy, false, 'crow_puff');
@@ -337,7 +331,7 @@
     } else if (leaveT < 0.7) {
       const im = Nest.img && Nest.img.crow_soft;
       if (im) {
-        drawShadow(ctx, 48, BOT, 0);
+        Nest.drawShadow(ctx, 48, BOT);
         const box = drawSquashed(ctx, im, 'crow_soft', 40, BOT, sc.sq, false);
         drawBlush(ctx, 40, box.dy, false);
         Nest.hats?.drawOnBody?.(ctx, Nest.crow, 48, box.dy, false, 'crow_soft');
@@ -352,7 +346,7 @@
         const leanIdx = CROW_LEAN[step] + 2;
         const top = cy - 14 - CROW_LIFT[step];
         const ax = cx + 8;
-        drawShadow(ctx, ax, cy, 0);
+        Nest.drawShadow(ctx, ax, cy);
         ctx.save();
         ctx.translate(ax * 2, 0);
         ctx.scale(-1, 1);
@@ -379,7 +373,7 @@
 
     const drawCrow = () => {
       const ax = Math.round(cx) + 8;
-      drawShadow(ctx, ax, cy, 0);
+      Nest.drawShadow(ctx, ax, cy);
       const walkIm = Nest.img && Nest.img.crow_walk;
       if (enter.cd > 2 && k < 1 && walkIm) {
         const step = Math.floor(enter.t / 0.11) % 8;
@@ -402,7 +396,7 @@
       const im = Nest.img && Nest.img.fish;
       if (!im) return;
       const ax = Math.round(fx) + 8;
-      drawShadow(ctx, ax, fy, Math.max(0, -fdy));
+      Nest.drawShadow(ctx, ax, fy, { lift: Math.max(0, -fdy) });
       const box = drawSquashed(ctx, im, 'fish', Math.round(fx), Math.round(fy) + fdy, 0, fFlip);
       Nest.hats?.drawOnBody?.(ctx, Nest.fish, ax, box.dy, fFlip, 'fish');
     };

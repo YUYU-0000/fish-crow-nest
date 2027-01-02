@@ -607,7 +607,95 @@
     return cv;
   }
 
-  Nest.light = { lightPx, sprite: litSprite, image: litImage, drawImage: drawLitImage };
+  function shadowLum(x, y) {
+    const sample = (look) => {
+      const [time, curt, lamp] = look.split('_');
+      const [r, g, b] = lightPx([255, 255, 255], x, y, time, curt, lamp);
+      return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    };
+    const cur = `${room.time}_${room.curt}_${room.lamp}`;
+    const curL = sample(cur);
+    if (room.fade < 1 && room.prev) {
+      const prevLook = roomLook(room.prev);
+      if (prevLook !== cur) return sample(prevLook) * (1 - room.fade) + curL * room.fade;
+    }
+    return curL;
+  }
+
+  function drawShadow(ctx, cx, gy, opts = null) {
+    const lift = Math.max(0, opts?.lift || 0);
+    if (lift > 24) return;
+    const baseHalf = opts?.half || 4;
+    const alphaMul = opts?.alpha ?? 1;
+    if (alphaMul <= 0.01) return;
+
+    const x = Math.round(cx);
+    const y = Math.round(gy);
+    const liftScale = Math.max(0.35, 1 - lift * 0.045);
+    const liftFade = Math.max(0.25, 1 - lift * 0.035);
+    const h = Math.max(2, Math.round(baseHalf * liftScale));
+
+    const hasWin = hasPlace('window');
+    const hasLamp = hasPlace('lamp') && room.lamp === 'on';
+    const sunOn = hasWin && room.curt === 'open' && (['morning', 'day'].includes(room.time) || (room.time === 'dusk' && !hasLamp));
+    const lampOn = !sunOn && hasLamp;
+    const lum = shadowLum(x, y);
+
+    let r1L = x - h;
+    let r1R = x + h;
+    let r2L = null;
+    let r2R = null;
+    let a1;
+
+    if (sunOn) {
+      const win = P().window;
+      const winX = win?.hit ? (win.hit.x0 + win.hit.x1) / 2 : 25;
+      const dir = winX <= 60 ? 1 : -1;
+      const drag = Math.max(1, Math.round(3 * liftScale));
+      if (dir > 0) r1R = x + h + drag;
+      else r1L = x - h - drag;
+      r2L = r1L + dir * drag;
+      r2R = r1R + dir * drag;
+      a1 = Nest.clamp(0.14 + lum * 0.21, 0.14, 0.42);
+    } else if (lampOn) {
+      const lp = P().lamp?.pos;
+      const lampX = lp ? lp.x : 61;
+      const dx = x - lampX;
+      const adx = Math.abs(dx);
+      const dir = dx >= 0 ? 1 : -1;
+      const rawStretch = adx < 6 ? Math.round(adx * 0.5) : Math.min(7, Math.round(2.5 + adx / 7));
+      const stretch = Math.round(rawStretch * liftScale);
+      if (stretch > 0) {
+        if (dir > 0) {
+          r1R = x + h + stretch;
+          r2L = r1L + Math.min(3, stretch);
+          r2R = r1R + 1;
+        } else {
+          r1L = x - h - stretch;
+          r2L = r1L - 1;
+          r2R = r1R - Math.min(3, stretch);
+        }
+      } else {
+        r2L = x - Math.max(1, h - 1);
+        r2R = x + Math.max(1, h - 1);
+      }
+      const distFade = Math.max(0.55, 1 - adx / 75);
+      a1 = Nest.clamp((0.22 + lum * 0.35) * distFade, 0.14, 0.42);
+    } else {
+      a1 = Nest.clamp(0.10 + lum * 0.26, 0.14, 0.26);
+    }
+
+    const finalA1 = a1 * liftFade * alphaMul;
+    ctx.fillStyle = `rgba(20,10,6,${finalA1.toFixed(3)})`;
+    ctx.fillRect(r1L, y, Math.max(1, r1R - r1L), 1);
+    if (r2L !== null && r2R > r2L) {
+      ctx.fillStyle = `rgba(20,10,6,${(finalA1 * 0.5).toFixed(3)})`;
+      ctx.fillRect(r2L, y + 1, r2R - r2L, 1);
+    }
+  }
+
+  Nest.light = { lightPx, sprite: litSprite, image: litImage, drawImage: drawLitImage, shadow: drawShadow };
+  Nest.drawShadow = drawShadow;
 
   // 屋里自己会动的小东西，包括阳光灰，鱼缸泡泡，热气，窗外云鸟流星，窗帘和相框。
   const isDay = () => ['morning', 'day', 'dusk'].includes(room.time);

@@ -471,17 +471,14 @@
   }
 
   function drawShadow(ctx) {
-    if (!visualPlaced) return;
+    if (!visualPlaced || item.state === 'held') return;
     const g = gp();
     const gy = item.state === 'rest'
       ? item.bottom()
       : clamp(Math.max(item.bottom(), item.floorY || (g.home.y + H)), g.floorMin, g.floorMax);
     const lift = Math.max(0, gy - item.bottom());
     const dr = dropOffset();
-    const half = Math.max(3, Math.round(7 - lift * 0.14));
-    const a = Math.max(0.10, 0.28 - lift * 0.006) * dr.alpha;
-    ctx.fillStyle = `rgba(0,0,0,${a.toFixed(3)})`;
-    ctx.fillRect(Math.round(item.x + 10) - half, Math.round(gy), half * 2, 1);
+    Nest.drawShadow(ctx, item.x + 10, gy, { lift, half: 7, alpha: dr.alpha });
   }
 
   function drawBody(ctx) {

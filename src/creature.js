@@ -483,7 +483,7 @@
       if (this.state === 'act') return !!this.pose.floor;
       if (this.state === 'sleep') return !!this.floorBed;
       return ['idle', 'walk', 'hop', 'fall', 'shake'].includes(this.state) ||
-        (this.state === 'jump' && this.jump.ty >= this.floor - 1);
+        (this.state === 'jump' && (this.jump.ty >= this.floor - 1 || this.jump.fy >= this.floor - 1));
     }
     blit(ctx, im, sx0, sy0, w, h, ax, ay, ox, oy, scaleX, scaleY, flip, cacheKey = null, rowAt = 0.62, colAt = 0.45) {
       const dw = Math.max(3, Math.round(w * scaleX)), dh = Math.max(3, Math.round(h * scaleY));
@@ -576,12 +576,10 @@
       return 0;
     }
     drawShadow(ctx) {
-      if (!this.onFloor() || (this.state === 'act' && this.pose.noShadow)) return;
+      if (!this.onFloor() || (this.state === 'act' && (this.pose.noShadow || this.pose.visitor))) return;
       const lift = this.shadowLift();
-      const half = Math.max(2, Math.round(5 - lift * 0.18));
       const sx = Math.round(this.x + (this.state === 'act' ? this.pose.dx : 0));
-      ctx.fillStyle = `rgba(0,0,0,${Math.max(0.14, 0.28 - lift * 0.006).toFixed(3)})`;
-      ctx.fillRect(sx - half, this.groundY(), half * 2, 1);
+      Nest.drawShadow(ctx, sx, this.groundY(), { lift });
     }
     drawHop(ctx) {
       const hs = this.hopSheet;
