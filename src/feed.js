@@ -593,6 +593,13 @@
     isFull,
     isHungry,
     isStarving,
+    isEating: (c) => {
+      if (!c) return false;
+      if (c.state === 'act' && Array.isArray(c.busy)) {
+        if (c.busy.some((b) => treats.includes(b) || (b && ['berry', 'nut', 'fishfood'].includes(b.id)))) return true;
+      }
+      return false;
+    },
     eat,
     spend,
     set,

@@ -30,7 +30,7 @@
     const pl = Nest.placeOf(theme);
     const minX = floorMinX(pl);
     Nest.store.set(roomKey(theme), items.map((tr) => {
-      const st = tr.state === 'nest' ? 'nest' : 'floor';
+      const st = tr.state === 'nest' || tr.state === 'swallowed' || tr.state === 'visitor' || tr.state === 'lid' ? 'nest' : 'floor';
       const x = st === 'nest' ? Math.round(tr.x) : clamp(Math.round(tr.x), minX, pl.bounds.xMax);
       const y = st === 'nest' ? Math.round(tr.y) : pl.trinketFloorY;
       return { id: tr.id, state: st, x, y };
@@ -46,7 +46,12 @@
       tr.by = null;
       tr.vx = tr.vy = tr.hop = 0;
       tr.thanked = false;
-      if (tr.state !== 'nest') {
+      if (tr.state === 'swallowed' || tr.state === 'visitor' || tr.state === 'lid') {
+        const th = pl.nest?.trinketHome || { x: 99, y: 56 };
+        tr.state = 'nest';
+        tr.x = th.x;
+        tr.y = th.y;
+      } else if (tr.state !== 'nest') {
         tr.state = 'floor';
         tr.x = clamp(Math.round(tr.x), minX, pl.bounds.xMax);
         tr.y = pl.trinketFloorY;
@@ -230,7 +235,7 @@
   }
 
   function drawOne(ctx, tr) {
-    if (!tr || tr.state === 'nest') return;
+    if (!tr || tr.state === 'nest' || tr.state === 'visitor' || tr.state === 'swallowed') return;
     const a = ART[tr.kind];
     if (!a) return;
     const x0 = Math.round(tr.x - a.rows[0].length / 2);
@@ -243,7 +248,7 @@
   const handle = {
     hit(x, y) {
       grabbed = items.slice().reverse().find((tr) =>
-        (tr.state === 'floor' || tr.state === 'waiting') && Math.abs(x - tr.x) <= 4 && Math.abs(y - (tr.y - 2)) <= 4,
+        (tr.state === 'floor' || tr.state === 'waiting' || tr.state === 'lid') && Math.abs(x - tr.x) <= 4 && Math.abs(y - (tr.y - 2)) <= 4,
       ) || null;
       return !!grabbed;
     },

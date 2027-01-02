@@ -944,6 +944,7 @@
     registerTips,
     bindTip,
     refreshTip,
+    setCustomTip,
     clearCustomTip,
     bindHoverTip,
     bindLeaveClear,

@@ -225,6 +225,7 @@
   room.click = (x, y) => {
     const pl = P();
     if (Nest.notes?.click?.(x, y)) return true;
+    if (Nest.visitors?.click?.(x, y)) return true;
     if (inside(pl.window?.hit, x, y)) {
       room.setCurtain(room.curt === 'open' ? 'closed' : 'open', CLICK_FADE);
       return true;
@@ -246,7 +247,7 @@
   };
   room.isHotspot = (x, y) => {
     const pl = P();
-    return inside(pl.cabinet?.hit, x, y) || inside(pl.heart?.hit, x, y) || !!Nest.notes?.hit?.(x, y);
+    return inside(pl.cabinet?.hit, x, y) || inside(pl.heart?.hit, x, y) || !!Nest.notes?.hit?.(x, y) || !!Nest.visitors?.isHotspot?.(x, y);
   };
 
   room.setCabinet = (open, instant = false) => {
@@ -281,6 +282,7 @@
         Nest.hand.press = null;
       }
       Nest.blanket = null;
+      Nest.visitors?.onRoomLeave?.();
       if (Nest.crow) Nest.crow.clearActive(false);
       if (Nest.fish) Nest.fish.clearActive(false);
       Nest.props?.saveRoom?.(oldTheme);

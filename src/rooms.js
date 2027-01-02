@@ -144,6 +144,7 @@
     gramo: { home: { x: 95, y: 61 }, xMin: 40, xMax: 97, ceil: 2, floorMin: 70, floorMax: 86 },
     propsHome: { fishfood: ['desk', 53], nut: ['desk', 64], berry: ['desk', 72] },
     notes: [[87, 47], [94, 49], [102, 46], [109, 48]],
+    boxes: true,
   };
 
   Nest.rooms = { nest, tent };

@@ -113,8 +113,10 @@
       if (!Nest.life.decide(this)) this.wander();
     }
     wander() {
+      const vz = Nest.visitors?.stayZone?.();
+      const bad = (x) => Math.abs(x - this.x) < 15 || (vz && x >= vz[0] && x <= vz[1]);
       let tx = rnd(this.xMin, this.xMax);
-      for (let i = 0; i < 10 && Math.abs(tx - this.x) < 15; i++) tx = rnd(this.xMin, this.xMax);
+      for (let i = 0; i < 10 && bad(tx); i++) tx = rnd(this.xMin, this.xMax);
       this.goTo(tx);
     }
     intoNest(then) {

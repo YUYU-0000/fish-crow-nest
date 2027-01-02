@@ -90,6 +90,12 @@
     !!Nest.updateLetter?.hitLetter?.(x, y);
 
   let handPointer = null;
+  let roomTip = '';
+  const clearRoomTip = () => {
+    if (!roomTip) return;
+    Nest.ui?.clearCustomTip?.(roomTip);
+    roomTip = '';
+  };
   cvs.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || Nest.onEdge(ev) || handPointer !== null) return;
     const [rx, ry] = toCanvas(ev);
@@ -110,6 +116,12 @@
       const edge = Nest.onEdge(ev);
       cvs.classList.toggle('edge', edge);
       cvs.classList.toggle('point', !edge && onHotspot(x, y));
+      const bt = !edge && !Nest.ui?.hasOpenPanel?.() ? (Nest.visitors?.boxTipAt?.(x, y) || '') : '';
+      if (bt) {
+        if (roomTip !== bt) { roomTip = bt; Nest.ui?.setCustomTip?.(bt); }
+      } else {
+        clearRoomTip();
+      }
     }
   });
   // 窗口没点焦但鼠标划进小屋时，也能通过 mousemove 实时更新鼠标位置。
@@ -130,8 +142,8 @@
   cvs.addEventListener('pointerup', endHand);
   cvs.addEventListener('pointercancel', endHand);
   cvs.addEventListener('lostpointercapture', endHand);
-  cvs.addEventListener('pointerleave', () => { if (handPointer === null) hand.inRoom = false; });
-  document.addEventListener('mouseleave', () => { if (handPointer === null) hand.inRoom = false; });
+  cvs.addEventListener('pointerleave', () => { if (handPointer === null) { hand.inRoom = false; clearRoomTip(); } });
+  document.addEventListener('mouseleave', () => { if (handPointer === null) { hand.inRoom = false; clearRoomTip(); } });
   // 接收主进程同步的系统鼠标坐标，离开小屋或打开面板时立刻清空停驻状态。
   if (window.desk && window.desk.onCursor) {
     window.desk.onCursor((s) => {
@@ -212,6 +224,7 @@
     Nest.props.update(dt);
     Nest.gramo?.update?.(dt);
     Nest.notes?.update?.(dt);
+    Nest.visitors?.update?.(dt);
     Nest.trinkets?.update?.(dt);
     Nest.feed?.update?.(dt);
     Nest.runTimers();
@@ -227,6 +240,7 @@
     Nest.shineActs.drawCarried?.(ctx, who);
     Nest.trinkets?.drawCarried?.(ctx, who);
     Nest.feed?.drawCarried?.(ctx, who);
+    Nest.visitors?.drawLeafOn?.(ctx, who);
   }
 
   function creatureDepth(c) {
@@ -244,13 +258,15 @@
     ctx.drawImage(bg, 0, 0);
     Nest.ambient.draw(ctx, bg);
     Nest.notes?.draw?.(ctx);
+    Nest.visitors?.drawBack?.(ctx);
     Nest.hatActs?.drawBack?.(ctx);
     Nest.props.draw(ctx, 'back');
     Nest.shineActs.draw(ctx, 'back');
     Nest.feed?.draw?.(ctx, 'back');
     const letterActive = !!Nest.updateLetter?.isActive?.();
-    const nest = letterActive ? [] : Nest.creatures.filter((c) => c.inNest());
-    const ground = letterActive ? [] : Nest.creatures.filter((c) => !c.inNest() && c.state !== 'held');
+    const visitorClip = !letterActive && !!Nest.visitors?.isClipPlaying?.();
+    const nest = letterActive || visitorClip ? [] : Nest.creatures.filter((c) => c.inNest());
+    const ground = letterActive || visitorClip ? [] : Nest.creatures.filter((c) => !c.inNest() && c.state !== 'held');
     const held = letterActive ? [] : Nest.creatures.filter((c) => !c.inNest() && c.state === 'held');
     const tentNest = Nest.place.nest;
     if (tentNest && tentNest.frontMask) {
@@ -308,8 +324,10 @@
     }
     for (const c of ground) c.drawShadow(ctx);
     Nest.gramo?.drawShadow?.(ctx);
+    Nest.visitors?.drawShadow?.(ctx);
     const layers = ground.map((c) => ({ y: creatureDepth(c), draw: () => { c.draw(ctx); drawCarried(ctx, c); } }));
     Nest.gramo?.collectLayers?.(layers, ctx);
+    Nest.visitors?.collectLayers?.(layers, ctx);
     if (letterActive) layers.push({ y: 72.5, draw: () => Nest.updateLetter.draw(ctx) });
     const shineY = Nest.shineActs.floorY?.();
     if (shineY !== null && shineY !== undefined) layers.push({ y: shineY, draw: () => Nest.shineActs.draw(ctx, 'floor') });
@@ -334,6 +352,7 @@
     Nest.trinkets?.drawFront?.(ctx);
     Nest.feed?.draw?.(ctx, 'front');
     Nest.hatActs?.drawFront?.(ctx);
+    Nest.visitors?.drawFront?.(ctx);
     Nest.fx.draw(ctx);
     if (Nest.eggs?.isPlaying?.() || Nest.eggs?.isFading?.()) Nest.eggs.drawRoom(ctx);
     Nest.wardrobe?.draw?.();

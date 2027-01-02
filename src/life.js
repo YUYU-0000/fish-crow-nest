@@ -352,7 +352,7 @@
   function canStartNap(c) {
     if (!c || bedtime(c) || c.napping || c.inBed()) return false;
     if (c.state !== 'idle' || c.pair || c.carrying || c.busy) return false;
-    if (Nest.eggs?.isPlaying?.() || Nest.updateLetter?.isActive?.()) return false;
+    if (Nest.eggs?.isPlaying?.() || Nest.updateLetter?.isActive?.() || Nest.visitors?.isPresent?.()) return false;
     if ((c.napCoolLeft || 0) > 0) return false;
     if (life.untilBed(c) <= 10) return false;
     const limit = NAP_LINE[c.name];
@@ -426,8 +426,12 @@
 
   // 发呆完按顺序挑一件事做。
   life.decide = (c) => {
+    if (Nest.visitors?.holdsCreature?.(c)) { c.wait = 1; return true; }
     if (c.night.pulled) { c.night.pulled = false; Nest.wake.afterPull(c); return true; }
-    if (life.sleepy(c)) { toBed(c); return true; }
+    if (life.sleepy(c)) {
+      if (Nest.visitors?.isPresent?.()) { Nest.visitors.requestBedtimeLeave(); c.idle(1.5); return true; }
+      toBed(c); return true;
+    }
     if (alert.drowsy(c)) { Nest.wake.decide(c); return true; }
     if (canStartNap(c)) { c.goNap(); return true; }
     return watchOver(c) || Nest.chores.daytime(c) || Nest.feed?.decide?.(c) || Nest.props.decide(c) || Nest.shineActs.decide(c) ||

@@ -28,6 +28,13 @@ window.Nest = {};
     'note_paper_0', 'note_paper_1', 'note_paper_2', 'note_paper_3',
     'note_berry', 'note_crow', 'note_feather', 'note_fish', 'note_flower', 'note_heart', 'note_leaf',
     'note_line', 'note_moon', 'note_peanut', 'note_sequin', 'note_snow', 'note_star', 'note_sun',
+    'crow_rest', 'crow_rest_shut', 'fx_dots', 'fx_tilde',
+    'heron_rice0', 'heron_rice1', 'heron_rice2', 'heron_rice_band', 'heron_rice_cap', 'heron_rice_eye',
+    'heron_sit', 'heron_sit_shut', 'heron_stand',
+    'puffer_bare0', 'puffer_bare1', 'puffer_big', 'puffer_big_soft', 'puffer_doze', 'puffer_doze_leaf',
+    'puffer_leaf', 'puffer_leaf2', 'puffer_lemon0', 'puffer_lemon1', 'puffer_lemon2', 'puffer_small',
+    'tent_lid0_0', 'tent_lid0_1', 'tent_lid0_2', 'tent_lid1_0', 'tent_lid1_1', 'tent_lid1_2',
+    'tent_lid2_0', 'tent_lid2_1', 'tent_lid2_2', 'tent_lid3_0', 'tent_lid3_1', 'tent_lid3_2',
   ];
   for (const r of ROOMS) {
     if (r.thumb) NAMES.push(r.thumb);

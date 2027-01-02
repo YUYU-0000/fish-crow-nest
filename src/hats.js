@@ -125,6 +125,8 @@
     crow_sit:          { dx: 0, dy: -5 },
     crow_sit_soft:     { dx: 0, dy: -5 },
     crow_sit_shut:     { dx: 0, dy: -5 },
+    crow_rest:         { dx: 0, dy: -5 },
+    crow_rest_shut:    { dx: 0, dy: -5 },
     fish_belly:        { hide: true },
   };
   const WALK_DX = [1, 1, 0, -1, -1];
