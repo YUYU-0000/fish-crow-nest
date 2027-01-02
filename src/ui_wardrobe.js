@@ -98,8 +98,8 @@
       cell.classList.toggle('placed', nowPlaced);
       if (!wasPlaced && nowPlaced) {
         stage.playShow('gramo');
-      } else if (!nowPlaced && stage.currentShow() === 'gramo') {
-        stage.stopShow(false);
+      } else if (!nowPlaced && stage.currentShow()) {
+        stage.stopShow(true);
       }
       stage.draw();
       return;

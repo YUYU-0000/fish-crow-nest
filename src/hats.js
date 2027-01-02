@@ -119,6 +119,12 @@
     crow_mid:          { dx: -1, dy: -5 },
     crow_tuck:         { dx: 0, dy: -3, preen: true },
     crow_snub:         { dx: 0, dy: -5, preen: true },
+    crow_dip1:         { dx: 0, dy: -5 },
+    crow_dip2:         { dx: 0, dy: -5 },
+    crow_dip3:         { dx: 0, dy: -5 },
+    crow_sit:          { dx: 0, dy: -5 },
+    crow_sit_soft:     { dx: 0, dy: -5 },
+    crow_sit_shut:     { dx: 0, dy: -5 },
     fish_belly:        { hide: true },
   };
   const WALK_DX = [1, 1, 0, -1, -1];

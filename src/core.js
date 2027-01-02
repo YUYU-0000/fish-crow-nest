@@ -14,6 +14,11 @@ window.Nest = {};
     'crow_hop', 'crow_hop_drowsy', 'fish_hop', 'fish_hop_drowsy',
     'crow_snub', 'berry_one',
     'gramophone', 'curio_gramo', 'fx_note', 'fx_dust', 'fx_star_pale', 'fx_star_gold', 'ui_egg_newyear',
+    'berry_o', 'crow_dip1', 'crow_dip2', 'crow_dip3', 'crow_sit', 'crow_sit_shut', 'crow_sit_soft',
+    'fishfood_down', 'fishfood_side', 'fishfood_up',
+    'lemon_top_o', 'lemoncake_1_o', 'lemoncake_2_o', 'lemoncake_body_o', 'lemoncake_fall_o',
+    'nut', 'nut_half_l', 'nut_half_r', 'nut_red', 'nut_shell_bottom', 'nut_shell_top',
+    'plate_0_o', 'pudding_1_o', 'pudding_2_o', 'pudding_j0_o', 'pudding_j1_o', 'pudding_mold_o', 'pudding_mold_short_o',
   ];
   for (const t of TIMES) {
     for (const c of ['open', 'closed']) {
