@@ -244,14 +244,21 @@
   const BAR_ORDER_KEY = 'nest.barOrder';
   const BAR_SCROLL_KEY = 'nest.barScroll';
   const BAR_BTN = 24;
-  const BAR_GAP = 2;
+  const BAR_GAP = 3;
   const BAR_STEP = BAR_BTN + BAR_GAP;
-  const BAR_HALF = 12;
-  const BAR_VIEW_H = 194;
+  const BAR_VISIBLE = 6;
+  const BAR_VIEW_H = BAR_VISIBLE * BAR_BTN + (BAR_VISIBLE - 1) * BAR_GAP;
   const barView = document.getElementById('barView');
   const barTop = document.getElementById('barTop');
   const barEdgeTop = document.getElementById('barEdgeTop');
   const barEdgeBot = document.getElementById('barEdgeBot');
+  const barMore = document.getElementById('barMore');
+
+  if (barMore) {
+    const g = barMore.getContext('2d');
+    g.clearRect(0, 0, barMore.width, barMore.height);
+    Nest.drawRows(g, ['#####', '.###.', '..#..'], { '#': '#F6C453' }, 0, 0);
+  }
 
   let barScrollY = 0;
   let barScrollRaf = 0;
@@ -266,21 +273,15 @@
   function barMaxScroll() {
     if (!barTop) return 0;
     const n = barTop.children.length;
-    return Math.max(0, n > 0 ? n * BAR_STEP - BAR_GAP - BAR_VIEW_H : 0);
+    return n > BAR_VISIBLE ? (n - BAR_VISIBLE) * BAR_STEP : 0;
   }
 
   function barStops() {
     const maxS = barMaxScroll();
     if (maxS <= 0) return [0];
-    const out = [0];
-    for (let k = 1; ; k++) {
-      const y = BAR_HALF + (k - 1) * BAR_STEP;
-      if (y >= maxS) {
-        out.push(maxS);
-        break;
-      }
-      out.push(y);
-    }
+    const out = [];
+    for (let y = 0; y <= maxS; y += BAR_STEP) out.push(y);
+    if (out[out.length - 1] !== maxS) out.push(maxS);
     return out;
   }
 
@@ -308,6 +309,7 @@
   function syncBarEdges() {
     if (!barTop || !barEdgeTop || !barEdgeBot) return;
     const maxS = barMaxScroll();
+    if (barMore) barMore.hidden = maxS <= 0 || barScrollY >= maxS - 0.5;
     if (maxS <= 0) {
       barEdgeTop.hidden = true;
       barEdgeBot.hidden = true;
