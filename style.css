@@ -82,8 +82,8 @@ html, body {
 }
 .barEdge {
   position: absolute;
-  left: 2px;
-  width: 24px;
+  left: 6px;
+  width: 16px;
   height: 2px;
   z-index: 4;
   pointer-events: none;
@@ -488,7 +488,8 @@ html, body {
 #wardrobe {
   min-height: 0;
 }
-#wardrobe #wHeadRow {
+#wardrobe #wHeadRow,
+#scene #sHeadRow {
   height: 28px;
   padding: 0 3px 0 6px;
 }
@@ -594,11 +595,55 @@ html, body {
   font-size: 10px !important;
   line-height: 1;
 }
-#wPage {
+#wPage,
+#sPage {
   flex: 1;
   text-align: center;
   font-size: 10px;
   color: var(--dim);
+}
+
+#scene {
+  min-height: 0;
+  gap: 4px;
+}
+.sGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.sCard {
+  height: auto !important;
+  min-height: 102px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 4px 0 !important;
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+.sCard canvas {
+  display: block;
+  width: 120px;
+  height: 90px;
+  border: none;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.sCard.active {
+  border-color: var(--gold);
+  box-shadow: inset 1px 1px 0 #9f7932;
+}
+.sCard.empty {
+  background: #4b2e1e;
+  box-shadow: inset 1px 1px 0 #3e2619;
+  cursor: default;
+}
+.sCard.empty:hover {
+  background: #4b2e1e;
 }
 
 /* 左侧小苗健康状态面板，上下两张长卡分开展示小鱼和乌鸦的饱食和清醒条。 */

@@ -257,10 +257,7 @@
     }
   };
 
-  const looks = () => {
-    const r = Nest.room, now = `${r.time}_${r.curt}_${r.lamp}`;
-    return r.fade < 1 && r.prev ? [[r.prev.slice(5), 1], [now, r.fade]] : [[now, 1]];
-  };
+  const looks = () => Nest.room.looks();
   function drawOne(ctx, p) {
     if (p.on === 'jar') return;
     const x = p.on === 'nest' ? NEST_SPOT.x : Math.round(p.x + p.ox);

@@ -4,6 +4,9 @@ window.Nest = {};
 (() => {
   // 读图，从 assets 目录把房间和两只的图全部加载进来。
   const TIMES = ['deep', 'dawn', 'morning', 'day', 'dusk', 'night'];
+  const ROOMS = [
+    { id: 'home', prefix: 'room', thumb: 'scene_home', tip: '默认小屋。' },
+  ];
   const NAMES = [
     'crow_walk', 'crow', 'crow_shut', 'crow_peck', 'crow_peck_sparkle', 'crow_lean', 'crow_lean_open',
     'crow_happy', 'crow_soft', 'crow_angry', 'crow_preen', 'crow_preen2', 'crow_mid', 'crow_wings_shut',
@@ -21,11 +24,16 @@ window.Nest = {};
     'nut', 'nut_half_l', 'nut_half_r', 'nut_red', 'nut_shell_bottom', 'nut_shell_top',
     'plate_0_o', 'pudding_1_o', 'pudding_2_o', 'pudding_j0_o', 'pudding_j1_o', 'pudding_mold_o', 'pudding_mold_short_o',
   ];
-  for (const t of TIMES) {
-    for (const c of ['open', 'closed']) {
-      for (const l of ['on', 'off']) NAMES.push(`room_${t}_${c}_${l}`);
+  for (const r of ROOMS) {
+    if (r.thumb) NAMES.push(r.thumb);
+    for (const t of TIMES) {
+      for (const c of ['open', 'closed']) {
+        for (const l of ['on', 'off']) NAMES.push(`${r.prefix}_${t}_${c}_${l}`);
+      }
     }
   }
+
+  Nest.ROOMS = ROOMS;
 
   const img = {};
   function loadOne(name, tries = 0) {

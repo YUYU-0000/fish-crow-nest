@@ -5,6 +5,8 @@
   // 房间天色，窗帘和台灯开关，鱼缸和窝的位置。
   const TIME_FADE = 40;
   const CLICK_FADE = 0.25;
+  const THEME_FADE = 0.42;
+  const ROOM_KEY = 'nest.room';
 
   // 按小时切分六个房间时段。
   function timeKey(h) {
@@ -38,11 +40,26 @@
 
   Nest.inNestCatch = (x, yBefore, yNow) => x >= 90 && x <= 113 && yBefore < 57 && yNow >= 57;
 
+  const rooms = () => Nest.ROOMS || [{ id: 'home', prefix: 'room', thumb: 'scene_home', tip: '默认小屋。' }];
+  const findRoom = (id) => rooms().find((r) => r.id === id) || rooms()[0];
+  const savedRoom = Nest.store.get(ROOM_KEY, null);
+  const initRoom = findRoom(typeof savedRoom === 'string' ? savedRoom : null);
+  if (savedRoom !== null && initRoom.id !== savedRoom) Nest.store.set(ROOM_KEY, initRoom.id);
+
   const room = {
+    theme: initRoom.id,
     curt: 'open', lamp: 'on', time: null, prev: null, fade: 1, fadeDur: 1, darkFor: 0,
     cabinet: false, cabFade: 0, heartState: 'normal',
   };
-  const roomName = () => `room_${room.time}_${room.curt}_${room.lamp}`;
+  const roomState = () => ({
+    theme: room.theme,
+    prefix: findRoom(room.theme).prefix,
+    time: room.time,
+    curt: room.curt,
+    lamp: room.lamp,
+  });
+  const roomAsset = (st) => `${st.prefix}_${st.time}_${st.curt}_${st.lamp}`;
+  const roomLook = (st) => `${st.time}_${st.curt}_${st.lamp}`;
 
   // 鱼缸下的推拉小木柜，拉开时左门滑进右门后面。
   const CABINET_CLOSED_ART = {
@@ -104,9 +121,10 @@
   };
 
   function changeRoom(apply, dur) {
-    const before = roomName();
+    const before = roomState();
     apply();
-    if (roomName() === before) return;
+    const after = roomState();
+    if (!before.time || roomAsset(after) === roomAsset(before)) return;
     room.prev = before;
     room.fade = 0;
     room.fadeDur = dur;
@@ -155,6 +173,23 @@
     room.heartState = state === 'drift' || state === 'alert' ? state : 'normal';
   };
 
+  const themeHooks = [];
+  room.onThemeChange = (fn) => { if (typeof fn === 'function') themeHooks.push(fn); };
+  room.setTheme = (id, dur = THEME_FADE) => {
+    const next = rooms().find((r) => r.id === id);
+    if (!next) return false;
+    const changed = next.id !== room.theme;
+    if (changed) {
+      if (dur > 0) changeRoom(() => { room.theme = next.id; }, dur);
+      else { room.theme = next.id; room.prev = null; room.fade = 1; }
+    }
+    Nest.store.set(ROOM_KEY, room.theme);
+    if (changed) {
+      for (const fn of themeHooks) fn(room.theme);
+    }
+    return changed;
+  };
+
   room.setLamp = (lamp, fade, by = 'user') => {
     if (lamp === room.lamp) return;
     changeRoom(() => { room.lamp = lamp; }, fade);
@@ -172,12 +207,11 @@
   const cleanRoomCache = new Map();
 
   // 首次读取开窗底图时抹平静态云，窗帘与天色过渡由动态云层负责。
-  function roomImg(name) {
-    const raw = Nest.img[name];
+  function roomImg(st) {
+    const name = roomAsset(st);
+    const raw = Nest.img[name] || Nest.img[`${rooms()[0].prefix}_${st.time}_${st.curt}_${st.lamp}`];
     if (!raw) return raw;
-    const parts = name.split('_');
-    const time = parts[1], curt = parts[2];
-    const baked = curt === 'open' ? BAKED[time] : null;
+    const baked = st.prefix === 'room' && st.curt === 'open' ? BAKED[st.time] : null;
     if (!baked) return raw;
     let cv = cleanRoomCache.get(name);
     if (cv) return cv;
@@ -192,12 +226,12 @@
     return cv;
   }
 
-  function paintRoomLayer(ctx, name) {
-    const img = roomImg(name);
+  function paintRoomLayer(ctx, st) {
+    const img = roomImg(st);
+    if (!img) return;
     ctx.globalAlpha = 1;
     ctx.drawImage(img, 0, 0);
-    const parts = name.split('_');
-    if (parts[2] === 'open') drawOpenWindow(ctx, img, parts[1]);
+    if (st.curt === 'open') drawOpenWindow(ctx, img, st.time);
   }
 
   // 小木柜先按单一光影合成开合状态，再跟着房间渐变过渡明暗。
@@ -216,17 +250,23 @@
 
   const roomLooks = () => {
     const now = `${room.time}_${room.curt}_${room.lamp}`;
-    return room.fade < 1 && room.prev ? [[room.prev.slice(5), 1], [now, room.fade]] : [[now, 1]];
+    if (room.fade < 1 && room.prev) {
+      const prevLook = roomLook(room.prev);
+      if (prevLook !== now) return [[prevLook, 1], [now, room.fade]];
+    }
+    return [[now, 1]];
   };
+  room.looks = roomLooks;
 
   room.draw = (ctx) => {
+    const cur = roomState();
     if (room.fade < 1 && room.prev) {
       paintRoomLayer(ctx, room.prev);
-      paintRoomLayer(lookCtx, roomName());
+      paintRoomLayer(lookCtx, cur);
       ctx.globalAlpha = room.fade;
       ctx.drawImage(lookBuf, 0, 0);
     } else {
-      paintRoomLayer(ctx, roomName());
+      paintRoomLayer(ctx, cur);
     }
     const heartArt = HEART_ART[room.heartState];
     for (const [look, alpha] of roomLooks()) {

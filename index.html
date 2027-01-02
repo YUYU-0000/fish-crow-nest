@@ -17,6 +17,7 @@
             <button id="bNet" class="barBtn"><canvas width="9" height="9"></canvas></button>
             <button id="bBot" class="barBtn"><canvas width="9" height="9"></canvas></button>
             <button id="bWardrobe" class="barBtn"><img src="assets/ui_wardrobe.png" alt="" draggable="false"></button>
+            <button id="bScene" class="barBtn"><img src="assets/ui_scene.png" alt="" draggable="false"></button>
             <button id="bHealth" class="barBtn"><canvas width="9" height="9"></canvas></button>
             <button id="bEgg" class="barBtn"><canvas width="9" height="9"></canvas></button>
             <button id="bLog" class="barBtn"><canvas width="9" height="9"></canvas></button>
@@ -46,6 +47,17 @@
               <button id="wNext">下页</button>
             </div>
           </div>
+        </div>
+      </div>
+      <div id="scene" class="panel" hidden>
+        <div id="sHeadRow" class="cfgRow">
+          <span class="botStatus">屋子图鉴</span>
+        </div>
+        <div id="sGrid" class="sGrid"></div>
+        <div class="wPager sPager">
+          <button id="sPrev">上页</button>
+          <span id="sPage">1/1</span>
+          <button id="sNext">下页</button>
         </div>
       </div>
       <div id="health" class="panel" hidden>
@@ -337,6 +349,7 @@
   <script src="src/wardrobe_show_hat.js"></script>
   <script src="src/ui_wardrobe_stage.js"></script>
   <script src="src/ui_wardrobe.js"></script>
+  <script src="src/ui_scene.js"></script>
   <script src="src/ui_health.js"></script>
   <script src="src/eggs.js"></script>
   <script src="src/update_letter.js"></script>
