@@ -99,9 +99,11 @@
 
   let curioVisual = inTent() ? st.curio : null;
   let camX = CAM_HOME.x;
+  let camPendingReturn = false;
   let panelOpen = false;
   let openSnap = null;
   let visitorHidden = false;
+  let heartGiftHidden = false;
   let dropAnim = null;
   const vanishes = [];
   let camHop = 0;
@@ -117,6 +119,7 @@
   const nightKey = () => new Date(Date.now() - 12 * 3600 * 1000).toDateString() + (Nest.fakeDay || '');
   const isCamClip = (n) => !!n && CAM_CLIPS.has(n);
   const isBookClip = (n) => !!n && BOOK_CLIP_SET.has(n);
+  const curioSuppressed = () => visitorHidden || heartGiftHidden;
 
   function isAnniversary() {
     const now = new Date();
@@ -165,6 +168,7 @@
     if (id === 'camera') {
       if (prep && isCamClip(prep.clipName)) cancelPrep();
       if (clip && isCamClip(clip.name)) cancelClip();
+      camPendingReturn = false;
       camX = CAM_HOME.x;
       camFlash = null;
       camEject = null;
@@ -179,7 +183,7 @@
 
   function applyVisualCurio(prevId, nextId) {
     if (prevId === nextId) return;
-    const hadVisual = inTent() && !visitorHidden && prevId && curioVisual === prevId;
+    const hadVisual = inTent() && !curioSuppressed() && prevId && curioVisual === prevId;
     if (prevId) {
       if (hadVisual) {
         const m = curioMeta(prevId);
@@ -187,7 +191,7 @@
       }
       cancelCurioActivity(prevId);
     }
-    curioVisual = inTent() && !visitorHidden ? nextId : null;
+    curioVisual = inTent() && !curioSuppressed() ? nextId : null;
     dropAnim = null;
     if (curioVisual) {
       if (curioVisual === 'camera') camX = CAM_HOME.x;
@@ -204,7 +208,15 @@
     st.curio = next;
     saveStore();
     if (!panelOpen) applyVisualCurio(prev, next);
-    else if (prev && prev !== next) cancelCurioActivity(prev);
+    else if (prev && prev !== next) {
+      if (prev === 'camera') {
+        if (prep && isCamClip(prep.clipName)) cancelPrep();
+        if (clip && isCamClip(clip.name)) cancelClip();
+      } else if (prev === 'book') {
+        if (prep && isBookClip(prep.clipName)) cancelPrep();
+        if (clip && isBookClip(clip.name)) cancelClip();
+      }
+    }
     return st.curio;
   }
 
@@ -224,7 +236,7 @@
     openSnap = null;
     if (was !== st.curio) {
       applyVisualCurio(was, st.curio);
-    } else if (inTent() && !visitorHidden && curioVisual !== st.curio) {
+    } else if (inTent() && !curioSuppressed() && curioVisual !== st.curio) {
       applyVisualCurio(curioVisual, st.curio);
     }
   }
@@ -322,15 +334,39 @@
   }
 
   function returnCameraHome(animate = true) {
+    camPendingReturn = false;
     if (camX === CAM_HOME.x) return;
     const oldX = camX;
     camX = CAM_HOME.x;
-    if (animate && inTent() && curioVisual === 'camera' && !visitorHidden) {
+    if (animate && inTent() && curioVisual === 'camera' && !curioSuppressed()) {
       spawnVanish('camera', oldX, CAM_HOME.y);
       spawnDrop('camera', CAM_HOME.x, CAM_HOME.y, CAM_HOME.w, CAM_HOME.h, 0.26);
     } else {
       dropAnim = null;
     }
+  }
+
+  function isCamHomeClear() {
+    const x0 = CAM_HOME.x - 2;
+    const x1 = CAM_HOME.x + CAM_HOME.w + 2;
+    for (const c of Nest.creatures || []) {
+      if (c.inNest() || c.inBed() || c.state === 'held' || c.y < 64) continue;
+      if (c.x + 8 > x0 && c.x - 8 < x1) return false;
+    }
+    return true;
+  }
+
+  function restoreAfterHeartGift(animate = true) {
+    if (!heartGiftHidden) return;
+    heartGiftHidden = false;
+    camPendingReturn = false;
+    camX = CAM_HOME.x;
+    if (!animate || !inTent() || visitorHidden || panelOpen || !st.curio) return;
+    curioVisual = st.curio;
+    const m = curioMeta(curioVisual);
+    if (!m) return;
+    const delay = vanishes.some((v) => v.t < 0.25) ? 0.26 : 0;
+    spawnDrop(curioVisual, m.x, m.y, m.w, m.h, delay);
   }
 
   function startClip(name, opts = null) {
@@ -383,6 +419,7 @@
     clip = null;
     releaseCreatures(lastFr);
     if (c.name === 'heart_gift') {
+      restoreAfterHeartGift(true);
       Nest.spendEnergy?.([Nest.crow, Nest.fish], 1);
       return;
     }
@@ -394,7 +431,12 @@
       saveStore();
       if (c.name === 'hang') {
         hangDebris = { t: 0, hold: 2.2, fade: 1.0 };
-        returnCameraHome(true);
+        if (inTent() && curioVisual === 'camera' && !curioSuppressed()) {
+          camX = CAM_FIND_X;
+          camPendingReturn = true;
+        } else {
+          returnCameraHome(false);
+        }
       }
       Nest.spendEnergy?.([Nest.crow, Nest.fish], 1);
       return;
@@ -412,10 +454,12 @@
   function cancelClip(skipWho = null, animateCam = true) {
     if (!clip) return;
     const wasCam = isCamClip(clip.name);
+    const wasHeart = clip.name === 'heart_gift';
     const fr = clip.frames[Math.min(clip.frame, clip.frames.length - 1)];
     clip = null;
     releaseCreatures(fr, skipWho);
     if (wasCam) returnCameraHome(animateCam);
+    if (wasHeart) restoreAfterHeartGift(animateCam);
   }
 
   function startCurioPrep(clipName, opts = null) {
@@ -481,6 +525,7 @@
   function cancelPrep(skipWho = null, animateCam = true) {
     if (!prep) return;
     const wasCam = isCamClip(prep.clipName);
+    const wasHeart = prep.clipName === 'heart_gift';
     prep = null;
     for (const c of [Nest.crow, Nest.fish]) {
       if (!c || c === skipWho || c.state === 'held') continue;
@@ -488,6 +533,43 @@
       c.idle(rnd(1, 2));
     }
     if (wasCam) returnCameraHome(animateCam);
+    if (wasHeart) restoreAfterHeartGift(animateCam);
+  }
+
+  function startHeartGift() {
+    if (inTent() && curioVisual && !curioSuppressed()) {
+      heartGiftHidden = true;
+      camPendingReturn = false;
+      const m = curioMeta(curioVisual);
+      if (m) spawnVanish(curioVisual, m.x, m.y);
+      curioVisual = null;
+      dropAnim = null;
+      camX = CAM_HOME.x;
+      camFlash = null;
+      camEject = null;
+      camHop = 0;
+      bookFlip = null;
+      if (Nest.crow && Nest.crow.state !== 'held') {
+        Nest.crow.clearActive(false);
+        Nest.crow.face = 1;
+        Nest.crow.play({ dur: 3, step() {}, pose: { floor: true } });
+      }
+      if (Nest.fish && Nest.fish.state !== 'held') {
+        Nest.fish.clearActive(false);
+        Nest.fish.face = -1;
+        Nest.fish.play({ dur: 3, step() {}, pose: { floor: true } });
+      }
+      prep = {
+        clipName: 'heart_gift',
+        opts: {},
+        crowDone: true,
+        fishDone: true,
+        waitVanish: true,
+        t: 0,
+      };
+      return true;
+    }
+    return startClip('heart_gift');
   }
 
   function pickBookClip() {
@@ -505,7 +587,7 @@
         if (fOk()) f.idle();
         return;
       }
-      startClip('heart_gift');
+      startHeartGift();
     });
     return true;
   }
@@ -626,6 +708,7 @@
       visitorHidden = visNow;
       if (visNow) {
         if (prep) cancelPrep(null, false);
+        camPendingReturn = false;
         if (curioVisual) {
           const m = curioMeta(curioVisual);
           if (m) spawnVanish(curioVisual, m.x, m.y);
@@ -637,7 +720,7 @@
           camHop = 0;
           bookFlip = null;
         }
-      } else if (!panelOpen && inTent() && st.curio) {
+      } else if (!panelOpen && !heartGiftHidden && inTent() && st.curio) {
         camX = CAM_HOME.x;
         curioVisual = st.curio;
         const m = curioMeta(curioVisual);
@@ -649,6 +732,18 @@
 
     if (prep) {
       prep.t += dt;
+      if (prep.waitVanish) {
+        if (!inTent() || visitorHidden || Nest.crow?.state === 'held' || Nest.fish?.state === 'held'
+          || Nest.crow?.inBed() || Nest.fish?.inBed() || prep.t > 3) {
+          cancelPrep(null, inTent());
+        } else if (vanishes.length === 0) {
+          const name = prep.clipName;
+          const opts = prep.opts;
+          prep = null;
+          startClip(name, opts);
+        }
+        return;
+      }
       if (!inTent() || visitorHidden || Nest.visitors?.nearBedtime?.() || !gramoAtTentHome()
         || Nest.crow?.state === 'held' || Nest.fish?.state === 'held' || prep.t > 12) {
         cancelPrep(null, inTent());
@@ -671,6 +766,11 @@
       clip.frame = target;
       syncCreaturesToFrame(clip.frames[clip.frame]);
       return;
+    }
+
+    if (camPendingReturn && inTent() && curioVisual === 'camera' && !curioSuppressed()
+      && !panelOpen && !dropAnim && !camFlash && !camEject && isCamHomeClear()) {
+      returnCameraHome(true);
     }
 
     updateAutoCurio(dt);
@@ -1041,15 +1141,19 @@
     hangDebris = null;
     bookFlip = null;
     clearBookTip();
+    camPendingReturn = false;
     camX = CAM_HOME.x;
     visitorHidden = false;
+    heartGiftHidden = false;
     curioVisual = null;
     autoTimer = -1;
   }
 
   function loadRoom(theme) {
+    camPendingReturn = false;
     camX = CAM_HOME.x;
     visitorHidden = false;
+    heartGiftHidden = false;
     curioVisual = theme === 'tent' ? st.curio : null;
     autoTimer = -1;
   }
@@ -1076,7 +1180,7 @@
     onRoomLeave,
     loadRoom,
     demo: {
-      playHeartGift: () => startClip('heart_gift'),
+      playHeartGift: () => startHeartGift(),
       playHeartSleep: () => startHeartSleep(),
       playClip(name) { return startClip(name); },
       triggerCameraNext() {
@@ -1114,6 +1218,7 @@
         curio: st.curio,
         curioVisual,
         camX,
+        camPendingReturn,
         camStep: st.camStep,
         camPhotoIdx: st.camPhotoIdx,
         camLastDay: st.camLastDay,
@@ -1123,6 +1228,9 @@
         bookFlip: bookFlip ? { t: bookFlip.t, pose: bookPoseNow().img } : null,
         bookTipT,
         visitorHidden,
+        heartGiftHidden,
+        vanishCount: vanishes.length,
+        hasDrop: !!dropAnim,
         hasFlash: !!camFlash,
         hasEject: !!camEject,
         hasDebris: !!hangDebris,
