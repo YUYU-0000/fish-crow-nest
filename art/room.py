@@ -18,25 +18,25 @@ import random as _r; _r.seed(11)
 for x in range(W):
     for y in range(62):
         p=x//10
-        c='#5E3B27' if p%2 else '#66412B'
-        if (x%10 in (3,7)) and (y+p*5)%9<5: c='#5A3824' if p%2 else '#613D28'
-        if x%10==0: c='#47291A'
-        if x%10==1: c='#6E4A32' if p%2 else '#75503A'
+        c='#5F3B26' if p%2 else '#69442C'
+        if (x%10 in (3,7)) and (y+p*5)%9<5: c='#593622' if p%2 else '#633F28'
+        if x%10==0: c='#3C2113'
+        if x%10==1: c='#50301E' if p%2 else '#573722'
         px[x,y]=hx(c)
 for (kx,ky) in [(15,48),(46,20),(73,52),(88,36),(115,12),(33,58)]:
-    for (dx,dy) in [(0,0),(1,0),(0,1),(1,1)]: px[kx+dx,ky+dy]=hx('#45291A')
-    px[kx-1,ky]=hx('#52311F'); px[kx+2,ky+1]=hx('#52311F')
-rect(0,58,W,61,'#4E2F1C'); rect(0,58,W,59,'#5E3A24')
+    for (dx,dy) in [(0,0),(1,0),(0,1),(1,1)]: px[kx+dx,ky+dy]=hx('#472816')
+    px[kx-1,ky]=hx('#593320'); px[kx+2,ky+1]=hx('#593320')
+rect(0,57,W,61,'#4A2816'); rect(0,57,W,58,'#7A4A2C'); rect(0,60,W,61,'#341C0F')
 # floor planks with grain + sheen
 for y in range(62,H):
     for x in range(W):
         row=(y-62)//7
-        c='#7B4F33' if row%2 else '#734A2F'
-        if (x*3+row*11)%29<2 and (y-62)%7 in (3,4): c='#6A432A'
-        if (y-62)%7==1 and 30<x<90 and (x+row)%3: c='#84573A' if row%2 else '#7C5236'
-        if (y-62)%7==0 or (x+row*17)%38==0: c='#5A3822'
+        c='#774B30' if row%2 else '#6F452C'
+        if (x*3+row*11)%29<2 and (y-62)%7 in (3,4): c='#6A3D24'
+        if (y-62)%7==1 and 30<x<90 and (x+row)%3: c='#7D5033' if row%2 else '#754A2F'
+        if (y-62)%7==0 or (x+row*17)%38==0: c='#4F2C19'
         px[x,y]=hx(c)
-rect(0,61,W,63,'#3E2616')
+rect(0,61,W,63,'#341C0F')
 # window with mountains, grained frame, sill
 rect(8,8,42,42,'#3A2416')
 for y in range(10,40):
@@ -71,7 +71,7 @@ if TIME=='day':
             if (x-36)**2+(y-13)**2<=5: px[x,y]=hx('#FFF2A8')
 rect(24,10,26,40,'#4A2E1C'); rect(10,24,40,26,'#4A2E1C')
 rect(8,8,42,10,'#5A3822'); rect(8,8,10,42,'#523320'); rect(40,8,42,42,'#3A2416')
-rect(6,42,44,45,'#9E6C45'); rect(6,42,44,43,'#B47C50'); rect(6,44,44,45,'#5E3A22')
+rect(6,42,44,45,'#9E6A42'); rect(6,42,44,43,'#BE8553'); rect(6,44,44,45,'#4A2815')
 # curtains with folds + rod
 for side in (0,1):
     for y in range(6,46):
@@ -79,19 +79,19 @@ for side in (0,1):
         for k in range(w):
             x=(5+k) if side==0 else (44-k)
             f=k%4
-            c=['#C9AE84','#E2C9A2','#EDD8B4','#D8BE94'][f]
-            if y>40: c=['#BFA478','#D8BE94','#E2C9A2','#CDB48A'][f]
+            c=['#BC9866','#D9BB8B','#E6CDA0','#CBA876'][f]
+            if y>40: c=['#A57C4A','#C39B62','#D4AE76','#B48A54'][f]
             px[x,y]=hx(c)
     tx=13 if side==0 else 37
     if CURT=='open': rect(tx-1,24,tx+1,26,'#B85C4C')
 rect(3,4,47,6,'#3A2416'); rect(3,4,47,5,'#5A3822'); rect(2,3,4,7,'#C9A04A'); rect(46,3,48,7,'#C9A04A')
 # fish stand
-rect(11,49,39,50,'#B47C50'); rect(11,50,39,52,'#9E6C45'); rect(11,52,39,53,'#5E3A22')   # top
-rect(13,53,37,60,'#9A6842')
-rect(14,54,24,59,'#8A5A38'); rect(26,54,36,59,'#8A5A38')                                 # two doors
-rect(14,54,24,55,'#6A4228'); rect(26,54,36,55,'#6A4228')
+rect(11,49,39,50,'#BE8553'); rect(11,50,39,52,'#9E6A42'); rect(11,52,39,53,'#4A2815')   # top
+rect(13,53,37,60,'#925B36')
+rect(14,54,24,59,'#7F4F2F'); rect(26,54,36,59,'#7F4F2F')                                 # two doors
+rect(14,54,24,55,'#5C331B'); rect(26,54,36,55,'#5C331B'); rect(24,53,26,60,'#5C331B')
 px[23,56]=hx('#E8C27A'); px[27,56]=hx('#E8C27A')                                         # knobs
-rect(13,60,37,62,'#5A3822'); rect(14,62,16,64,'#3A2416'); rect(34,62,36,64,'#3A2416')    # base + feet
+rect(13,60,37,62,'#462614'); rect(14,62,16,64,'#3A2416'); rect(34,62,36,64,'#3A2416')    # base + feet
 
 # bowl
 bx,by,r=25,39,11
@@ -100,10 +100,12 @@ for y in range(by-r,by+r+1):
         d=((x-bx)**2+(y-by)**2)**.5
         if y>by+r-2: continue
         if d<=r:
-            if r-1<d: px[x,y]=hx('#CFE6EE')
-            elif y<by-5: px[x,y]=hx('#B9D9E4')
-            else: px[x,y]=hx('#6FB2CC') if (x+y)%5 else hx('#86C2D6')
-rect(bx-r+3,by-r,bx+r-2,by-r+1,'#E6F3F6')
+            if r-1<d: px[x,y]=hx('#A9CFDA')
+            elif y<by-5: px[x,y]=hx('#9CC6D3')
+            else: px[x,y]=hx('#66ABC5' if y<by+3 else '#5BA0BC')
+rect(bx-r+3,by-r,bx+r-2,by-r+1,'#D2E8EC')
+rect(bx-r+1,by-5,bx+r,by-4,'#8CC6D6')
+for (hx_,hy_) in [(17,37),(17,38),(17,39),(18,35),(18,36),(18,40),(32,44),(32,45),(31,46)]: px[hx_,hy_]=hx('#B8DEE6' if hx_<25 else '#6DB3CA')
 for y in range(by+4,by+10): px[bx-5,y]=hx('#4E9A5A')
 for y in range(by+6,by+10): px[bx-4,y]=hx('#3E8A4A')
 fsm=['..ooo..oo','.oOOOo.oT','oWKOOOoTo','oOOOOOOo.','.oOOOo.oT','..ooo..oo']
@@ -118,18 +120,18 @@ rect(92,12,111,27,'#2C1A10')
 rect(93,13,110,26,'#C08A4E'); rect(93,13,110,14,'#E0AE6C'); rect(93,13,94,26,'#D69E5C')   # bevel light
 rect(93,25,110,26,'#8A5A30'); rect(109,13,110,26,'#9A6638')                                # bevel dark
 rect(95,15,108,24,'#7A4E2C')
-rect(96,16,107,23,'#F6E7CC')
+rect(96,16,107,23,'#EDD5A8')
 heart=['.oo.oo.','oPPoPPo','oPPPPPo','.oPPPo.','..oPo..']
 draw(heart,{'o':'#7A2440','P':'#F07A8E'},98,17); px[97,17]=hx('#FFE27A'); px[106,21]=hx('#FFE27A')
 # desk: thick top with edge, drawer + knob, shaded legs, grain
-rect(47,43,83,44,'#B47C50')            # top highlight
-rect(47,44,83,47,'#9E6C45')            # top
-rect(47,47,83,48,'#5E3A22')            # top shadow edge
+rect(47,43,83,44,'#BE8553')
+rect(47,44,83,47,'#9E6A42')
+rect(47,47,83,48,'#4A2815')
 for x in (52,61,73): px[x,45]=hx('#8A5A38')
-rect(52,48,78,53,'#8A5A38'); rect(52,48,78,49,'#6A4228'); rect(52,52,78,53,'#6A4228')   # drawer
+rect(52,48,78,53,'#7F4F2F'); rect(52,48,78,49,'#5C331B'); rect(52,52,78,53,'#4A2815')   # drawer
 rect(64,50,66,51,'#E8C27A')            # knob
 for (x0,x1) in ((49,52),(78,81)):
-    rect(x0,48,x1,66,'#7A4E32'); rect(x0,48,x0+1,66,'#8E5E3C'); rect(x1-1,48,x1,66,'#5A3822'); rect(x0,65,x1,66,'#4A2D1C')
+    rect(x0,48,x1,66,'#784A2C'); rect(x0,48,x0+1,66,'#946139'); rect(x1-1,48,x1,66,'#462614'); rect(x0,65,x1,66,'#4A2D1C')
 # sketchbook + pencil + mug on desk
 rect(67,41,77,43,'#F4EBDC'); rect(67,42,77,43,'#D8CBB4'); rect(72,41,73,43,'#B8A890')
 rect(68,40,76,41,'#E8B04A'); px[67,40]=hx('#F2D2A6'); px[76,40]=hx('#3A2416')
@@ -147,18 +149,21 @@ for x in range(53,65):
 rect(57,24,61,25,'#C08A3E')
 # 墙上的小木架。
 # 架上的罐子和绿植能拿起来挪，单独画在 props.py，由程序实时画出来。
-rect(69,31,89,32,'#A8744A'); rect(69,32,89,33,'#946642'); rect(69,33,89,34,'#5E3A22')     # 木板分受光，本色和底下暗三层。
+rect(69,31,89,32,'#C08350'); rect(69,32,89,33,'#946139'); rect(69,33,89,34,'#462614')     # 木板分受光，本色和底下暗三层。
 for bx_, d_ in ((71, 1), (86, -1)):                                                        # 两个三角托架，底下带一点淡影子。
     rect(bx_,34,bx_+1,36,'#704630'); px[bx_+d_,34]=hx('#704630'); px[bx_,36]=hx('#553420')
-# rug: round braided rug, cream & pink rings
+# rug
 nx,ny=62,80
-ring=['#B08A6A','#EBD9BC','#E8B4B0','#EBD9BC','#E8B4B0','#F3E6D0']
-for y in range(ny-8,ny+8):
-    for x in range(nx-19,nx+20):
-        e=(((x-nx)/18.5)**2+((y-ny)/6.8)**2)**.5
-        if e<=1:
-            k=0 if e>0.93 else 1 if e>0.75 else 2 if e>0.58 else 3 if e>0.40 else 4 if e>0.22 else 5
-            px[x,y]=hx(ring[k])
+def _el(rx,ry): return {(x,y) for y in range(ny-8,ny+9) for x in range(nx-20,nx+21) if ((x-nx)/rx)**2+((y-ny)/ry)**2<=1}
+def _rim(m): return {(x,y) for (x,y) in m if not {(x+1,y),(x-1,y),(x,y+1),(x,y-1)}<=m}
+m0=_el(18.6,6.6)
+# 底下垫一格，当厚度
+for (x,y) in m0:
+    if (x,y+1) not in m0: px[x,y+1]=hx('#54301F')
+for (x,y) in m0: px[x,y]=hx('#E6CDA2')
+for (rx,ry,c) in ((14.6,4.7,'#D99C8E'),(12.4,3.7,'#E6CDA2'),(8.6,2.4,'#D99C8E'),(6.4,1.4,'#EDD8B0')):
+    for (x,y) in _el(rx,ry): px[x,y]=hx(c)
+for (x,y) in _rim(m0): px[x,y]=hx('#A8604F')
 # nest under the frame: canopy + simple basket, sitting on the floor line
 cx=101.5
 # canopy fabric falling from a small hoop (drawn first, basket in front)
@@ -171,18 +176,18 @@ for y in range(34,62):
         d=abs(x-cx)
         if d<inner: continue
         f=(int(d)+y//6)%3
-        c=['#EFD9C0','#E4C8AA','#F6E6D2'][f]
-        if d>=half-0.5: c='#C9AA88'
+        c=['#E2BE94','#CFA67A','#EBCDA4'][f]
+        if d>=half-0.5: c='#A97E54'
         px[x,y]=hx(c)
 # dark inside of the canopy opening
 for y in range(42,58):
     t=(y-34)/27; inner=int(t*9)
     for x in range(int(cx)-inner+1,int(cx)+inner):
-        px[x,y]=hx('#4A2E1E')
+        px[x,y]=hx('#3A2014')
 # cushion
 for y in range(50,56):
     for x in range(90,114):
-        if ((x-cx)/11)**2+((y-56)/5)**2<=1: px[x,y]=hx('#F3E6D0' if y>51 else '#FBF3E4')
+        if ((x-cx)/11)**2+((y-56)/5)**2<=1: px[x,y]=hx('#E6CDA4' if y>51 else '#EFDAB4')
 # basket: few calm bands
 for y in range(54,65):
     for x in range(88,116):
@@ -190,13 +195,14 @@ for y in range(54,65):
         if e>1: continue
         top=54+round(e*1.2); bot=64-round(e*1.5)
         if y<top or y>bot: continue
-        if y<=top+1: c='#C8966A' if y==top else '#A87A4E'
-        else: c='#9A6A3E' if ((y-top-2)//3)%2==0 else '#8A5C34'
+        if y<=top+1: c='#CE955C' if y==top else '#A87040'
+        else: c='#965F33' if ((y-top-2)//3)%2==0 else '#814E29'
+        if y==bot: c='#56311A'
         px[x,y]=hx(c)
 # blanket
 for x in range(94,106):
     d=3+((x-94)%5==0)
-    for k in range(d): px[x,54+k]=hx('#E8B4B0' if k<d-1 else '#C98C88')
+    for k in range(d): px[x,54+k]=hx('#DB8F84' if k<d-1 else '#B5675F')
 # crow on floor
 draw(crow+['......N..N......'],cc,30+56,47,flip=False) if False else None
 crowrows=crow+['......N..N......']
@@ -206,7 +212,7 @@ def shade(x0,x1,y0,y1,k=0.7):
     for y in range(y0,y1):
         for x in range(x0,x1):
             c=px[x,y]; px[x,y]=tuple(int(v*k) for v in c)
-shade(10,40,63,66,0.72); shade(48,83,64,67,0.82); shade(48,53,66,67,0.6); shade(77,82,66,67,0.6); shade(87,117,65,67,0.72)
+shade(10,40,63,66,0.62); shade(48,83,64,67,0.75); shade(46,84,48,49,0.8); shade(69,90,34,36,0.82); shade(91,113,27,29,0.78); shade(44,46,10,46,0.8); shade(48,53,66,67,0.6); shade(77,82,66,67,0.6); shade(87,117,65,67,0.62)
 # lamp glow
 base=img.copy().load()
 for y in range(H):
@@ -214,10 +220,10 @@ for y in range(H):
         d=((x-59)**2+(y-32)**2)**.5
         k=max(0,1-d/60)**1.6*0.55*(1 if LAMP=='on' else 0)
         r_,g_,b_=base[x,y]
-        px[x,y]=(min(255,int(r_+(255-r_)*k*0.55)),min(255,int(g_+(200-g_)*k*0.45)),min(255,int(b_+(110-b_)*k*0.25)))
+        f=[1+k*0.62,1+k*0.5,1+k*0.3]; q=[r_*f[0]+k*6,g_*f[1]+k*3,b_*f[2]]; z=min(1,250/max(q)) if max(q)>250 else 1; px[x,y]=tuple(int(v*z) for v in q)
 # ambient grade
 dark = TIME=='night' or (CURT=='closed' and TIME!='day')
-amb={'deep':(0.42,0.45,0.7),'dawn':(0.62,0.62,0.8),'morning':(1.02,0.98,0.96),'day':(1.08,1.06,1.02),'dusk':(1,1,1),'night':(0.5,0.54,0.78)}[TIME]
+amb={'deep':(0.42,0.45,0.7),'dawn':(0.62,0.62,0.8),'morning':(1.0,0.95,0.93),'day':(1.02,0.99,0.95),'dusk':(1,1,1),'night':(0.5,0.54,0.78)}[TIME]
 if TIME in ('night','deep') and LAMP=='off': amb=(0.3,0.33,0.52)
 if TIME=='dusk' and LAMP=='off': amb=(0.78,0.76,0.86)
 # 拉上窗帘后屋里暗一截。
@@ -239,5 +245,5 @@ if TIME=='day' and CURT=='open':
         for x in range(W):
             t=y-62
             if 14+t*1.1<=x<=40+t*1.6:
-                r_,g_,b_=P[x,y]; P[x,y]=(min(255,int(r_*1.18+12)),min(255,int(g_*1.14+8)),min(255,int(b_*1.04)))
+                r_,g_,b_=P[x,y]; P[x,y]=(min(255,int(r_*1.18)),min(255,int(g_*1.12)),min(255,int(b_*1.0)))
 img.resize((W*6,H*6),Image.NEAREST).save(OUT)

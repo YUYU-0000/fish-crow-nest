@@ -54,8 +54,8 @@
       'mmmmmmmmmmvLDDDDDDDDDD',
     ],
     pal: {
-      h: '#633D24', m: '#805233', v: '#5A3620',
-      H: '#6E452A', D: '#8E5E3B', L: '#A6724A',
+      h: '#5C331B', m: '#7F4F2F', v: '#5C331B',
+      H: '#6A4026', D: '#8A5533', L: '#A06B43',
       P: '#F0CE86', Q: '#C9994A',
     },
   };
@@ -69,7 +69,7 @@
     ],
     pal: {
       t: '#27140B', b: '#3B2114', s: '#51311E', d: '#2E190E',
-      H: '#6E452A', D: '#8E5E3B', L: '#A6724A',
+      H: '#6A4026', D: '#8A5533', L: '#A06B43',
       P: '#F0CE86', Q: '#C9994A',
       F: '#F6E7D2', E: '#DFCBAF', W: '#F07A8E',
       Y: '#FFCF4A', G: '#FFF4C2', y: '#D69B32',
@@ -247,8 +247,8 @@
 
   // 屋里的明暗，按房间同款灯光给小物件逐格上色。
   const AMB = {
-    deep: [0.42, 0.45, 0.7], dawn: [0.62, 0.62, 0.8], morning: [1.02, 0.98, 0.96],
-    day: [1.08, 1.06, 1.02], dusk: [1, 1, 1], night: [0.5, 0.54, 0.78],
+    deep: [0.42, 0.45, 0.7], dawn: [0.62, 0.62, 0.8], morning: [1, 0.95, 0.93],
+    day: [1.02, 0.99, 0.95], dusk: [1, 1, 1], night: [0.5, 0.54, 0.78],
   };
   const LAMP_POS = { x: 59, y: 32 };
 
@@ -257,9 +257,14 @@
     const d = Math.hypot(x - LAMP_POS.x, y - LAMP_POS.y);
     if (lamp === 'on') {
       const k = Math.max(0, 1 - d / 60) ** 1.6 * 0.55;
-      r = Math.min(255, Math.floor(r + (255 - r) * k * 0.55));
-      g = Math.min(255, Math.floor(g + (200 - g) * k * 0.45));
-      b = Math.min(255, Math.floor(b + (110 - b) * k * 0.25));
+      r = r * (1 + k * 0.62) + k * 6;
+      g = g * (1 + k * 0.5) + k * 3;
+      b *= 1 + k * 0.3;
+      const top = Math.max(r, g, b);
+      const cap = top > 250 ? 250 / top : 1;
+      r = Math.floor(r * cap);
+      g = Math.floor(g * cap);
+      b = Math.floor(b * cap);
     }
     let amb = AMB[time];
     if ((time === 'night' || time === 'deep') && lamp === 'off') amb = [0.3, 0.33, 0.52];
@@ -274,9 +279,8 @@
     if (time === 'day' && curt === 'open' && y >= 62) {
       const t = y - 62;
       if (14 + t * 1.1 <= x && x <= 40 + t * 1.6) {
-        r = Math.min(255, Math.floor(r * 1.18 + 12));
-        g = Math.min(255, Math.floor(g * 1.14 + 8));
-        b = Math.min(255, Math.floor(b * 1.04));
+        r = Math.min(255, Math.floor(r * 1.18));
+        g = Math.min(255, Math.floor(g * 1.12));
       }
     }
     return [r, g, b];
