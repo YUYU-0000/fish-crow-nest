@@ -689,7 +689,7 @@
   meet.setCool = (sec) => { meet.coolUntil = Math.max(meet.coolUntil, Nest.clock + (sec ?? rnd(...COOL))); };
 
   meet.update = () => {
-    if (Nest.visitors?.isPrepping?.()) return;
+    if (Nest.visitors?.isPrepping?.() || Nest.roomShows?.isBusy?.() || Nest.roomShows?.hasPlacedSnack?.()) return;
     const c = Nest.crow, f = Nest.fish;
     if (Nest.life.sleepy(c) || Nest.life.sleepy(f) || Nest.alert.drowsy(c) || Nest.alert.drowsy(f)) return;
     if (hasPlace('bowl') && f.state === 'swim' && meet.rimFor !== f.swimId) {

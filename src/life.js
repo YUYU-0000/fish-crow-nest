@@ -352,7 +352,7 @@
   function canStartNap(c) {
     if (!c || bedtime(c) || c.napping || c.inBed()) return false;
     if (c.state !== 'idle' || c.pair || c.carrying || c.busy) return false;
-    if (Nest.eggs?.isPlaying?.() || Nest.updateLetter?.isActive?.() || Nest.visitors?.isPresent?.()) return false;
+    if (Nest.eggs?.isPlaying?.() || Nest.updateLetter?.isActive?.() || Nest.visitors?.isPresent?.() || Nest.roomShows?.isBusy?.() || Nest.roomShows?.hasPlacedSnack?.()) return false;
     if ((c.napCoolLeft || 0) > 0) return false;
     if (life.untilBed(c) <= 10) return false;
     const limit = NAP_LINE[c.name];
@@ -426,18 +426,58 @@
 
   // 发呆完按顺序挑一件事做。
   life.decide = (c) => {
-    if (Nest.visitors?.holdsCreature?.(c)) { c.wait = 1; return true; }
+    if (Nest.visitors?.holdsCreature?.(c) || Nest.roomShows?.holdsCreature?.(c)) { c.wait = 1; return true; }
     if (c.night.pulled) { c.night.pulled = false; Nest.wake.afterPull(c); return true; }
     if (life.sleepy(c)) {
       if (Nest.visitors?.isPresent?.() || Nest.visitors?.hasLeftoverEggs?.()) {
         if (Nest.visitors.requestBedtimeLeave() || Nest.visitors.isPresent()) { c.idle(1.5); return true; }
       }
+      if (!c.napping && !c.night.awake && Nest.roomShows?.tryBedFight?.(c, false)) return true;
       toBed(c); return true;
     }
     if (alert.drowsy(c)) { Nest.wake.decide(c); return true; }
-    if (canStartNap(c)) { c.goNap(); return true; }
+    if (canStartNap(c)) {
+      if (Nest.roomShows?.tryBedFight?.(c, true)) return true;
+      c.goNap();
+      return true;
+    }
+    if (Nest.roomShows?.hasPlacedSnack?.()) { c.wait = 0.5; return true; }
     return watchOver(c) || Nest.chores.daytime(c) || Nest.feed?.decide?.(c) || Nest.props.decide(c) || Nest.shineActs.decide(c) ||
       Nest.gramo?.decide?.(c) || Nest.acts.idleAction(c) || nestTime(c);
+  };
+
+  life.commitBedFightSleep = (isNap) => {
+    const m = noonMin();
+    Nest.room.sleepOrder = 'fishOuter';
+    Nest.room.nightOrder = 'fishOuter';
+    for (const c of Nest.creatures) {
+      c.clearActive(false);
+      c.pose = null;
+      c.act = null;
+      c.vx = c.vy = c.sq = c.sqv = c.wig = 0;
+      c.floorBed = false;
+      if (isNap) {
+        if (!c.napping) life.beginNap(c, Math.max((c.wake ?? 60) + 15, 82));
+      } else {
+        const p = planOf(c);
+        if (p.bed > m) p.bed = m;
+        c.napping = false;
+        c.napTarget = 0;
+        alert.reset(c);
+      }
+    }
+    Nest.crow.x = 19;
+    Nest.crow.y = 79;
+    Nest.crow.face = 1;
+    Nest.crow.sleepImg = 'crow_sit_soft';
+    Nest.crow.setState('sleep');
+    Nest.fish.x = 29;
+    Nest.fish.y = 81;
+    Nest.fish.face = -1;
+    Nest.fish.sleepImg = 'fish_shut';
+    Nest.fish.setState('sleep');
+    life.fellAsleep(Nest.crow);
+    life.fellAsleep(Nest.fish);
   };
 
   function toBed(c) {

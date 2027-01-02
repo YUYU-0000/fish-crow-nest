@@ -32,7 +32,7 @@
   ];
   const byId = (id) => items.find((p) => p.id === id);
   const cx = (p) => p.x + p.w / 2;
-  const free = (p) => ['shelf', 'desk', 'stand', 'floor'].includes(p.on);
+  const free = (p) => !p.showHidden && !p.showLocked && ['shelf', 'desk', 'stand', 'floor'].includes(p.on);
   const isLid = (p) => p.id.endsWith('_lid');
   const lidOf = (jar) => byId(LID[jar.id]);
   const jarOf = (lid) => byId(lid.id.replace('_lid', ''));
@@ -70,6 +70,7 @@
     for (const p of items) {
       p.vx = p.vy = p.slide = p.hop = p.lift = 0;
       p.by = null; p.bonk = null; p.onLand = null; p.parkedBy = null;
+      p.showHidden = false; p.showLocked = false;
       p.ox = p.ovx = p.oy = p.ovy = 0; p.ax = null;
       if (isLid(p)) {
         const jar = jarOf(p);
@@ -113,6 +114,8 @@
   function saveRoom(theme = Nest.room?.theme || 'home') {
     const fl = Nest.placeOf(theme).surf.floor;
     for (const p of items) {
+      p.showHidden = false;
+      p.showLocked = false;
       if (p.on === 'away') continue;
       if (p.on === 'carried' || p.on === 'held' || p.on === 'fall') {
         release(p);
@@ -339,7 +342,7 @@
 
   const looks = () => Nest.room.looks();
   function drawOne(ctx, p) {
-    if (p.on === 'jar' || p.on === 'away') return;
+    if (p.on === 'jar' || p.on === 'away' || p.showHidden) return;
     const ns = p.on === 'nest' ? nestSpot() : null;
     const x = ns ? ns.x : Math.round(p.x + p.ox);
     const y = ns ? ns.y - p.h : Math.round(p.y + p.oy - p.h - (p.hop > 0.05 ? 1 : 0));
@@ -351,7 +354,7 @@
     ctx.globalAlpha = 1;
   }
   api.drawOne = drawOne;
-  api.floorItems = () => items.filter((p) => p.on === 'floor');
+  api.floorItems = () => items.filter((p) => p.on === 'floor' && !p.showHidden);
   api.drawCarried = (ctx, who) => {
     for (const p of items) if (p.on === 'carried' && p.by === who) drawOne(ctx, p);
   };
@@ -431,6 +434,35 @@
   Nest.propsKit = kit;
 
   api.decide = (c) => (c === Nest.fish ? api.fishDecide(c) : api.crowDecide(c));
+  api.setShowState = (id, opts = {}) => {
+    const p = byId(id);
+    if (!p) return;
+    if ('hidden' in opts) p.showHidden = !!opts.hidden;
+    if ('locked' in opts) p.showLocked = !!opts.locked;
+  };
+  api.placeJarOnFloor = (id, x) => {
+    const p = byId(id);
+    if (!p) return;
+    const fl = surf().floor;
+    const lid = LID[p.id] ? lidOf(p) : null;
+    p.showHidden = false;
+    p.showLocked = false;
+    release(p);
+    still(p);
+    p.vx = p.vy = p.slide = p.hop = p.lift = 0;
+    p.bonk = null; p.onLand = null; p.parkedBy = null;
+    if (lid) {
+      release(lid);
+      still(lid);
+      lid.on = 'jar';
+      lid.vx = lid.vy = lid.slide = lid.hop = 0;
+    }
+    setOpen(p, false);
+    p.on = 'floor';
+    p.x = clamp(Math.round(x), fl.x0, fl.x1 - p.w);
+    p.y = fl.y;
+    save();
+  };
   api.saveRoom = saveRoom;
   api.loadRoom = loadRoom;
   api.items = items;

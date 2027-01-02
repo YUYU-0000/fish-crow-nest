@@ -54,13 +54,20 @@ window.Nest = {};
     'book_closed', 'book_half', 'book_open', 'quill', 'quill_down', 'quill_lie',
     'quill_s1', 'quill_s2', 'quill_s3',
     'bite_caramel_l', 'bite_caramel_ls', 'bite_caramel_r', 'bite_caramel_rs',
-    'bite_custard_l', 'bite_custard_ls',
+    'bite_custard_l', 'bite_custard_ls', 'bite_custard_r', 'bite_custard_rs',
     'bite_lemon1_l', 'bite_lemon1_ls', 'bite_lemon1_r', 'bite_lemon1_rs',
     'bite_lemon2_l', 'bite_lemon2_ls', 'bite_lemon2_r', 'bite_lemon2_rs',
     'bite_lemon3_l', 'bite_lemon3_r',
     'cake_00', 'cake_01', 'cake_02', 'cake_03', 'cake_04',
     'cake_05', 'cake_06', 'cake_07', 'cake_08', 'cake_09',
     'lemon_1l', 'lemon_1r', 'lemon_2',
+    'fish_curl1', 'fish_curl2',
+    'fog_00', 'fog_01', 'fog_02', 'fog_03', 'fog_04', 'fog_05', 'fog_06', 'fog_07',
+    'fog_08', 'fog_09', 'fog_10', 'fog_11', 'fog_12', 'fog_13', 'fog_14', 'fog_15',
+    'fog_16', 'fog_17', 'fog_18', 'fog_19', 'fog_20', 'fog_21', 'fog_22',
+    'lemon_1l_p', 'lemon_gulp', 'lemoncake_body_p',
+    'pudding_1n', 'pudding_2n', 'pudding_air', 'pudding_air1',
+    'pudding_air1_l', 'pudding_air1_r', 'pudding_air_l', 'pudding_air_r',
   ];
   for (const r of ROOMS) {
     if (r.thumb) NAMES.push(r.thumb);

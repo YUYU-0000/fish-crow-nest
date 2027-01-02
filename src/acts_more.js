@@ -595,7 +595,7 @@
 
   // 鼠标感知，区分在乌鸦面前逗和停在屋里发呆两条触发。
   function update(dt) {
-    if (Nest.visitors?.isPrepping?.()) return;
+    if (Nest.visitors?.isPrepping?.() || Nest.roomShows?.isBusy?.()) return;
     const c = Nest.crow;
     const h = Nest.hand;
     if (!h.inRoom || h.holding || h.pending || Nest.trinkets.getActive() || Nest.ui?.hasOpenPanel?.()) {

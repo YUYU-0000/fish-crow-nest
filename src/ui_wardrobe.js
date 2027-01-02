@@ -114,6 +114,33 @@
     stage.draw();
   }
 
+  function makePlaceBtn(entry) {
+    const inTent = Nest.room?.theme === 'tent';
+    const on = inTent && Nest.roomShows?.getPlacedSnack?.() === entry.id;
+    const btn = document.createElement('span');
+    btn.className = 'wPlaceBtn' + (on ? ' on' : '') + (!inTent ? ' off' : '');
+    btn.dataset.place = entry.id;
+    const cv = document.createElement('canvas');
+    cv.width = 5;
+    cv.height = 5;
+    drawRows(cv.getContext('2d'), ['..x..', '..x..', 'x.x.x', '.xxx.', '..x..'], { x: on ? '#ffcf4a' : '#f6e7d2' }, 0, 0);
+    btn.appendChild(cv);
+    const tipText = !inTent ? '去帐篷小屋才能摆进屋里。' : on ? '从地毯收起来。' : '摆进屋里。';
+    btn.addEventListener('mouseenter', (ev) => { ev.stopPropagation(); ui.setCustomTip(tipText); });
+    btn.addEventListener('mouseleave', (ev) => { ev.stopPropagation(); ui.clearCustomTip(tipText); });
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (Nest.room?.theme !== 'tent') {
+        ui.setCustomTip('去帐篷小屋才能摆进屋里。');
+        return;
+      }
+      const placed = Nest.roomShows?.toggleSnack?.(entry.id);
+      if (placed) ui.closePanels();
+      else renderGrid();
+    });
+    return btn;
+  }
+
   function renderGrid() {
     const isHat = curTab === 'hat';
     const all = isHat ? (Nest.HAT_LIST || []) : shows.tabItems(curTab);
@@ -167,6 +194,19 @@
         cell.dataset.item = entry.id;
         const cv = makeIconCanvas(entry);
         if (cv) cell.appendChild(cv);
+        if (entry.snack) {
+          cell.appendChild(makePlaceBtn(entry));
+          cell.oncontextmenu = (ev) => {
+            ev.preventDefault();
+            if (Nest.room?.theme !== 'tent') {
+              ui.setCustomTip('去帐篷小屋才能摆进屋里。');
+              return;
+            }
+            const placed = Nest.roomShows?.toggleSnack?.(entry.id);
+            if (placed) ui.closePanels();
+            else renderGrid();
+          };
+        }
         ui.bindTip(cell, `${entry.name}，${entry.desc}`);
         cell.onclick = () => onItemClick(entry, cell);
       }

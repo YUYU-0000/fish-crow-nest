@@ -343,7 +343,7 @@
   }
 
   function decide(c) {
-    if (!canListen(c) || listeners.size > 0) return false;
+    if (!canListen(c) || listeners.size > 0 || Nest.roomShows?.hasPlacedSnack?.()) return false;
     if (!('gramoListen' in Nest.force) && Nest.clock < listenCoolUntil) return false;
     if (!Nest.roll(0.08, 'gramoListen')) return false;
     return startListen(c);

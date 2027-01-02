@@ -594,6 +594,41 @@ html, body {
   image-rendering: pixelated;
   pointer-events: none;
 }
+.wPlaceBtn {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 11px;
+  height: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--wood);
+  border: 1px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+  cursor: pointer;
+}
+.wPlaceBtn:hover {
+  background: var(--hi);
+  border-color: var(--gold);
+}
+.wPlaceBtn.on {
+  background: var(--hi);
+  border-color: var(--gold);
+  box-shadow: inset 1px 1px 0 #9f7932;
+}
+.wPlaceBtn.off {
+  opacity: 0.45;
+  cursor: default;
+}
+.wPlaceBtn.off:hover {
+  background: var(--wood);
+  border-color: var(--line);
+}
+.wPlaceBtn canvas {
+  width: 5px;
+  height: 5px;
+}
 .wPager {
   display: flex;
   align-items: center;
