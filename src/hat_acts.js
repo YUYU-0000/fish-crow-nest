@@ -51,127 +51,13 @@
   }
   Nest.onDrop(onDrop);
 
-  // 一，戴上反应，松手后帽子落下，乌鸦甩头叹气再脸红，小鱼缩一下开心蹦两下。
-  function wearReact(who, hatId, opts = {}) {
-    if (airHat && airHat.kind === 'drop' && airHat.owner === who && airHat.hatId === hatId) return;
-    const prevHat = Nest.hats.get(who);
-    if (prevHat === hatId) {
-      who.sqv += 2;
-      return;
-    }
-    clearOwnedAir(who, false);
-    if (!who.isFree()) {
-      Nest.hats.set(who, hatId);
-      who.sqv += 2.5;
-      Nest.fx.heart(who.x - 2, who.y - who.img.height - 8);
-      return;
-    }
-    const lift0 = who.state === 'hop' ? Math.round(who.hopLift()) : 0;
-    who.task++;
-    who.then = null;
-    who.busy = null;
-    who.pair = null;
-
-    const isCrow = who === Nest.crow;
-    const baseY = isCrow ? who.floor - 19 : who.floor - 16;
-    const dropY = opts && typeof opts.dropY === 'number' ? opts.dropY : null;
-    const startY = dropY !== null ? Math.min(baseY - 14, Math.max(2, Math.round(dropY - 3))) : baseY - 14;
-    const dropDist = Math.max(14, baseY - startY);
-    const dropDur = clamp(0.4 + (dropDist - 14) / 80, 0.4, 0.85);
-    const flip = who.face !== who.nativeFace;
-    who.hat = null;
-    who.hatTilt = false;
-    const drop = {
-      kind: 'drop',
-      hatId,
-      variant: isCrow ? 'crowAir' : 'fishAir',
-      owner: who,
-      restoreOnDrop: who,
-      x: who.x - 8,
-      y: startY,
-      flip,
-    };
-    airHat = drop;
-
-    const landHat = (w) => {
-      if (airHat !== drop) return;
-      airHat = null;
-      Nest.hats.set(w, hatId);
-    };
-
-    if (isCrow) {
-      seq(who, [
-        {
-          d: dropDur, img: 'crow',
-          tick: (t, dt, w) => {
-            w.pose.dy = lift0 ? -Math.round(lift0 * Math.max(0, 1 - t / 0.14)) : 0;
-            if (!airHat) return;
-            const k = clamp(t / dropDur, 0, 1);
-            const d = Math.round((1 - k * k) * dropDist);
-            airHat.x = w.x - 8;
-            airHat.y = w.floor - 19 - d;
-            airHat.flip = w.face !== w.nativeFace;
-          },
-        },
-        { d: 0.2, img: 'crow_shut', dy: 1, on: landHat },
-        { d: 0.2, img: 'crow', dy: 0 },
-        { d: 0.1, img: 'crow_shut' },
-        { d: 0.1, img: 'crow' },
-        {
-          d: 0.7, img: 'crow_shut',
-          tick: (t, dt, w) => { w.wig = Math.floor(t / 0.1) % 2 === 0 ? 1 : -1; },
-        },
-        {
-          d: 0.6, img: 'crow',
-          on: (w) => { w.wig = 0; Nest.fx.sigh(w.x + w.face * 9, w.y - 12, w.face); },
-        },
-        { d: 1.1, img: 'crow', blush: true },
-      ], floorPose, (w) => { w.wig = 0; w.idle(); });
-    } else {
-      seq(who, [
-        {
-          d: dropDur, img: 'fish',
-          tick: (t, dt, w) => {
-            w.pose.dy = lift0 ? -Math.round(lift0 * Math.max(0, 1 - t / 0.14)) : 0;
-            if (!airHat) return;
-            const k = clamp(t / dropDur, 0, 1);
-            const d = Math.round((1 - k * k) * dropDist);
-            airHat.x = w.x - 8;
-            airHat.y = w.floor - 16 - d;
-            airHat.flip = w.face !== w.nativeFace;
-          },
-        },
-        { d: 0.4, img: 'fish_push', dy: 1, on: landHat },
-        {
-          d: 0.35, img: 'fish_happy',
-          tick: (t, dt, w) => { w.pose.dy = -Math.round(Math.sin(clamp(t / 0.35, 0, 1) * Math.PI) * 5); },
-        },
-        {
-          d: 0.3, img: 'fish_happy',
-          tick: (t, dt, w) => { w.pose.dy = -Math.round(Math.sin(clamp(t / 0.3, 0, 1) * Math.PI) * 3); },
-        },
-        {
-          d: 1.75, img: 'fish_happy', dy: 0,
-          on: (w) => Nest.fx.heart(w.x - 2, w.y - 20),
-        },
-      ], floorPose, back);
-    }
-  }
-
-  function equip(who, hatId, opts = {}) {
-    if (!who || !hatId || !Nest.HATS[hatId]) return;
-    const isNew = Nest.hats.get(who) !== hatId;
-    wearReact(who, hatId, opts);
-    if (isNew) Nest.wardrobe?.playAnim?.(who, 'wear', hatId, opts?.stageDropDy);
-  }
-
-  function unequip(who) {
-    if (!who) return;
-    const had = !!Nest.hats.get(who);
-    clearOwnedAir(who, false);
-    Nest.hats.set(who, null);
-    who.sqv += 1.5;
-    if (had) Nest.wardrobe?.playAnim?.(who, 'remove');
+  function setPair(hatId) {
+    const next = hatId && Nest.HATS[hatId] ? hatId : null;
+    airHat = null;
+    Nest.hats.set(Nest.crow, next, { save: false });
+    Nest.hats.set(Nest.fish, next, { save: true });
+    if (Nest.crow) Nest.crow.sqv += 2;
+    if (Nest.fish) Nest.fish.sqv += 2;
   }
 
   // 二，扶帽子，小鱼戴帽时乌鸦走近碰正歪掉的帽子后脸红走开。
@@ -600,7 +486,7 @@
   };
 
   Nest.hatActs = {
-    equip, unequip, onDrop, update, drawBack, drawFront,
-    demo: { wearReact, hatAdjust, hatSlip, hatBoop, santaSock },
+    setPair, onDrop, update, drawBack, drawFront,
+    demo: { hatAdjust, hatSlip, hatBoop, santaSock },
   };
 })();

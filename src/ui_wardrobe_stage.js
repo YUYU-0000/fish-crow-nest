@@ -4,7 +4,6 @@
   const SW = 46, SH = 31;
 
   const panel = document.getElementById('wardrobe');
-  const stageBox = document.getElementById('wStageBox');
   const stageCvs = document.getElementById('wStage');
   const sctx = stageCvs.getContext('2d');
   sctx.imageSmoothingEnabled = false;
@@ -20,8 +19,6 @@
   const easeOff = { crow: null, fish: null };
   const mote1 = { dx: 0, dy: 0 };
   let lastStageClock = 0;
-  let dragFrom = null;
-  let hoverTarget = null;
   let pointerHover = null;
   let nextIdleAt = null;
   let lastIdle = null;
@@ -32,7 +29,6 @@
     { x: 28, y: 8, ph: 2.1, col: '#FFECAF' },
     { x: 23, y: 11, ph: 4.0, col: '#FFF8D7' },
   ];
-  const SIGH_ROWS = ['.oo.', 'oooo', '.oo.'];
 
   // 预渲染红丝绒聚光舞台底图，与两只共用同一套像素格。
   const stageBg = document.createElement('canvas');
@@ -118,7 +114,7 @@
     if (o && (o.dx || o.dy)) easeOff[name] = { dx: o.dx, dy: o.dy, t: 0, dur: 0.16 };
   }
 
-  function playAnim(who, kind, hatId = null, dropDy = -6) {
+  function playAnim(who, kind) {
     if (!who) return;
     if (itemShow) {
       itemShow = null;
@@ -143,18 +139,14 @@
       }
     }
     let dur = 1.6;
-    if (kind === 'wear') dur = isCrow ? 2.9 : 2.7;
-    else if (kind === 'remove') dur = 0.75;
-    else if (kind === 'poke') dur = isCrow ? 2.0 : 2.35;
+    if (kind === 'poke') dur = isCrow ? 2.0 : 2.35;
     else if (kind === 'greet') dur = isCrow ? 2.7 : 3.4;
     else if (kind === 'nudge') dur = 3.4;
     else if (kind === 'peek') dur = 3.8;
     else if (kind === 'chase') dur = 3.6;
 
-    const clampedDrop = clamp(Math.round(typeof dropDy === 'number' ? dropDy : -6), -12, -6);
-    stageAnim[who.name] = { kind, hatId, dropDy: clampedDrop, start: Nest.clock || 0, dur, landed: false, bounce2: false };
+    stageAnim[who.name] = { kind, start: Nest.clock || 0, dur, landed: false, bounce2: false };
     if (kind === 'poke') kickSpring(who, isCrow ? 0.24 : -0.14, 0);
-    else if (kind === 'remove') kickSpring(who, -0.16, 2.2);
     else if (kind === 'greet' && !isCrow) kickSpring(who, 0.14, 0);
   }
 
@@ -208,6 +200,27 @@
     return playShow(itemId);
   }
 
+  function triggerHat(req) {
+    const now = Nest.clock || 0;
+    const trans = Nest.wardrobeTrans;
+    const hatMod = Nest.wardrobeHat;
+    if (!hatMod || !req) return false;
+    const oldSnap = { crow: req.oldCrowHat || null, fish: req.oldFishHat || null };
+    if (itemShow && itemShow.kind === 'switch') {
+      itemShow.setNext(null, now - itemShow.start, req);
+      return true;
+    }
+    if (itemShow && !itemShow.kind && trans) {
+      const snap = itemShow.snapshot ? itemShow.snapshot(now - itemShow.start) : null;
+      if (snap && snap.hasProp && !snap.inEnding) {
+        trailFx = null;
+        return startBuilt(trans.createSwitchShow(snap, null, { hatReq: req, overrideHats: oldSnap }), 0);
+      }
+    }
+    trailFx = null;
+    return startBuilt(hatMod.createHatAction(req), 0);
+  }
+
   function cancelItem(itemId) {
     const now = Nest.clock || 0;
     const trans = Nest.wardrobeTrans;
@@ -251,14 +264,12 @@
     lastOff.fish.dx = lastOff.fish.dy = 0;
     easeOff.crow = easeOff.fish = null;
     mote1.dx = mote1.dy = 0;
-    dragFrom = null;
-    hoverTarget = null;
     pointerHover = null;
     nextIdleAt = null;
   }
 
   function tickIdle(now) {
-    if (itemShow || stageAnim.crow || stageAnim.fish || dragFrom || hoverTarget || pointerHover) { nextIdleAt = null; return; }
+    if (itemShow || stageAnim.crow || stageAnim.fish || pointerHover) { nextIdleAt = null; return; }
     if (nextIdleAt === null) { nextIdleAt = now + 5 + Math.random() * 3; return; }
     if (now < nextIdleAt) return;
     const pool = IDLE_ACTS.filter((k) => k !== lastIdle);
@@ -269,17 +280,10 @@
     playAnim(Nest.fish, kind);
   }
 
-  function clearStaleWear() {
-    for (const who of [Nest.crow, Nest.fish]) {
-      const a = who && stageAnim[who.name];
-      if (a && a.kind === 'wear' && Nest.hats.get(who) !== a.hatId) stageAnim[who.name] = null;
-    }
-  }
-
   function evalActor(who, now) {
     const isCrow = who === Nest.crow;
     let imgName = isCrow ? 'crow' : 'fish';
-    let dx = 0, dy = 0, flip = false, blush = false, heart = null, sigh = null, dropHat = null;
+    let dx = 0, dy = 0, flip = false, heart = null;
     const bubbles = [];
 
     const anim = stageAnim[who.name];
@@ -288,35 +292,6 @@
       const t = now - anim.start;
       if (t >= anim.dur) {
         stageAnim[who.name] = null;
-      } else if (anim.kind === 'wear') {
-        const startDy = anim.dropDy || -6;
-        if (t < 0.24) {
-          const k = t / 0.24;
-          dropHat = { hatId: anim.hatId, dy: Math.round((1 - k * k) * startDy) };
-        } else if (isCrow) {
-          if (!anim.landed) { anim.landed = true; kickSpring(who, 0.22, 0); }
-          if (t < 0.42) imgName = 'crow_shut';
-          else if (t < 0.68) imgName = t > 0.52 && t < 0.62 ? 'crow_shut' : 'crow';
-          else if (t < 1.35) { imgName = 'crow_shut'; dx = Math.floor((t - 0.68) / 0.09) % 2 === 0 ? 1 : -1; }
-          else if (t < 1.95) { const k = (t - 1.35) / 0.6; sigh = { x: 21 + Math.round(k * 3), y: 16 - Math.round(k * 2), a: 1 - k }; }
-          else blush = true;
-        } else {
-          if (!anim.landed) { anim.landed = true; kickSpring(who, 0.24, 0); }
-          if (t < 0.55) imgName = 'fish_push';
-          else if (t < 0.9) { imgName = 'fish_happy'; dy = -Math.round(Math.sin(((t - 0.55) / 0.35) * Math.PI) * 4); }
-          else if (t < 1.2) {
-            if (!anim.bounce2) { anim.bounce2 = true; kickSpring(who, 0.18, 0); }
-            imgName = 'fish_happy';
-            dy = -Math.round(Math.sin(((t - 0.9) / 0.3) * Math.PI) * 2);
-          } else {
-            imgName = 'fish_happy';
-            const k = Math.min(1, (t - 1.2) / 1.3);
-            heart = { x: 30, y: 10 - Math.round(k * 5), a: Math.max(0, 1 - Math.max(0, k - 0.45) / 0.55) };
-          }
-        }
-      } else if (anim.kind === 'remove') {
-        imgName = isCrow ? 'crow_puzzled' : 'fish_stunned';
-        if (t < 0.25) dy = -Math.round(Math.sin((t / 0.25) * Math.PI));
       } else if (anim.kind === 'greet') {
         if (isCrow) {
           // 谢幕时乌鸦理毛被打断，吓一小跳转回来，站直绷住，鞠一躬，抬起来偷偷脸红。
@@ -440,9 +415,6 @@
           }
         }
       }
-    } else if (hoverTarget === who) {
-      if (isCrow) imgName = 'crow_tilt';
-      else { imgName = 'fish_stunned'; dy = Math.floor(now * 6) % 2 === 0 ? -1 : 0; }
     } else {
       const period = isCrow ? 4.3 : 3.7;
       const phase = (now + (isCrow ? 0.6 : 2.1)) % period;
@@ -457,7 +429,7 @@
     }
     lastOff[who.name].dx = dx;
     lastOff[who.name].dy = dy;
-    return { imgName, dx, dy, flip, blush, heart, sigh, dropHat, bubbles };
+    return { imgName, dx, dy, flip, heart, bubbles };
   }
 
   function drawActor(who, baseX, baseBottom, now) {
@@ -477,28 +449,16 @@
     const drawLeft = Math.round(ax - ox * dw / im.width);
     const topY = Math.round(ay - dh);
 
-    if (hoverTarget === who) {
-      sctx.fillStyle = 'rgba(255, 207, 74, 0.36)';
-      sctx.fillRect(baseX + 2, baseBottom - 2, 12, 3);
-    }
-
     sctx.save();
     if (st.flip) {
       sctx.translate(Math.round(ax) * 2, 0);
       sctx.scale(-1, 1);
     }
     sctx.drawImage(Nest.squash(im, dw, dh, st.imgName), drawLeft, topY);
-    if (st.blush) {
-      sctx.fillStyle = '#F07A8E';
-      sctx.fillRect(Math.round(ax) + (isCrow ? 2 : -3), topY + 5, 1, 1);
-    }
     sctx.restore();
 
-    const wornHat = dragFrom === who ? null : Nest.hats.get(who);
-    if (st.dropHat) {
-      const airCv = Nest.hats.sprite(st.dropHat.hatId, isCrow ? 'crowAir' : 'fishAir');
-      if (airCv) sctx.drawImage(airCv, Math.round(ax) - 8, topY - 5 + st.dropHat.dy);
-    } else if (wornHat) {
+    const wornHat = Nest.hats.get(who);
+    if (wornHat) {
       Nest.hats.drawPose(sctx, who, wornHat, ax, topY, st.flip, st.imgName);
     }
     return st;
@@ -538,7 +498,9 @@
     lastOff[who.name].dx = S.pyRound(dx);
     lastOff[who.name].dy = S.pyRound(topY - (isCrow ? 13 : 17));
 
-    const wornHat = dragFrom === who ? null : Nest.hats.get(who);
+    if (itemShow && itemShow.hideAutoHat) return;
+    const ov = itemShow && itemShow.overrideHats;
+    const wornHat = ov ? ov[who.name] : Nest.hats.get(who);
     if (wornHat) {
       Nest.hats.drawPose(sctx, who, wornHat, S.pyRound(ax), topY, flip, imgName);
     }
@@ -546,11 +508,6 @@
 
   function drawActorFx(st) {
     if (!st) return;
-    if (st.sigh && st.sigh.a > 0) {
-      sctx.globalAlpha = st.sigh.a;
-      Nest.drawRows(sctx, SIGH_ROWS, { o: '#EEEEEE' }, st.sigh.x, st.sigh.y);
-      sctx.globalAlpha = 1;
-    }
     if (st.heart && st.heart.a > 0) {
       sctx.globalAlpha = st.heart.a;
       Nest.fx.miniHeart(sctx, st.heart.x, st.heart.y);
@@ -578,7 +535,9 @@
       if (itemShow.kind === 'switch' && itemShow.handoff) {
         const ho = itemShow.handoff();
         const prevStart = itemShow.start;
-        const next = Nest.wardrobeShows?.createShow?.(ho.nextId, { noIntroEmo: ho.noIntroEmo });
+        const next = ho.hatReq
+          ? Nest.wardrobeHat?.createHatAction?.(ho.hatReq)
+          : Nest.wardrobeShows?.createShow?.(ho.nextId, { noIntroEmo: ho.noIntroEmo });
         trailFx = ho.vanishFx ? { fx: ho.vanishFx, start: prevStart } : null;
         if (next) {
           startBuilt(next, ho.entryT || 0);
@@ -664,43 +623,20 @@
     return null;
   }
 
-  function hitDrop(clientX, clientY) {
-    const sr = stageCvs.getBoundingClientRect();
-    const br = stageBox.getBoundingClientRect();
-    if (clientX < br.left - 4 || clientX > br.right + 2 || clientY < br.top - 4 || clientY > br.bottom + 4) return null;
-    const nx = (clientX - sr.left) * SW / sr.width;
-    const ny = (clientY - sr.top) * SH / sr.height;
-    if (nx < 23) return { who: Nest.crow, dropDy: Math.min(-6, Math.round(ny - 10)) };
-    return { who: Nest.fish, dropDy: Math.min(-6, Math.round(ny - 13)) };
-  }
-
-  function hitHat(clientX, clientY) {
-    const pt = toCoords(clientX, clientY);
-    if (!pt) return null;
-    const [nx, ny] = pt;
-    const co = lastOff.crow, fo = lastOff.fish;
-    if (Nest.hats.get(Nest.crow) && nx >= 9 + co.dx && nx <= 20 + co.dx && ny >= 7 + co.dy && ny <= 15 + co.dy) return Nest.crow;
-    if (Nest.hats.get(Nest.fish) && nx >= 25 + fo.dx && nx <= 36 + fo.dx && ny >= 11 + fo.dy && ny <= 19 + fo.dy) return Nest.fish;
-    return null;
-  }
-
   Nest.wardrobeStage = {
     draw,
     playAnim,
     playShow,
     playCustom,
     triggerItem,
+    triggerHat,
     cancelItem,
     stopShow,
     currentShow: () => (itemShow ? itemShow.id : null),
     currentState: () => (itemShow ? { id: itemShow.id, kind: itemShow.kind || 'show', itemId: itemShow.itemId || null, nextId: itemShow.nextId || null } : null),
     reset,
-    clearStaleWear,
     syncClock: () => { lastStageClock = Nest.clock || 0; },
-    setDragState: (from, hover) => { dragFrom = from; hoverTarget = hover; },
     setPointerHover: (who) => { pointerHover = who || null; },
     hitCreature,
-    hitDrop,
-    hitHat,
   };
 })();

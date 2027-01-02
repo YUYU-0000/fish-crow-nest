@@ -506,8 +506,8 @@
     return true;
   }
 
-  function registerGroup(btn, panelList, onClose, allowOutside) {
-    groups.push({ btn, panels: panelList, allowOutside });
+  function registerGroup(btn, panelList, onClose) {
+    groups.push({ btn, panels: panelList });
     if (typeof onClose === 'function') closeHooks.push(onClose);
     for (const p of panelList) {
       panels.push(p);
@@ -519,12 +519,10 @@
     }
   }
 
-  // 点击面板外部收起当前弹窗，若面板允许点外部抓帽子则放行。
+  // 点击面板外部收起当前弹窗。
   window.addEventListener('pointerdown', (ev) => {
     const openPanel = panels.find((p) => !p.hidden);
     if (!openPanel || openPanel.contains(ev.target) || bar.contains(ev.target)) return;
-    const grp = groups.find((g) => g.panels.includes(openPanel));
-    if (grp && typeof grp.allowOutside === 'function' && grp.allowOutside(ev)) return;
     ev.stopPropagation();
     closePanels();
   }, true);

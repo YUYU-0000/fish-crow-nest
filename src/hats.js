@@ -204,28 +204,6 @@
     ctx.restore();
   }
 
-  // 只返回头顶帽子本体附近的抓握范围，避免点身体时误判成摘帽。
-  function headBox(who) {
-    if (!who || !who.hat || who.state === 'held') return null;
-    const b = who.box();
-    const cx = who.x + (who.name === 'crow' ? 1 : -1) * who.face * who.nativeFace;
-    return { x0: cx - 5, x1: cx + 5, y0: b.y0 - 7, y1: b.y0 + 1 };
-  }
-
-  function hitWorn(px, py) {
-    const list = Nest.creatures ? [...Nest.creatures].reverse() : [];
-    let best = null, bestD = Infinity;
-    for (const c of list) {
-      const box = headBox(c);
-      if (!box) continue;
-      if (px >= box.x0 && px <= box.x1 && py >= box.y0 && py <= box.y1) {
-        const d = Math.hypot((box.x0 + box.x1) / 2 - px, (box.y0 + box.y1) / 2 - py);
-        if (d < bestD) { best = c; bestD = d; }
-      }
-    }
-    return best;
-  }
-
   // 读写本地保存的帽子状态。
   const listeners = [];
 
@@ -275,6 +253,5 @@
   Nest.hats = {
     get, set, load, save, onChange,
     sprite, drawPose, drawOnBody, drawOnWalk, drawOnHop, drawOnHeld, drawAir,
-    headBox, hitWorn,
   };
 })();

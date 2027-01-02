@@ -51,7 +51,12 @@
     const sEnd = s0 + 0.95;
     const c0 = { img: 'crow', dx: 0, dy: 0, sq: 0, flip: false, ...(snap.c || {}) };
     const f0 = { img: 'fish', dx: 0, dy: 0, sq: 0, flip: false, ...(snap.f || {}) };
+    const initHats = opts.overrideHats
+      ? { crow: opts.overrideHats.crow || null, fish: opts.overrideHats.fish || null }
+      : { crow: Nest.hats.get(Nest.crow), fish: Nest.hats.get(Nest.fish) };
     let pendingId = nextId;
+    let pendingHat = opts.hatReq || null;
+    let overrideHats = opts.hatReq ? initHats : null;
     let glideStart = sLook;
     let glideC = c0.dx;
     let glideF = f0.dx;
@@ -59,15 +64,27 @@
     let lastFdx = f0.dx;
     let lookSeeded = false;
 
+    const resolveHatReq = (req) => {
+      if (!req) return null;
+      const target = req.action === 'off' ? null : req.hatId;
+      if (!target && !initHats.crow && !initHats.fish) return { action: 'none' };
+      if (!target) return { action: 'off', hatId: initHats.crow || initHats.fish || req.hatId, oldCrowHat: initHats.crow, oldFishHat: initHats.fish };
+      if (initHats.crow === target && initHats.fish === target) return { action: 'none' };
+      const hasOther = (initHats.crow && initHats.crow !== target) || (initHats.fish && initHats.fish !== target);
+      return { action: hasOther ? 'swap' : 'on', hatId: target, oldCrowHat: initHats.crow, oldFishHat: initHats.fish };
+    };
+
     const show = {
       id: 'switch',
       kind: 'switch',
       dur: sEnd,
       vanishFx,
+      get overrideHats() { return overrideHats; },
       get nextId() { return pendingId; },
-      setNext(id, nowS) {
-        if (!id || id === pendingId) return;
+      setNext(id, nowS, hatReq = null) {
         pendingId = id;
+        pendingHat = resolveHatReq(hatReq);
+        overrideHats = pendingHat ? initHats : null;
         if (nowS >= sLook) {
           glideStart = Math.min(nowS, sEnd - 0.08);
           glideC = lastCdx;
@@ -75,11 +92,12 @@
         }
       },
       handoff() {
+        if (pendingHat) return { hatReq: pendingHat.action === 'none' ? null : pendingHat, nextId: null, vanishFx };
         const entry = S.SHOW_ENTRY[pendingId] || { c: 0, f: 0, t: 0 };
         return { nextId: pendingId, entryT: entry.t, noIntroEmo: true, vanishFx };
       },
       render(ctx, s, drawActor) {
-        const entry = S.SHOW_ENTRY[pendingId] || { c: 0, f: 0, t: 0 };
+        const entry = pendingHat ? { c: 0, f: 0, t: 0 } : (S.SHOW_ENTRY[pendingId] || { c: 0, f: 0, t: 0 });
         const settle = s < 0.2 ? 1 - ez(s, 0, 0.2) : 0;
         const c = {
           img: s < s0 + 0.55 ? 'crow' : 'crow_tilt',

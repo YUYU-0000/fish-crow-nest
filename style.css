@@ -509,13 +509,6 @@ html, body {
   background: var(--hi);
   box-shadow: inset 1px 1px 0 #9f7932;
 }
-#wardrobe.dropReady #wRight {
-  outline: 1px solid var(--gold);
-  outline-offset: 1px;
-}
-#wardrobe.ghostFade {
-  opacity: 0.35;
-}
 .wBody {
   display: flex;
   align-items: stretch;
@@ -528,10 +521,6 @@ html, body {
   border: 2px solid var(--line);
   overflow: hidden;
   cursor: default;
-}
-.wStageBox.canGrab { cursor: grab; }
-.wStageBox.canDrop {
-  border-color: var(--gold);
 }
 #wStage {
   display: block;
@@ -564,15 +553,11 @@ html, body {
   box-shadow: inset 1px 1px 0 var(--hi);
   cursor: pointer;
 }
-.wSlot.hat { cursor: grab; }
 .wSlot:hover { background: var(--hi); }
 .wSlot.placed {
   background: var(--hi);
   border-color: var(--gold);
   box-shadow: inset 1px 1px 0 #9f7932;
-}
-.wSlot.worn {
-  box-shadow: inset 1px 1px 0 var(--gold), inset -1px -1px 0 var(--gold);
 }
 .wSlot.empty {
   background: #4b2e1e;
@@ -601,15 +586,6 @@ html, body {
   font-size: 10px;
   color: var(--dim);
 }
-#hatGhost {
-  position: absolute;
-  z-index: 40;
-  left: 0;
-  top: 0;
-  pointer-events: none;
-  image-rendering: pixelated;
-}
-#hatGhost[hidden] { display: none; }
 
 /* 左侧小苗健康状态面板，上下两张长卡分开展示小鱼和乌鸦的饱食和清醒条。 */
 #health {

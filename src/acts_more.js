@@ -584,7 +584,7 @@
   function update(dt) {
     const c = Nest.crow;
     const h = Nest.hand;
-    if (!h.inRoom || h.holding || h.pending || Nest.trinkets.getActive() || Nest.wardrobe?.isDragging?.() || Nest.ui?.hasOpenPanel?.()) {
+    if (!h.inRoom || h.holding || h.pending || Nest.trinkets.getActive() || Nest.ui?.hasOpenPanel?.()) {
       nearCrowT = 0;
       roomStillT = 0;
       return;

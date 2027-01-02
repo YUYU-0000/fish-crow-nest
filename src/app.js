@@ -99,7 +99,6 @@
       Nest.updateLetter.openLetter();
       return;
     }
-    if (Nest.wardrobe?.tryGrabFromRoom?.(ev, rx, ry)) return;
     handPointer = ev.pointerId;
     hand.down(rx, ry);
     try { cvs.setPointerCapture(ev.pointerId); } catch {}
