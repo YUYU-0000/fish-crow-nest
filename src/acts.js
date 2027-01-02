@@ -249,7 +249,7 @@
   };
 
   acts.nestPlay = (c) => {
-    if (!hasPlace('nest')) return;
+    if (!hasPlace('nest') || Nest.visitors?.nestOccupied?.()) return c.idle();
     const o = other(c);
     const opts = [];
     if (o.state === 'sit') opts.push(['squeeze', 3]);

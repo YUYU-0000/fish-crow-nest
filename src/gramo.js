@@ -238,7 +238,7 @@
 
   const handle = {
     hit(x, y) {
-      if (!visualPlaced || item.state !== 'rest' || Nest.visitors?.hidesGramo?.()) return false;
+      if (!visualPlaced || item.state !== 'rest' || Nest.visitors?.hidesGramo?.() || Nest.visitors?.locksGramo?.()) return false;
       return x >= item.x + 1 && x <= item.x + 19 && y >= item.y && y <= item.y + H;
     },
     center() {

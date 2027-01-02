@@ -123,7 +123,7 @@
     return { x: Math.round(ax) + (face > 0 ? -1 : -4), y: Math.round(topY) - 3 };
   }
 
-  // 上午 noonMin 在 1200..1439，life.untilBed 会返回 0，这里只在中午到凌晨三点段检查倒计时。
+  // 上午 noonMin 在 1200..1439，life.untilBed 会返回 0，只在中午到凌晨三点段检查倒计时。
   function nearBedtime() {
     if (!Nest.life || !Nest.creatures) return false;
     const noonM = (Nest.minutes() - 720 + 1440) % 1440;
@@ -236,9 +236,13 @@
       fadeOutLooseProp();
       if (clipName === 'parrot_leave_song') Nest.gramo?.setPlaying?.(false);
     }
+    if (clipName === 'ghost_hide') Nest.gramo?.setPlaying?.(false);
+    const cfg = vcfgOf(visitorId);
     const cf = clipFirstObj(clipName, isCrowName);
     const ff = clipFirstObj(clipName, isFishName);
-    const vf = clipFirstObj(clipName, (n) => isBodyOf(visitorId, n));
+    const vf = !cfg?.duo ? clipFirstObj(clipName, (n) => isBodyOf(visitorId, n)) : null;
+    const gf = cfg?.duo ? clipFirstObj(clipName, (n) => n.startsWith('ghostgirl')) : null;
+    const bf = cfg?.duo ? clipFirstObj(clipName, (n) => n.startsWith('ghostboy')) : null;
     const crowOnDesk = !!cf && cf[2] + cf[4] < 55;
     prep = {
       kind,
@@ -252,11 +256,15 @@
       fishTx: ff ? Math.round(ff[1] + ff[3] / 2) : Nest.fish.x,
       fishFace: ff ? (ff[5] ? 1 : -1) : 1,
       visTx: vf ? vf[1] : null,
+      girlTx: gf ? gf[1] : null,
+      girlTy: gf ? gf[2] : null,
+      boyTx: bf ? bf[1] : null,
+      boyTy: bf ? bf[2] : null,
       crowSent: false,
       crowDone: false,
       fishSent: false,
       fishDone: false,
-      visDone: !stay || vf === null,
+      visDone: !stay || (cfg?.duo ? (gf === null && bf === null) : vf === null),
       timeout: 18,
     };
     phase = 'prep';
@@ -294,6 +302,10 @@
       const alt = pickLeaveClip(visitorId);
       if (alt && alt !== clipName) clipName = alt;
     }
+    if (clipName === 'ghost_hide' && !opts?.forceGramo && !gramoReadyFor(cfg)) {
+      phase = 'stay';
+      return;
+    }
     const cdata = D().clips[clipName];
     if (!cdata) { phase = active ? 'stay' : 'idle'; return; }
     const pauses = kind === 'arrive' && !opts?.skipPauses ? (cfg.pauses || []).slice() : [];
@@ -302,7 +314,7 @@
       : cdata.frames.length - 1;
 
     if (clipName === 'parrot_arrive') parrotEgg = false;
-    if (clipName === 'parrot_leave_song') Nest.gramo?.setPlaying?.(false);
+    if (clipName === 'parrot_leave_song' || clipName === 'ghost_hide') Nest.gramo?.setPlaying?.(false);
 
     if (clipName === 'puffer_wait') {
       const peb = trinketById('gift_pebble');
@@ -367,12 +379,38 @@
     }
   }
 
-  function enterStay(visitorId, x, flip) {
+  function enterStay(visitorId, x, flip, extra = null) {
     const cfg = vcfgOf(visitorId);
     const [x0, x1] = cfg.stayRange;
-    const startX = Number.isFinite(x) ? clamp(Math.round(x), 30, 98) : Math.round((x0 + x1) / 2);
     active = visitorId;
     phase = 'stay';
+    if (cfg.duo) {
+      const gx = Number.isFinite(extra?.gx) ? clamp(Math.round(extra.gx), 36, 98) : 76;
+      const bx = Number.isFinite(extra?.bx) ? clamp(Math.round(extra.bx), 36, 98) : 88;
+      stay = {
+        id: visitorId,
+        x: gx,
+        y: cfg.girlY,
+        flip: 0,
+        t: 0,
+        mode: cfg.stayMode || 'float',
+        modeT: 0,
+        nextChange: rnd(2.2, 4.5),
+        girl: { x: gx, y: cfg.girlY, tx: null, hop: null },
+        boy: { x: bx, y: cfg.boyY, tx: null, hop: null, hopDelay: 0, shrinkT: 0 },
+        shutT: 0,
+        swapped: false,
+        nestNap: extra?.nestNap || null,
+      };
+      if (stay.nestNap) {
+        stay.girl.x = cfg.nestNap.girl.x;
+        stay.girl.y = cfg.nestNap.girl.y;
+        stay.boy.x = cfg.nestNap.boy.x;
+        stay.boy.y = cfg.nestNap.boy.y;
+      }
+      return;
+    }
+    const startX = Number.isFinite(x) ? clamp(Math.round(x), 30, 98) : Math.round((x0 + x1) / 2);
     stay = {
       id: visitorId,
       x: startX,
@@ -501,7 +539,6 @@
     clip = null;
 
     if (c.kind === 'arrive') {
-      const vf = findInFrame(lastFr, (n) => isBodyOf(c.visitorId, n));
       if (cfg.hasLeaf) hasLeaf = true;
       if (c.visitorId === 'parrot') {
         parrotDoneDay = todayKey();
@@ -510,7 +547,14 @@
       stayLeft = rnd(STAY_MIN, STAY_MAX);
       nextActLeft = rnd(ACT_MIN, ACT_MAX);
       doneActGroups = new Set();
-      enterStay(c.visitorId, vf ? vf[1] : 82, vf ? vf[5] : 1);
+      if (cfg.duo) {
+        const gf = findInFrame(lastFr, (n) => n.startsWith('ghostgirl'));
+        const bf = findInFrame(lastFr, (n) => n.startsWith('ghostboy'));
+        enterStay(c.visitorId, 76, 0, { gx: gf ? gf[1] : 76, bx: bf ? bf[1] : 88 });
+      } else {
+        const vf = findInFrame(lastFr, (n) => isBodyOf(c.visitorId, n));
+        enterStay(c.visitorId, vf ? vf[1] : 82, vf ? vf[5] : 1);
+      }
       releaseCreaturesAfterClip(lastFr);
       return;
     }
@@ -539,9 +583,17 @@
           looseProp = { img: wf[0], x: wf[1], y: wf[2], w: wf[3], h: wf[4], timer: rnd(4, 7), state: 'floor' };
         }
       }
-      const vf = findInFrame(lastFr, (n) => isBodyOf(c.visitorId, n));
       nextActLeft = rnd(ACT_MIN, ACT_MAX);
-      enterStay(c.visitorId, vf ? vf[1] : (stay ? stay.x : 80), vf ? vf[5] : 0);
+      if (cfg.duo && c.name === 'ghost_hide') {
+        enterStay(c.visitorId, 76, 0, { nestNap: { phase: 'sleep', t: 0, dur: rnd(20, 40), wantLeave: false } });
+      } else if (cfg.duo) {
+        const gf = findInFrame(lastFr, (n) => n.startsWith('ghostgirl'));
+        const bf = findInFrame(lastFr, (n) => n.startsWith('ghostboy'));
+        enterStay(c.visitorId, 76, 0, { gx: gf ? gf[1] : 76, bx: bf ? bf[1] : 88 });
+      } else {
+        const vf = findInFrame(lastFr, (n) => isBodyOf(c.visitorId, n));
+        enterStay(c.visitorId, vf ? vf[1] : (stay ? stay.x : 80), vf ? vf[5] : 0);
+      }
       releaseCreaturesAfterClip(lastFr);
       return;
     }
@@ -586,6 +638,7 @@
     const box = D().boxes[cfg.boxIdx];
     clip = null;
     active = null;
+    stay = null;
     hasLeaf = false;
     phase = 'retreat';
     retreat = {
@@ -618,23 +671,28 @@
     const fr = c.frames[Math.min(c.frame, c.frames.length - 1)];
     const cfg = vcfgOf(c.visitorId);
 
-    // 停顿浮起中或还没孵出变身时被打断，盒子客人退回盒里，窝蛋客人恢复原蛋。
+    // 停顿浮起中或还没孵出变身时被打断，盒子客人退回盒里，窝蛋客人恢复原蛋，双人客人没全出来一起收走。
     if (c.kind === 'arrive' && c.frame < cfg.arriveDoneFrame) {
       if (cfg.source === 'nestEgg') {
         clip = null;
         active = null;
+        stay = null;
         phase = 'idle';
         parrotEgg = true;
         releaseCreaturesAfterClip(fr, who);
         return;
       }
-      const itemObj = findInFrame(fr, (n) => isFloatOf(c.visitorId, n));
-      if (itemObj) {
-        startRetreat(c.visitorId, itemObj, who);
-        return;
+      const retreatMax = cfg.retreatUntilFrame ?? cfg.arriveDoneFrame;
+      if (c.frame < retreatMax) {
+        const itemObj = findInFrame(fr, (n) => isFloatOf(c.visitorId, n));
+        if (itemObj) {
+          startRetreat(c.visitorId, itemObj, who);
+          return;
+        }
       }
       clip = null;
       active = null;
+      stay = null;
       hasLeaf = false;
       phase = 'idle';
       releaseCreaturesAfterClip(fr, who);
@@ -671,7 +729,7 @@
       return;
     }
 
-    // 演到一半被打断：客人留在原地自己待着，石子和小花掉到地上不丢。
+    // 演到一半被打断：双人小幽灵成双收走或一起回 stay，单人留在原地自己待着，石子小花掉地上不丢。
     const peb = trinketById('gift_pebble');
     const flw = trinketById('gift_flower');
     const pf = findInFrame(fr, (n) => n === 'gift_pebble');
@@ -683,6 +741,16 @@
     if (flw && flw.state === 'visitor') {
       if (ff) Nest.trinkets.release(flw, 'fall', { x: ff[1] + 2, y: ff[2] + 4, vx: rnd(-12, 12), vy: -16 });
       else Nest.trinkets.release(flw, 'nest', { x: P().nest.trinketHome.x, y: P().nest.trinketHome.y });
+    }
+
+    if (cfg.duo) {
+      clip = null;
+      active = null;
+      stay = null;
+      phase = 'idle';
+      doneActGroups = new Set();
+      releaseCreaturesAfterClip(fr, who);
+      return;
     }
 
     if (c.kind === 'arrive') {
@@ -731,6 +799,10 @@
       const flw = trinketById('gift_flower');
       return !!peb && peb.state === 'nest' && !!flw && flw.state === 'nest';
     }
+    if (name === 'ghost_hide') {
+      const cfg = vcfgOf('ghost');
+      return Nest.hasPlace('nest') && gramoReadyFor(cfg) && !(Nest.creatures || []).some((c) => c.inNest());
+    }
     return true;
   }
 
@@ -777,7 +849,44 @@
     });
   }
 
-  // 每位客人自己待着的行为和画法按 id 分发，后面再加客人只添一条。
+  function startGhostEmerge(s, wantLeave = false) {
+    if (!s.nestNap || s.nestNap.phase === 'emerge') {
+      if (s.nestNap && wantLeave) s.nestNap.wantLeave = true;
+      return;
+    }
+    const cfg = vcfgOf('ghost');
+    s.nestNap = {
+      phase: 'emerge',
+      t: 0,
+      dur: 1.6,
+      wantLeave: !!wantLeave || !!s.nestNap.wantLeave,
+      g0x: cfg.nestNap.girl.x,
+      g0y: cfg.nestNap.girl.y,
+      b0x: cfg.nestNap.boy.x,
+      b0y: cfg.nestNap.boy.y,
+      g1x: 76,
+      g1y: cfg.girlY,
+      b1x: 88,
+      b1y: cfg.boyY,
+    };
+  }
+
+  function ghostDrawPos(s) {
+    const gFloat = s.nestNap ? 0 : Math.round(Math.sin(s.t * 2.2));
+    const bFloat = s.nestNap ? 0 : Math.round(Math.sin(s.t * 2.2 + 1.4));
+    const gHop = s.girl.hop ? -Math.round(Math.sin((s.girl.hop.t / s.girl.hop.dur) * Math.PI) * s.girl.hop.h) : 0;
+    const bHop = s.boy.hop ? -Math.round(Math.sin((s.boy.hop.t / s.boy.hop.dur) * Math.PI) * s.boy.hop.h) : 0;
+    const gImg = s.shutT > 0 ? 'ghostgirl_shut' : 'ghostgirl';
+    const bImg = s.boy.shrinkT > 0 ? 'ghostboy_1' : (s.shutT > 0 ? 'ghostboy_shut' : 'ghostboy');
+    const bxOff = s.boy.shrinkT > 0 ? 1 : 0;
+    const byOff = s.boy.shrinkT > 0 ? 1 : 0;
+    return {
+      girl: { img: gImg, x: Math.round(s.girl.x), y: Math.round(s.girl.y) + gFloat + gHop, w: 9, h: 12 },
+      boy: { img: bImg, x: Math.round(s.boy.x) + bxOff, y: Math.round(s.boy.y) + bFloat + bHop + byOff, w: s.boy.shrinkT > 0 ? 7 : 9, h: s.boy.shrinkT > 0 ? 8 : 10 },
+    };
+  }
+
+  // 每位客人自己待着的行为和画法按 id 分发。
   const STAY_BEHAVIORS = {
     puffer: {
       update(s, dt, x0, x1) {
@@ -1112,6 +1221,134 @@
         if (im) drawScaled(ctx, name, Math.round(s.x), s.y + dy, im.width, im.height, s.flip);
       },
     },
+
+    ghost: {
+      update(s, dt) {
+        const cfg = vcfgOf('ghost');
+        if (s.nestNap) {
+          s.nestNap.t += dt;
+          if (s.nestNap.phase === 'sleep') {
+            if (s.nestNap.t >= s.nestNap.dur || s.nestNap.wantLeave || stayLeft <= 0 || nearBedtime()) {
+              startGhostEmerge(s, s.nestNap.wantLeave || stayLeft <= 0 || nearBedtime());
+            }
+            return;
+          }
+          const k = Math.min(1, s.nestNap.t / s.nestNap.dur);
+          const ease = k < 0.5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2;
+          const arc = -Math.sin(k * Math.PI) * 6;
+          s.girl.x = s.nestNap.g0x + (s.nestNap.g1x - s.nestNap.g0x) * ease;
+          s.girl.y = s.nestNap.g0y + (s.nestNap.g1y - s.nestNap.g0y) * ease + arc;
+          s.boy.x = s.nestNap.b0x + (s.nestNap.b1x - s.nestNap.b0x) * ease;
+          s.boy.y = s.nestNap.b0y + (s.nestNap.b1y - s.nestNap.b0y) * ease + arc;
+          s.x = s.girl.x;
+          if (k >= 1) {
+            s.girl.x = s.nestNap.g1x;
+            s.girl.y = cfg.girlY;
+            s.boy.x = s.nestNap.b1x;
+            s.boy.y = cfg.boyY;
+            s.x = s.girl.x;
+            s.nestNap = null;
+            s.modeT = 0;
+            s.nextChange = rnd(2.2, 4.5);
+          }
+          return;
+        }
+
+        if (s.shutT > 0) s.shutT = Math.max(0, s.shutT - dt);
+        if (s.boy.shrinkT > 0) s.boy.shrinkT = Math.max(0, s.boy.shrinkT - dt);
+        if (s.girl.hop) {
+          s.girl.hop.t += dt;
+          if (s.girl.hop.t >= s.girl.hop.dur) s.girl.hop = null;
+        }
+        if (s.boy.hopDelay > 0) {
+          s.boy.hopDelay -= dt;
+          if (s.boy.hopDelay <= 0) s.boy.hop = { t: 0, dur: 0.36, h: 6 };
+        }
+        if (s.boy.hop) {
+          s.boy.hop.t += dt;
+          if (s.boy.hop.t >= s.boy.hop.dur) s.boy.hop = null;
+        }
+
+        const stepTo = (who) => {
+          if (who.tx === null) return false;
+          const dx = who.tx - who.x;
+          const step = 14 * dt;
+          if (Math.abs(dx) <= step) { who.x = Math.round(who.tx); who.tx = null; return false; }
+          who.x += Math.sign(dx) * step;
+          return true;
+        };
+        const gMov = stepTo(s.girl);
+        const bMov = stepTo(s.boy);
+        s.x = s.girl.x;
+        if (gMov || bMov) return;
+
+        const gRange = s.swapped ? cfg.boyRange : cfg.girlRange;
+        const bRange = s.swapped ? cfg.girlRange : cfg.boyRange;
+        if (s.girl.x < gRange[0] || s.girl.x > gRange[1] || s.boy.x < bRange[0] || s.boy.x > bRange[1] || Math.abs(s.girl.x - s.boy.x) > cfg.maxGap) {
+          const gx = clamp(Math.round(s.girl.x), gRange[0], gRange[1]);
+          let bx = clamp(Math.round(s.boy.x), bRange[0], bRange[1]);
+          if (Math.abs(gx - bx) > cfg.maxGap) {
+            bx = clamp(gx + (s.swapped ? -11 : 11), bRange[0], bRange[1]);
+          }
+          s.girl.tx = gx;
+          s.boy.tx = bx;
+          return;
+        }
+
+        if (s.modeT >= s.nextChange) {
+          s.modeT = 0;
+          if (s.swapped) {
+            s.swapped = false;
+            const gx = Math.round(rnd(cfg.girlRange[0], cfg.girlRange[1]));
+            const bx = clamp(gx + Math.round(rnd(10, cfg.maxGap)), cfg.boyRange[0], cfg.boyRange[1]);
+            s.girl.tx = gx;
+            s.boy.tx = bx;
+            s.nextChange = rnd(3.2, 6.0);
+            return;
+          }
+          const r = Math.random();
+          if (r < 0.35) {
+            s.shutT = rnd(1.8, 3.0);
+            s.nextChange = rnd(3.5, 6.0);
+          } else if (r < 0.65) {
+            s.swapped = true;
+            const bx = Math.round(rnd(cfg.girlRange[0], cfg.girlRange[1]));
+            const gx = clamp(bx + Math.round(rnd(10, cfg.maxGap)), cfg.boyRange[0], cfg.boyRange[1]);
+            s.girl.tx = gx;
+            s.boy.tx = bx;
+            s.nextChange = rnd(3.5, 6.0);
+          } else {
+            const gx = Math.round(rnd(cfg.girlRange[0], cfg.girlRange[1]));
+            const bx = clamp(gx + Math.round(rnd(10, cfg.maxGap)), cfg.boyRange[0], cfg.boyRange[1]);
+            s.girl.tx = gx;
+            s.boy.tx = bx;
+            s.nextChange = rnd(2.8, 5.2);
+          }
+        }
+      },
+      click(s, sub) {
+        if (sub === 'nest') {
+          startGhostEmerge(s, false);
+          return;
+        }
+        if (sub === 'girl') {
+          s.shutT = 0;
+          s.girl.hop = { t: 0, dur: 0.36, h: 6 };
+          s.boy.hopDelay = 0.08;
+        } else if (sub === 'boy') {
+          s.shutT = 0;
+          s.boy.shrinkT = 2.0;
+        }
+      },
+      draw(ctx, s) {
+        if (s.nestNap?.phase === 'sleep') return;
+        const pos = ghostDrawPos(s);
+        const gi = Nest.img[pos.girl.img];
+        const bi = Nest.img[pos.boy.img];
+        if (bi) drawScaled(ctx, pos.boy.img, pos.boy.x, pos.boy.y, bi.width, bi.height, 0);
+        if (gi) drawScaled(ctx, pos.girl.img, pos.girl.x, pos.girl.y, gi.width, gi.height, 0);
+      },
+    },
   };
 
   function updateStay(dt) {
@@ -1232,20 +1469,43 @@
         prep.fishSent = true;
         sendCreatureToPrep(Nest.fish, prep.fishTx, prep.fishFace, false, () => { if (prep) prep.fishDone = true; });
       }
-      if (!prep.visDone && stay && prep.visTx !== null) {
+      if (!prep.visDone && stay) {
         stay.t += dt;
-        const dx = prep.visTx - stay.x;
-        if (Math.abs(dx) <= 1.2) {
-          stay.x = prep.visTx;
-          stay.walk = null;
-          stay.hop = null;
-          prep.visDone = true;
-        } else {
-          stay.flip = dx < 0 ? 1 : 0;
-          stay.x += Math.sign(dx) * Math.min(Math.abs(dx), 18 * dt);
-          if (stay.id === 'crab') {
-            if (!stay.walk) stay.walk = { tx: prep.visTx, t: 0 };
-            stay.walk.t += dt;
+        const cfg = vcfgOf(stay.id);
+        if (cfg?.duo) {
+          const movePair = (who, tx, ty) => {
+            if (tx === null) return true;
+            const dx = tx - who.x;
+            const dy = (ty ?? who.y) - who.y;
+            const dist = Math.hypot(dx, dy);
+            const step = 24 * dt;
+            if (dist <= Math.max(1.2, step)) {
+              who.x = tx;
+              if (ty !== null) who.y = ty;
+              return true;
+            }
+            who.x += (dx / dist) * step;
+            who.y += (dy / dist) * step;
+            return false;
+          };
+          const gd = movePair(stay.girl, prep.girlTx, prep.girlTy);
+          const bd = movePair(stay.boy, prep.boyTx, prep.boyTy);
+          stay.x = stay.girl.x;
+          if (gd && bd) prep.visDone = true;
+        } else if (prep.visTx !== null) {
+          const dx = prep.visTx - stay.x;
+          if (Math.abs(dx) <= 1.2) {
+            stay.x = prep.visTx;
+            stay.walk = null;
+            stay.hop = null;
+            prep.visDone = true;
+          } else {
+            stay.flip = dx < 0 ? 1 : 0;
+            stay.x += Math.sign(dx) * Math.min(Math.abs(dx), 18 * dt);
+            if (stay.id === 'crab') {
+              if (!stay.walk) stay.walk = { tx: prep.visTx, t: 0 };
+              stay.walk.t += dt;
+            }
           }
         }
       }
@@ -1263,7 +1523,7 @@
         const fr = clip.frames[clip.frame];
         const itemObj = findInFrame(fr, (n) => isFloatOf(clip.visitorId, n));
         if (itemObj) startRetreat(clip.visitorId, itemObj);
-        else { clip = null; active = null; phase = 'idle'; releaseCreaturesAfterClip(fr); }
+        else { clip = null; active = null; stay = null; phase = 'idle'; releaseCreaturesAfterClip(fr); }
       }
       return;
     }
@@ -1304,6 +1564,7 @@
       }
       stayLeft -= simDt;
       nextActLeft -= simDt;
+      if (stay.nestNap) return;
       if (stayLeft <= 0 || nearBedtime()) {
         if (!creaturesBlocked()) {
           const leaveName = pickLeaveClip(active);
@@ -1343,14 +1604,35 @@
     return vcfgOf('parrot')?.eggHit || null;
   }
 
-  function stayHitBox() {
-    if (phase !== 'stay' || !stay) return null;
-    const sz = vcfgOf(stay.id)?.staySize || { w: 16, h: 13 };
-    return { x0: stay.x - 1, x1: stay.x + sz.w + 1, y0: stay.y - 2, y1: stay.y + sz.h + 1 };
-  }
-
   function hitBox(b, x, y) {
     return !!b && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+  }
+
+  function stayHitTarget(x, y) {
+    if (phase !== 'stay' || !stay) return null;
+    const cfg = vcfgOf(stay.id);
+    if (cfg?.duo) {
+      if (stay.nestNap?.phase === 'sleep') {
+        return x >= 15 && x <= 32 && y >= 65 && y <= 80 ? 'nest' : null;
+      }
+      if (stay.nestNap) return null;
+      const pos = ghostDrawPos(stay);
+      const gb = { x0: pos.girl.x - 1, x1: pos.girl.x + pos.girl.w + 1, y0: pos.girl.y - 1, y1: pos.girl.y + pos.girl.h + 1 };
+      const bb = { x0: pos.boy.x - 1, x1: pos.boy.x + pos.boy.w + 1, y0: pos.boy.y - 1, y1: pos.boy.y + pos.boy.h + 1 };
+      const hg = hitBox(gb, x, y);
+      const hb = hitBox(bb, x, y);
+      if (hg && hb) {
+        const dg = Math.hypot(x - (pos.girl.x + pos.girl.w / 2), y - (pos.girl.y + pos.girl.h / 2));
+        const db = Math.hypot(x - (pos.boy.x + pos.boy.w / 2), y - (pos.boy.y + pos.boy.h / 2));
+        return dg <= db ? 'girl' : 'boy';
+      }
+      if (hg) return 'girl';
+      if (hb) return 'boy';
+      return null;
+    }
+    const sz = cfg?.staySize || { w: 16, h: 13 };
+    const b = { x0: stay.x - 1, x1: stay.x + sz.w + 1, y0: stay.y - 2, y1: stay.y + sz.h + 1 };
+    return hitBox(b, x, y) ? 'main' : null;
   }
 
   // 浮着的东西和鹦鹉便签优先于普通便签响应点击。
@@ -1383,8 +1665,9 @@
       return true;
     }
 
-    if (hitBox(stayHitBox(), x, y)) {
-      STAY_BEHAVIORS[stay.id]?.click(stay);
+    const stHit = stayHitTarget(x, y);
+    if (stHit) {
+      STAY_BEHAVIORS[stay.id]?.click(stay, stHit);
       return true;
     }
 
@@ -1404,7 +1687,7 @@
     if (hitBox(floatHitBox(), x, y)) return true;
     if (hitBox(parrotNoteHitBox(), x, y)) return true;
     if (hitBox(eggHitBox(), x, y)) return true;
-    if (hitBox(stayHitBox(), x, y)) return true;
+    if (stayHitTarget(x, y)) return true;
     return boxAt(x, y) >= 0;
   }
 
@@ -1499,7 +1782,9 @@
     const list = D().boxClips?.[clipName];
     if (!list) return null;
     for (const r of list) {
-      if (frameIdx >= r.from && frameIdx <= r.to && objName.startsWith(r.prefix)) return r.clipY;
+      if (frameIdx >= r.from && frameIdx <= r.to) {
+        if (r.name ? objName === r.name : objName.startsWith(r.prefix)) return r.clipY;
+      }
     }
     return null;
   }
@@ -1556,21 +1841,26 @@
       }
     }
 
-    // 窝里的鹦鹉蛋，蛋壳和彩蛋，片段自己画了前沿时不再重画。
+    // 窝里的鹦鹉蛋，蛋壳，彩蛋，以及小幽灵窝里睡着的状态。
     const clipOwnsNest = (phase === 'play' || phase === 'pause') && clip?.hasNestFront;
-    if (!clipOwnsNest && (parrotEgg || parrotCrack || parrotColorEgg)) {
-      const pcfg = vcfgOf('parrot');
-      if (parrotEgg && Nest.img.parrot_egg) {
-        ctx.drawImage(Nest.img.parrot_egg, pcfg.eggPos.x, pcfg.eggPos.y);
+    if (!clipOwnsNest) {
+      let drewNestObj = false;
+      if (parrotEgg || parrotCrack || parrotColorEgg) {
+        const pcfg = vcfgOf('parrot');
+        if (parrotEgg && Nest.img.parrot_egg) { ctx.drawImage(Nest.img.parrot_egg, pcfg.eggPos.x, pcfg.eggPos.y); drewNestObj = true; }
+        if (parrotCrack && Nest.img.parrot_egg_crack) { ctx.drawImage(Nest.img.parrot_egg_crack, parrotCrack.x, parrotCrack.y); drewNestObj = true; }
+        if (parrotColorEgg && Nest.img.parrot_color_egg) { ctx.drawImage(Nest.img.parrot_color_egg, parrotColorEgg.x, parrotColorEgg.y); drewNestObj = true; }
       }
-      if (parrotCrack && Nest.img.parrot_egg_crack) {
-        ctx.drawImage(Nest.img.parrot_egg_crack, parrotCrack.x, parrotCrack.y);
+      if (phase === 'stay' && stay?.id === 'ghost' && stay.nestNap?.phase === 'sleep') {
+        const np = vcfgOf('ghost')?.nestNap;
+        if (np) {
+          if (Nest.img.ghostboy_shut) ctx.drawImage(Nest.img.ghostboy_shut, np.boy.x, np.boy.y);
+          if (Nest.img.ghostgirl_shut) ctx.drawImage(Nest.img.ghostgirl_shut, np.girl.x, np.girl.y);
+          drewNestObj = true;
+        }
       }
-      if (parrotColorEgg && Nest.img.parrot_color_egg) {
-        ctx.drawImage(Nest.img.parrot_color_egg, parrotColorEgg.x, parrotColorEgg.y);
-      }
-      if (bg && pcfg.nestFront) {
-        const nf = pcfg.nestFront;
+      if (drewNestObj && bg) {
+        const nf = vcfgOf('parrot')?.nestFront || { x: 15, y: 78, w: 17, h: 4 };
         ctx.drawImage(bg, nf.x, nf.y, nf.w, nf.h, nf.x, nf.y, nf.w, nf.h);
       }
     }
@@ -1644,7 +1934,17 @@
   function drawShadow(ctx) {
     if (!hasBoxes()) return;
     if ((phase === 'stay' || phase === 'prep') && stay) {
-      const sz = vcfgOf(stay.id)?.staySize || { w: 14, shadowW: 14 };
+      const cfg = vcfgOf(stay.id);
+      if (cfg?.duo) {
+        if (stay.nestNap?.phase === 'sleep') return;
+        ctx.fillStyle = 'rgba(0,0,0,0.16)';
+        const gx = Math.round(stay.girl.x + 4.5);
+        const bx = Math.round(stay.boy.x + 4.5);
+        ctx.fillRect(gx - 3, 81, 6, 1);
+        ctx.fillRect(bx - 3, 81, 6, 1);
+        return;
+      }
+      const sz = cfg?.staySize || { w: 14, shadowW: 14 };
       const cx = Math.round(stay.x + sz.w / 2);
       const half = Math.max(4, Math.round((sz.shadowW || 14) / 2) - 2);
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
@@ -1694,6 +1994,14 @@
 
   function hidesGramo() {
     return hasBoxes() && (phase === 'play' || phase === 'pause') && !!clip?.hasGramo;
+  }
+
+  function locksGramo() {
+    return hasBoxes() && (phase === 'play' || phase === 'pause') && (!!clip?.hasGramo || clip?.name === 'ghost_hide');
+  }
+
+  function nestOccupied() {
+    return hasBoxes() && phase === 'stay' && stay?.id === 'ghost' && stay.nestNap?.phase === 'sleep';
   }
 
   function gramoCapY() {
@@ -1803,7 +2111,14 @@
 
   function stayZones() {
     if (!hasBoxes() || phase !== 'stay' || !stay) return [];
-    const w = vcfgOf(stay.id)?.staySize?.w || 16;
+    const cfg = vcfgOf(stay.id);
+    if (cfg?.duo) {
+      if (stay.nestNap?.phase === 'sleep') return [];
+      const gc = stay.girl.x + 4.5;
+      const bc = stay.boy.x + 4.5;
+      return [[gc - 14, gc + 14], [bc - 14, bc + 14]];
+    }
+    const w = cfg?.staySize?.w || 16;
     const cx = stay.x + w / 2;
     return [[cx - 16, cx + 16]];
   }
@@ -1864,6 +2179,11 @@
 
   function requestBedtimeLeave() {
     if (!hasBoxes() || phase !== 'stay' || !active) return false;
+    if (stay?.nestNap) {
+      stayLeft = 0;
+      startGhostEmerge(stay, true);
+      return true;
+    }
     if (!creaturesBlocked()) {
       const leaveName = pickLeaveClip(active);
       if (leaveName) {
@@ -1887,6 +2207,8 @@
     hitFloat: (x, y) => hitBox(floatHitBox(), x, y),
     hitEgg: (x, y) => hitBox(eggHitBox(), x, y),
     hidesGramo,
+    locksGramo,
+    nestOccupied,
     isHotspot,
     boxTipAt,
     isClipPlaying: () => phase === 'play' || phase === 'pause',
@@ -1926,9 +2248,16 @@
         const fb = floatHitBox();
         return fb ? clickFront((fb.x0 + fb.x1) / 2, (fb.y0 + fb.y1) / 2) : false;
       },
-      clickVisitor() {
-        const sb = stayHitBox();
-        return sb ? click((sb.x0 + sb.x1) / 2, (sb.y0 + sb.y1) / 2) : false;
+      clickVisitor(sub = null) {
+        if (phase !== 'stay' || !stay) return false;
+        if (vcfgOf(stay.id)?.duo) {
+          if (stay.nestNap?.phase === 'sleep') return click(22, 74);
+          const pos = ghostDrawPos(stay);
+          const target = sub === 'boy' ? pos.boy : pos.girl;
+          return click(target.x + target.w / 2, target.y + target.h / 2);
+        }
+        const sz = vcfgOf(stay.id)?.staySize || { w: 16, h: 13 };
+        return click(stay.x + sz.w / 2, stay.y + sz.h / 2);
       },
       spawnEgg() {
         if (!hasBoxes() || active || phase !== 'idle') return false;
@@ -1955,7 +2284,7 @@
       state: () => ({
         active, phase,
         clip: clip ? { name: clip.name, frame: clip.frame, pauseT: clip.pauseT } : null,
-        stay: stay ? { ...stay } : null,
+        stay: stay ? JSON.parse(JSON.stringify(stay)) : null,
         hasLeaf, leafHost: leafHost(), heronSwallowed, lidPebble,
         looseProp: looseProp ? { ...looseProp } : null,
         carryReturn: carryReturn ? { img: carryReturn.img, fromLoose: carryReturn.fromLoose } : null,

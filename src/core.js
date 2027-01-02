@@ -44,6 +44,10 @@ window.Nest = {};
     'parrot_peek', 'parrot_round', 'parrot_shell', 'parrot_shut',
     'parrot_song0_e8443a', 'parrot_song1_3baa5c', 'parrot_song1_3d6fd8', 'parrot_song1_e8443a', 'parrot_song1_fff6e2',
     'parrot_song2_f28a3a', 'parrot_song2_f7d046', 'parrot_song2_ffe9a8', 'parrot_tilt', 'parrot_young',
+    'ghostboy', 'ghostboy_0', 'ghostboy_1', 'ghostboy_shut',
+    'ghostgirl', 'ghostgirl_0', 'ghostgirl_1', 'ghostgirl_shut',
+    'hankie', 'hankie_cloth', 'hankie_cloth_l', 'hankie_drop1', 'hankie_drop2',
+    'hankie_flat', 'hankie_flat_shut', 'hankie_open1', 'hankie_open2',
   ];
   for (const r of ROOMS) {
     if (r.thumb) NAMES.push(r.thumb);
