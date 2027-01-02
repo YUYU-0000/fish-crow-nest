@@ -429,7 +429,9 @@
     if (Nest.visitors?.holdsCreature?.(c)) { c.wait = 1; return true; }
     if (c.night.pulled) { c.night.pulled = false; Nest.wake.afterPull(c); return true; }
     if (life.sleepy(c)) {
-      if (Nest.visitors?.isPresent?.()) { Nest.visitors.requestBedtimeLeave(); c.idle(1.5); return true; }
+      if (Nest.visitors?.isPresent?.() || Nest.visitors?.hasLeftoverEggs?.()) {
+        if (Nest.visitors.requestBedtimeLeave() || Nest.visitors.isPresent()) { c.idle(1.5); return true; }
+      }
       toBed(c); return true;
     }
     if (alert.drowsy(c)) { Nest.wake.decide(c); return true; }

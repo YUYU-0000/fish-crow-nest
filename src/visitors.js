@@ -14,6 +14,7 @@
   const NEAR_BED_MIN = 12;
   const EGG_MIN = 120;
   const EGG_MAX = 300;
+  const EGG_AWAY_DELAY = 600;
   const FADE_DUR = 0.45;
 
   const isCrowName = (n) => n === 'crow' || n.startsWith('crow_');
@@ -53,6 +54,7 @@
   let parrotCrack = null;
   let parrotColorEgg = null;
   let parrotNote = null;
+  let eggAwayTimer = -1;
   const lastActByVisitor = {};
   const lastLeaveByVisitor = {};
   const fadingProps = [];
@@ -82,6 +84,7 @@
   }
 
   function visitorInfoForClip(clipName) {
+    if (clipName === 'egg_away_one' || clipName === 'egg_away_two') return { id: 'parrot', kind: 'eggAway' };
     const vs = D()?.visitors || {};
     for (const [id, cfg] of Object.entries(vs)) {
       if (cfg.arrive === clipName) return { id, kind: 'arrive' };
@@ -204,6 +207,35 @@
     parrotEgg = false;
     parrotCrack = null;
     parrotColorEgg = null;
+    eggAwayTimer = -1;
+  }
+
+  function hasLeftoverEggs() {
+    return hasBoxes() && !active && phase === 'idle' && !!(parrotCrack || parrotColorEgg);
+  }
+
+  function eggAwayClipName() {
+    if (parrotCrack && parrotColorEgg) return 'egg_away_two';
+    if (parrotCrack) return 'egg_away_one';
+    return null;
+  }
+
+  function eggAwayBlocked() {
+    if (!Nest.crow || !Nest.fish) return true;
+    for (const c of Nest.creatures) {
+      if (c.inBed() || c.inNest() || c.state === 'held' || Nest.hand?.holding === c) return true;
+      if (Nest.feed?.isEating?.(c)) return true;
+    }
+    if (Nest.eggs?.isPlaying?.() || Nest.updateLetter?.isActive?.()) return true;
+    return false;
+  }
+
+  function startEggAway(forceNow = false) {
+    const name = eggAwayClipName();
+    if (!name || active || phase !== 'idle') return false;
+    if (!forceNow && eggAwayBlocked()) return false;
+    startPrep('eggAway', 'parrot', name);
+    return true;
   }
 
   function gramoReadyFor(cfg) {
@@ -231,7 +263,12 @@
   }
 
   function startPrep(kind, visitorId, clipName, opts = null) {
-    if (kind === 'arrive' && visitorId !== 'parrot' && parrotEgg) parrotEgg = false;
+    if (kind === 'arrive' && visitorId !== 'parrot') {
+      parrotEgg = false;
+      parrotCrack = null;
+      parrotColorEgg = null;
+      eggAwayTimer = -1;
+    }
     if (kind === 'leave') {
       fadeOutLooseProp();
       if (clipName === 'parrot_leave_song') Nest.gramo?.setPlaying?.(false);
@@ -434,23 +471,33 @@
     };
   }
 
-  function releaseCreaturesAfterClip(lastFr, skipWho = null) {
+  function releaseCreaturesAfterClip(lastFr, skipWho = null, walkBack = false) {
     const cf = findInFrame(lastFr, isCrowName);
     const ff = findInFrame(lastFr, isFishName);
     const ch = Nest.propsKit?.crowHelpers;
     if (skipWho) { skipWho.pose = null; skipWho.act = null; }
     if (Nest.crow && Nest.crow !== skipWho && Nest.crow.state !== 'held') {
       const onDesk = cf && cf[2] + cf[4] < 55;
+      const rawX = cf ? Math.round(cf[1] + cf[3] / 2) : Nest.crow.x;
       Nest.crow.setState('idle');
       Nest.crow.pose = null;
       Nest.crow.act = null;
-      Nest.crow.x = clamp(cf ? Math.round(cf[1] + cf[3] / 2) : Nest.crow.x, Nest.crow.xMin, Nest.crow.xMax);
       Nest.crow.face = cf ? (cf[5] ? -1 : 1) : Nest.crow.face;
       Nest.crow.sq = Nest.crow.sqv = 0;
       if (onDesk && ch && ch.offDesk) {
+        Nest.crow.x = clamp(rawX, Nest.crow.xMin, Nest.crow.xMax);
         Nest.crow.y = P().surf.desk.y;
         ch.offDesk(Nest.crow);
+      } else if (rawX < Nest.crow.xMin) {
+        Nest.crow.x = rawX;
+        Nest.crow.y = Nest.crow.floor;
+        Nest.crow.goTo(Nest.crow.xMin + 6, () => Nest.crow.idle(rnd(1.2, 2.6)));
+      } else if (walkBack && rawX <= Nest.crow.xMin + 2 && !nearBedtime() && !Nest.life?.sleepy?.(Nest.crow)) {
+        Nest.crow.x = rawX;
+        Nest.crow.y = Nest.crow.floor;
+        Nest.crow.goTo(Nest.crow.xMin + 8, () => Nest.crow.idle(rnd(1.2, 2.6)));
       } else {
+        Nest.crow.x = clamp(rawX, Nest.crow.xMin, Nest.crow.xMax);
         Nest.crow.y = Nest.crow.floor;
         Nest.crow.idle(rnd(1.2, 2.6));
       }
@@ -599,6 +646,15 @@
       return;
     }
 
+    if (c.kind === 'eggAway') {
+      parrotCrack = null;
+      parrotColorEgg = null;
+      eggAwayTimer = -1;
+      phase = 'idle';
+      releaseCreaturesAfterClip(lastFr, null, true);
+      return;
+    }
+
     if (c.kind === 'leave') {
       const didSpit = c.visitorId === 'heron' && (heronSwallowed || c.opts.forceSpit);
       if (cfg.hasLeaf) hasLeaf = false;
@@ -607,11 +663,14 @@
           parrotCrack = { ...cfg.leaveCrackPos };
           parrotColorEgg = { ...cfg.colorEggPos };
         } else if (c.name === 'parrot_leave_note') {
-          parrotCrack = null;
+          parrotCrack = { ...cfg.crackPos };
+          parrotColorEgg = null;
           parrotNote = { day: todayKey(), shakeT: 0 };
         } else {
-          parrotCrack = null;
+          parrotCrack = { ...cfg.crackPos };
+          parrotColorEgg = null;
         }
+        eggAwayTimer = EGG_AWAY_DELAY;
       }
       active = null;
       stay = null;
@@ -659,11 +718,17 @@
 
   function interruptByPickup(who) {
     if (phase === 'prep' && prep) {
+      const wasEggAway = prep.kind === 'eggAway';
       const wasArrive = prep.kind === 'arrive';
+      if (wasEggAway) {
+        parrotCrack = null;
+        parrotColorEgg = null;
+        eggAwayTimer = -1;
+      }
       if (prep.hadEgg) parrotEgg = true;
       const other = who === Nest.crow ? Nest.fish : Nest.crow;
       prep = null;
-      phase = wasArrive ? 'idle' : 'stay';
+      phase = wasArrive || wasEggAway ? 'idle' : 'stay';
       if (other && other.state !== 'held') other.idle(rnd(1, 2));
       return;
     }
@@ -671,6 +736,16 @@
     const c = clip;
     const fr = c.frames[Math.min(c.frame, c.frames.length - 1)];
     const cfg = vcfgOf(c.visitorId);
+
+    if (c.kind === 'eggAway') {
+      parrotCrack = null;
+      parrotColorEgg = null;
+      eggAwayTimer = -1;
+      clip = null;
+      phase = 'idle';
+      releaseCreaturesAfterClip(fr, who, true);
+      return;
+    }
 
     // 停顿浮起中或还没孵出变身时被打断，盒子客人退回盒里，窝蛋客人恢复原蛋，双人客人没全出来一起收走。
     if (c.kind === 'arrive' && c.frame < cfg.arriveDoneFrame) {
@@ -715,11 +790,14 @@
           parrotCrack = { ...cfg.leaveCrackPos };
           parrotColorEgg = { ...cfg.colorEggPos };
         } else if (c.name === 'parrot_leave_note') {
-          parrotCrack = null;
+          parrotCrack = { ...cfg.crackPos };
+          parrotColorEgg = null;
           parrotNote = { day: todayKey(), shakeT: 0 };
         } else {
-          parrotCrack = null;
+          parrotCrack = { ...cfg.crackPos };
+          parrotColorEgg = null;
         }
+        eggAwayTimer = EGG_AWAY_DELAY;
       }
       clip = null;
       active = null;
@@ -1371,11 +1449,19 @@
     }
 
     const sleepingOrNear = nearBedtime() || (Nest.creatures || []).some((c) => c.inBed() || Nest.life?.sleepy?.(c));
-    if (sleepingOrNear && phase !== 'play' && phase !== 'pause') {
+    if (sleepingOrNear && phase !== 'play' && phase !== 'pause' && phase !== 'prep') {
       if (parrotEgg) parrotEgg = false;
       if (!active && (parrotCrack || parrotColorEgg)) {
-        parrotCrack = null;
-        parrotColorEgg = null;
+        if (!startEggAway()) {
+          parrotCrack = null;
+          parrotColorEgg = null;
+          eggAwayTimer = -1;
+        }
+      }
+    } else if (!sleepingOrNear && !active && phase === 'idle' && (parrotCrack || parrotColorEgg)) {
+      if (eggAwayTimer > 0) eggAwayTimer = Math.max(0, eggAwayTimer - simDt);
+      if (eggAwayTimer === 0 && !creaturesBlocked() && !eggAwayBlocked() && !nearBedtime()) {
+        startEggAway();
       }
     }
 
@@ -1455,11 +1541,18 @@
 
     if (phase === 'prep' && prep) {
       prep.timeout -= dt;
-      if (prep.timeout <= 0 || creaturesBlocked()) {
+      const prepBlocked = prep.kind === 'eggAway' ? eggAwayBlocked() : creaturesBlocked();
+      if (prep.timeout <= 0 || prepBlocked) {
+        const wasEggAway = prep.kind === 'eggAway';
         const wasArrive = prep.kind === 'arrive';
+        if (wasEggAway) {
+          parrotCrack = null;
+          parrotColorEgg = null;
+          eggAwayTimer = -1;
+        }
         if (prep.hadEgg) parrotEgg = true;
         prep = null;
-        phase = wasArrive ? 'idle' : 'stay';
+        phase = wasArrive || wasEggAway ? 'idle' : 'stay';
         return;
       }
       if (!prep.crowSent && creatureReadyForPrep(Nest.crow)) {
@@ -1943,10 +2036,10 @@
         const bot = y + h;
         if (isCrowName(name)) {
           if (bot < 58) continue;
-          Nest.drawShadow(ctx, cx, 79, { lift: Math.max(0, 79 - bot) });
+          Nest.drawShadow(ctx, cx, Math.max(79, bot), { lift: Math.max(0, 79 - bot) });
         } else if (isFishName(name)) {
           if (bot < 58) continue;
-          Nest.drawShadow(ctx, cx, Nest.fish.floor, { lift: Math.max(0, 80 - bot) });
+          Nest.drawShadow(ctx, cx, Math.max(Nest.fish.floor, bot), { lift: Math.max(0, 80 - bot) });
         } else if (isBodyOf(clip.visitorId, name)) {
           if (boxClipY(clip.name, clip.frame, name) !== null || cx < 34) continue;
           if (cfg?.duo) {
@@ -2006,6 +2099,15 @@
       let o = raw;
       if (isLeafName(o[0])) o = remapLeafEntry(o, clip.name, clip.frame, fr);
       const isFloatObj = phase === 'pause' && isFloatOf(clip.visitorId, o[0]);
+      if (clip.kind === 'eggAway' && (o[0] === 'parrot_egg_crack' || o[0] === 'parrot_color_egg')) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, 120, 82);
+        ctx.clip();
+        drawEntry(ctx, o, clip.name, clip.frame, 0, bg);
+        ctx.restore();
+        continue;
+      }
       drawEntry(ctx, o, clip.name, clip.frame, isFloatObj ? bob : 0, bg);
     }
 
@@ -2215,7 +2317,15 @@
   }
 
   function requestBedtimeLeave() {
-    if (!hasBoxes() || phase !== 'stay' || !active) return false;
+    if (!hasBoxes()) return false;
+    if (hasLeftoverEggs()) {
+      if (startEggAway()) return true;
+      parrotCrack = null;
+      parrotColorEgg = null;
+      eggAwayTimer = -1;
+      return false;
+    }
+    if (phase !== 'stay' || !active) return false;
     if (stay?.nestNap) {
       stayLeft = 0;
       startGhostEmerge(stay, true);
@@ -2251,6 +2361,7 @@
     isClipPlaying: () => phase === 'play' || phase === 'pause',
     isPrepping: () => phase === 'prep',
     isPresent: () => hasBoxes() && (active !== null || phase !== 'idle'),
+    hasLeftoverEggs,
     holdsCreature,
     stayZones,
     stayZone,
@@ -2301,6 +2412,22 @@
         parrotEgg = true;
         return true;
       },
+      spawnLeftoverEggs(count = 2) {
+        if (!hasBoxes() || active || phase !== 'idle') return false;
+        const cfg = vcfgOf('parrot');
+        if (count === 1) {
+          parrotCrack = { ...cfg.crackPos };
+          parrotColorEgg = null;
+        } else {
+          parrotCrack = { ...cfg.leaveCrackPos };
+          parrotColorEgg = { ...cfg.colorEggPos };
+        }
+        eggAwayTimer = EGG_AWAY_DELAY;
+        return true;
+      },
+      triggerEggAway() {
+        return startEggAway(false);
+      },
       clickEgg() {
         const eb = eggHitBox();
         return eb ? click((eb.x0 + eb.x1) / 2, (eb.y0 + eb.y1) / 2) : false;
@@ -2325,7 +2452,7 @@
         hasLeaf, leafHost: leafHost(), heronSwallowed, lidPebble,
         looseProp: looseProp ? { ...looseProp } : null,
         carryReturn: carryReturn ? { img: carryReturn.img, fromLoose: carryReturn.fromLoose } : null,
-        parrotEgg, parrotCrack, parrotColorEgg, parrotNote, parrotDoneDay,
+        parrotEgg, parrotCrack, parrotColorEgg, parrotNote, parrotDoneDay, eggAwayTimer,
         coolLeft, stayLeft, nextActLeft,
         doneActGroups: [...doneActGroups],
         lastActByVisitor: { ...lastActByVisitor },
