@@ -253,6 +253,7 @@
       return;
     }
     Nest.room.draw(bgctx);
+    Nest.updateLetter?.applyBgLight?.(bgctx);
     ctx.drawImage(bg, 0, 0);
     Nest.ambient.draw(ctx, bg);
     Nest.notes?.draw?.(ctx);
@@ -263,9 +264,10 @@
     Nest.shineActs.draw(ctx, 'back');
     Nest.feed?.draw?.(ctx, 'back');
     const letterPlaying = !!Nest.updateLetter?.isPlaying?.();
+    const letterHides = !!Nest.updateLetter?.hidesCreatures?.();
     const visitorClip = !letterPlaying && !!Nest.visitors?.isClipPlaying?.();
     const showClip = !letterPlaying && !visitorClip && !!Nest.roomShows?.isClipPlaying?.();
-    const hideCreatures = letterPlaying || visitorClip || showClip;
+    const hideCreatures = letterHides || visitorClip || showClip;
     const nest = hideCreatures ? [] : Nest.creatures.filter((c) => c.inNest());
     const ground = hideCreatures ? [] : Nest.creatures.filter((c) => !c.inNest() && c.state !== 'held');
     const held = Nest.creatures.filter((c) => !c.inNest() && c.state === 'held');
@@ -278,7 +280,8 @@
           Nest.fish.draw(ctx);
           drawCarried(ctx, Nest.fish);
           Nest.props.draw(ctx, 'nest');
-          ctx.drawImage(bg, 15, 78, 17, 4, 15, 78, 17, 4);
+          if (Nest.room.bedFightSleep === 'rim' && tentNest.rimMask) Nest.room.drawMask(ctx, bg, tentNest.rimMask);
+          else ctx.drawImage(bg, 15, 78, 17, 4, 15, 78, 17, 4);
         } else if (Nest.room.isCrowOuterActive()) {
           const f = Nest.fish, c = Nest.crow;
           const showW = tentNest.crowOuter?.fish?.showW;
@@ -340,7 +343,7 @@
     Nest.gramo?.collectLayers?.(layers, ctx);
     Nest.visitors?.collectLayers?.(layers, ctx, bg);
     Nest.roomShows?.collectLayers?.(layers, ctx, bg);
-    if (letterPlaying) layers.push({ y: 79.7, draw: () => Nest.updateLetter.draw(ctx, bg) });
+    Nest.updateLetter?.collectLayers?.(layers, ctx, bg);
     const shineY = Nest.shineActs.floorY?.();
     if (shineY !== null && shineY !== undefined) layers.push({ y: shineY, draw: () => Nest.shineActs.draw(ctx, 'floor') });
     for (const tr of Nest.trinkets?.floorItems?.() || []) {

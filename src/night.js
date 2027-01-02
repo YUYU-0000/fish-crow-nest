@@ -313,7 +313,7 @@
   };
 
   wake.disturb = (s, amt, by) => {
-    if (!s.asleep()) return;
+    if (!s.asleep() || Nest.updateLetter?.blocksNightWake?.()) return;
     if (s.napping) { if (by === 'user') napPoked(s); return; }
     s.night.annoy = Math.max(0, (s.night.annoy || 0) - (Nest.clock - (s.night.annoyT || 0)) / 40) + amt;
     s.night.annoyT = Nest.clock;

@@ -407,7 +407,7 @@
       }
       if (this.state === 'sleep') {
         this.sq = !this.floorBed && P().nest?.frontMask ? 0 : Math.sin(this.t * 2.2) * 0.06;
-        this.sleepExtras?.(dt);
+        if (!Nest.updateLetter?.isGhostMaskActive?.()) this.sleepExtras?.(dt);
         Nest.life.tick(this);
         if (this.state !== 'sleep') return;
       }

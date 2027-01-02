@@ -388,7 +388,7 @@
   };
 
   life.tick = (c) => {
-    if (c.napping) return;
+    if (c.napping || Nest.updateLetter?.blocksNightWake?.()) return;
     const p = planOf(c);
     if (p.insomnia === null || noonMin() < p.insomnia) return;
     p.insomnia = null;
@@ -411,12 +411,14 @@
   };
 
   life.lampOff = () => {
-    for (const c of Nest.creatures) c.sleepImg = null;
+    if (Nest.updateLetter?.blocksNightWake?.()) return;
+    for (const c of Nest.creatures) if (!Nest.room?.bedFightSleep) c.sleepImg = null;
     const m = noonMin();
     if (m < BED[0] - 120 || m >= NIGHT_END) return;
     for (const p of today().values()) p.bed = Math.min(p.bed, m + rnd(2, 10));
   };
   life.lampOn = (by) => {
+    if (Nest.updateLetter?.blocksNightWake?.()) return;
     for (const c of Nest.creatures) {
       if (!c.asleep() || c.napping || !life.bedtime(c)) continue;
       if (Nest.roll(alert.wakeChance(c, 0.5), 'lampWake') && life.wake(c, 'lamp', { user: by === 'user' })) continue;

@@ -72,6 +72,14 @@ window.Nest = {};
     'mail_open', 'mail_pink', 'mail_pink_o0', 'mail_pink_o1', 'mail_pink_p',
     'mail_gold', 'mail_gold_o0', 'mail_gold_o1', 'mail_gold_p',
     'mail_roll_0', 'mail_roll_1', 'mail_roll_2', 'mail_roll_3', 'mail_roll_4', 'mail_text',
+    'crow_dip1_half', 'crow_dip1_shut', 'crow_dip2_shut', 'crow_dip3_shut', 'crow_half',
+    'crow_wd10', 'crow_wd11', 'crow_wd20', 'crow_wd22', 'crow_wd30', 'crow_wd31',
+    'fish_roll', 'fish_soft_15x12', 'fish_soft_17x10', 'fish_tuck',
+    'ghostboy_r1', 'ghostboy_r2', 'ghostboy_r3',
+    'hat_back', 'hat_rest', 'hat_soft', 'hat_t1', 'hat_t2',
+    'mail_gold_t1', 'mail_gold_t2', 'mail_gold_t3',
+    'mail_pink_t1', 'mail_pink_t2', 'mail_pink_t3',
+    'zz',
   ];
   for (const r of ROOMS) {
     if (r.thumb) NAMES.push(r.thumb);
