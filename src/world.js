@@ -63,7 +63,7 @@
     theme: initRoom.id,
     curt: 'open', lamp: 'on', time: null, prev: null, fade: 1, fadeDur: 1, darkFor: 0,
     cabinet: false, cabFade: 0, heartState: 'normal',
-    sleepOrder: 'fishOuter', nightOrder: null,
+    sleepOrder: 'fishOuter', nightOrder: null, bedFightSleep: false,
   };
   const roomState = () => ({
     theme: room.theme,
@@ -103,6 +103,7 @@
   room.resetNightOrder = () => {
     room.nightOrder = null;
     room.sleepOrder = 'fishOuter';
+    room.bedFightSleep = false;
   };
   room.resolveSleepOrder = (who) => {
     if (!P().nest?.crowOuter) { room.sleepOrder = 'fishOuter'; return 'fishOuter'; }
@@ -122,6 +123,13 @@
   };
   room.isCrowOuterActive = () =>
     !!P().nest?.crowOuter && room.sleepOrder === 'crowOuter' && !!Nest.crow?.inNest() && !!Nest.fish?.inNest();
+  room.isBedFightSleepActive = () => {
+    if (!room.bedFightSleep) return false;
+    if (room.theme === 'tent' && Nest.crow?.asleepInNest?.() && Nest.fish?.asleepInNest?.()) return true;
+    room.bedFightSleep = false;
+    room.syncTentSleepPos();
+    return false;
+  };
   room.nestSlot = (c, forceOrder = null) => {
     const np = P().nest;
     if (!np) return null;
@@ -132,12 +140,22 @@
   };
   room.syncTentSleepPos = () => {
     if (!P().nest?.crowOuter || !Nest.crow || !Nest.fish) return;
+    if (room.bedFightSleep) {
+      if (room.theme === 'tent' && Nest.crow.asleepInNest() && Nest.fish.asleepInNest()) return;
+      room.bedFightSleep = false;
+    }
     for (const c of Nest.creatures) {
       if (!c.inNest() || c.state === 'jump') continue;
       const sl = room.nestSlot(c);
       if (sl) { c.x = sl.x; c.y = sl.y; }
     }
   };
+  Nest.onDrop((who, isPickUp) => {
+    if (isPickUp && room.bedFightSleep) {
+      room.bedFightSleep = false;
+      room.syncTentSleepPos();
+    }
+  });
 
   // 鱼缸下的推拉小木柜，拉开时左门滑进右门后面。
   const CABINET_CLOSED_ART = {

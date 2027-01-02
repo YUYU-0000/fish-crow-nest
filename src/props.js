@@ -341,11 +341,17 @@
   };
 
   const looks = () => Nest.room.looks();
+  const isTentFloorFishfood = (p) => p.id === 'fishfood' && !p.open && p.on === 'floor'
+    && Nest.room?.theme === 'tent' && !p.showHidden && !!Nest.img.fishfood_up;
   function drawOne(ctx, p) {
     if (p.on === 'jar' || p.on === 'away' || p.showHidden) return;
     const ns = p.on === 'nest' ? nestSpot() : null;
     const x = ns ? ns.x : Math.round(p.x + p.ox);
     const y = ns ? ns.y - p.h : Math.round(p.y + p.oy - p.h - (p.hop > 0.05 ? 1 : 0));
+    if (isTentFloorFishfood(p)) {
+      Nest.light.drawImage(ctx, 'fishfood_up', Nest.img.fishfood_up, x - 1, y - 1);
+      return;
+    }
     const key = p.open ? `${p.id}_open` : p.id;
     for (const [look, a] of looks()) {
       ctx.globalAlpha = a;
@@ -353,6 +359,13 @@
     }
     ctx.globalAlpha = 1;
   }
+  api.drawShadow = (ctx) => {
+    const p = byId('fishfood');
+    if (!p || !isTentFloorFishfood(p)) return;
+    const sx = Math.round(p.x + p.ox) - 2;
+    const sy = Math.round(p.y + p.oy) + 1;
+    Nest.drawShadow(ctx, sx + 4, sy, { exact: true, x: sx, w: 8, alpha: 0.231 / 0.294 });
+  };
   api.drawOne = drawOne;
   api.floorItems = () => items.filter((p) => p.on === 'floor' && !p.showHidden);
   api.drawCarried = (ctx, who) => {

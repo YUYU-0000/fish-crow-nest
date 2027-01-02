@@ -67,7 +67,9 @@
   const CURIO_AUTO_WAIT = [45, 95];
   const WIN_HEART_WAIT = [80, 180];
   const HUNGRY_CRY_WAIT = [10, 22];
-  const WIN_FOG_DUR = 60;
+  const WIN_FOG_HOLD = 60;
+  const WIN_FOG_STEP = 0.35;
+  const WIN_FOG_FADE = ['fog_20', 'fog_21', 'fog_22'];
   const ROOM5_MAX_DAY = 2;
   const BOOK_MAX_DAY = 2;
   const BOOK_TIP = '不给看。';
@@ -215,6 +217,42 @@
     const m = curioMeta(id);
     if (!m) return;
     spawnVanishImg(m.img, x, y, m.w, m.h);
+  }
+
+  function spawnHatVanish(who) {
+    const hatId = Nest.hats?.get?.(who);
+    if (!hatId || Nest.hats?.isTempHidden?.(who)) return false;
+    const variant = who.name === 'crow' ? 'crowAir' : 'fishAir';
+    const cv = Nest.hats.sprite(hatId, variant);
+    if (!cv) return false;
+    const flip = who.face !== who.nativeFace;
+    const s = who.img || { height: who.name === 'crow' ? 14 : 11 };
+    const ax = Math.round(who.x);
+    const topY = Math.round(who.y - s.height);
+    vanishes.push({
+      canvas: cv,
+      x: ax - 8,
+      y: topY - 5,
+      w: cv.width,
+      h: cv.height,
+      flip,
+      starX: ax - 4,
+      starY: topY - 5,
+      layerY: 86,
+      t: 0,
+      dur: 0.72,
+    });
+    return true;
+  }
+
+  function stowCrowHatForPudding(animate = true) {
+    if (!Nest.crow || !Nest.hats?.get?.(Nest.crow) || Nest.hats.isTempHidden(Nest.crow)) return;
+    if (animate) spawnHatVanish(Nest.crow);
+    Nest.hats.setTempHidden(Nest.crow, 'pudding_room', true);
+  }
+
+  function restoreCrowHatForPudding() {
+    Nest.hats?.setTempHidden?.(Nest.crow, 'pudding_room', false);
   }
 
   function setHideReason(reason, on, animate = true) {
@@ -555,6 +593,7 @@
     camHop = 0;
     bookFlip = null;
     if (name === 'find' || name === 'hang') camX = CAM_FIND_X;
+    if (name === 'pudding_room') stowCrowHatForPudding(false);
     if (name === 'fish_hungry_cry' && !fishJarTaken) {
       fishJarTaken = true;
       Nest.props?.setShowState?.('fishfood', { locked: true, hidden: false });
@@ -612,6 +651,7 @@
       return;
     }
     if (isSnackClip(c.name)) {
+      if (c.name === 'pudding_room') restoreCrowHatForPudding();
       spawnVanishImg('plate_0_o', 62, 73, 8, 5);
       placedSnack = null;
       setHideReason('snack', false, true);
@@ -624,7 +664,7 @@
       if (st.winDay !== dk) { st.winDay = dk; st.winCount = 0; }
       st.winCount = Math.min(ROOM5_MAX_DAY, st.winCount + 1);
       saveStore();
-      if (inTent() && Nest.room.curt === 'open') windowFog = { t: 0, dur: WIN_FOG_DUR };
+      if (inTent() && Nest.room.curt === 'open') windowFog = { t: 0, hold: WIN_FOG_HOLD, step: WIN_FOG_STEP };
       setHideReason('room5', false, true);
       Nest.spendEnergy?.([Nest.crow, Nest.fish], 1);
       return;
@@ -676,6 +716,7 @@
     const wasRoom5 = isRoom5Clip(name) && !wasSnack;
     const fr = clip.frames[Math.min(clip.frame, clip.frames.length - 1)];
     clip = null;
+    if (name === 'pudding_room') restoreCrowHatForPudding();
     if (name === 'fish_hungry_cry') releaseFishJar(false);
     releaseCreatures(fr, skipWho);
     if (wasSnack) {
@@ -766,6 +807,7 @@
       if (placedSnack) clearPlacedSnack(true);
       setHideReason('room5', true, true);
     }
+    if (clipName === 'pudding_room') stowCrowHatForPudding(true);
     if (clipName === 'fish_hungry_cry') {
       fishJarTaken = true;
       Nest.props?.setShowState?.('fishfood', { locked: true, hidden: false });
@@ -820,12 +862,47 @@
     else walkCrow();
 
     if (isBed) {
-      if (Nest.fish.inNest()) {
-        Nest.fish.clearActive(false);
-        holdFishInNest();
+      const n = Nest.fish.nest;
+      const inAlready = Nest.fish.inNest();
+      Nest.fish.clearActive(false);
+      if (inAlready) {
+        const x0 = Math.round(Nest.fish.x);
+        const y0 = Math.round(Nest.fish.y);
+        const steps = Math.max(Math.abs(23 - x0), Math.abs(80 - y0));
+        if (steps === 0) {
+          holdFishInNest();
+        } else {
+          const stepDur = 0.12;
+          let acc = 0;
+          Nest.fish.x = x0;
+          Nest.fish.y = y0;
+          Nest.fish.face = 23 < x0 ? -1 : 1;
+          Nest.fish.play({
+            dur: steps * stepDur + 0.05,
+            pose: { nest: true, img: 'fish_shut' },
+            step(t, dt, w) {
+              if (prep !== pRef) { w.act.dur = 0; return; }
+              acc += dt;
+              while (acc >= stepDur && (Math.round(w.x) !== 23 || Math.round(w.y) !== 80)) {
+                acc -= stepDur;
+                const wx = Math.round(w.x), wy = Math.round(w.y);
+                if (wx !== 23) w.x = wx + Math.sign(23 - wx);
+                if (wy !== 80) w.y = wy + Math.sign(80 - wy);
+              }
+              if (Math.round(w.x) === 23 && Math.round(w.y) === 80) w.act.dur = 0;
+            },
+            done: holdFishInNest,
+          });
+        }
+      } else if (n) {
+        const land = () => {
+          if (prep !== pRef) return;
+          Nest.fish.jumpTo(23, 80, 0.5, n.h, holdFishInNest, true);
+        };
+        if (Math.abs(Nest.fish.x - n.approach) < 1.5) land();
+        else Nest.fish.goTo(n.approach, land);
       } else {
-        Nest.fish.clearActive(false);
-        Nest.fish.intoNest(holdFishInNest);
+        holdFishInNest();
       }
     } else {
       Nest.fish.clearActive(false);
@@ -855,16 +932,23 @@
     const wasHeart = name === 'heart_gift';
     const wasRoom5 = isRoom5Clip(name) && !isSnackClip(name);
     prep = null;
+    if (name === 'pudding_room') restoreCrowHatForPudding();
     if (name === 'fish_hungry_cry') releaseFishJar(false);
     for (const c of [Nest.crow, Nest.fish]) {
       if (!c || c === skipWho || c.state === 'held') continue;
+      const wasInNest = animate && name === 'bed_fight' && c.inNest();
       c.clearActive(false);
       c.pose = null;
       c.act = null;
-      c.x = clamp(c.x, c.xMin, c.xMax);
-      c.y = c.floor;
       c.floorBed = false;
-      c.idle(rnd(1, 2));
+      if (wasInNest && c.nest) {
+        c.pose = { nest: true };
+        c.outOfNest(() => c.idle(rnd(1, 2)));
+      } else {
+        c.x = clamp(c.x, c.xMin, c.xMax);
+        c.y = c.floor;
+        c.idle(rnd(1, 2));
+      }
     }
     if (wasRoom5) setHideReason('room5', false, animate);
     if (wasCam) returnCameraHome(animate);
@@ -1053,7 +1137,7 @@
         windowFog = null;
       } else {
         windowFog.t += dt;
-        if (windowFog.t >= windowFog.dur) windowFog = null;
+        if (windowFog.t >= windowFog.hold + WIN_FOG_FADE.length * windowFog.step) windowFog = null;
       }
     }
     if (camHop > 0) camHop = Math.max(0, camHop - dt);
@@ -1181,12 +1265,28 @@
   }
 
   function drawVanish(ctx, v) {
-    const im = Nest.img[v.img];
-    if (im && v.t < 0.25) {
+    if (v.t < 0.25) {
       const rise = Math.round((v.t / 0.20) * 3);
       const alpha = Math.max(0, 1 - v.t / 0.25);
-      Nest.light.drawImage(ctx, `${v.img}_vanish`, im, Math.round(v.x), Math.round(v.y - rise), alpha);
+      if (v.canvas) {
+        const rx = Math.round(v.x), ry = Math.round(v.y - rise);
+        ctx.save();
+        ctx.globalAlpha *= alpha;
+        if (v.flip) {
+          ctx.translate(rx * 2 + v.w, 0);
+          ctx.scale(-1, 1);
+          ctx.drawImage(v.canvas, rx, ry);
+        } else {
+          ctx.drawImage(v.canvas, rx, ry);
+        }
+        ctx.restore();
+      } else {
+        const im = Nest.img[v.img];
+        if (im) Nest.light.drawImage(ctx, `${v.img}_vanish`, im, Math.round(v.x), Math.round(v.y - rise), alpha);
+      }
     }
+    const sx0 = v.starX ?? v.x;
+    const sy0 = v.starY ?? v.y;
     const offsets = [[-2, 0], [3, -3], [6, -1]];
     for (let k = 0; k < offsets.length; k++) {
       const q = v.t - 0.10 - k * 0.07;
@@ -1196,7 +1296,7 @@
       const [dx, dy] = offsets[k];
       ctx.save();
       ctx.globalAlpha = q < 0.30 ? 1 : 0.5;
-      ctx.drawImage(sim, Math.round(v.x + dx), Math.round(v.y + dy - Math.round(q * 8)));
+      ctx.drawImage(sim, Math.round(sx0 + dx), Math.round(sy0 + dy - Math.round(q * 8)));
       ctx.restore();
     }
   }
@@ -1275,8 +1375,9 @@
       ctx.restore();
       return;
     }
-    if (LIT_SPRITES.has(name)) {
-      drawLitScaled(ctx, name, x, y, w, h, flip, alpha);
+    const spriteName = clip?.name === 'window_heart' && WIN_FOG_FADE.includes(name) ? 'fog_19' : name;
+    if (LIT_SPRITES.has(spriteName)) {
+      drawLitScaled(ctx, spriteName, x, y, w, h, flip, alpha);
       return;
     }
     drawScaled(ctx, name, x, y, w, h, flip, alpha);
@@ -1290,9 +1391,11 @@
   function drawBack(ctx) {
     if (!inTent()) return;
     if (windowFog && Nest.room.curt === 'open' && (!clip || clip.name !== 'window_heart')) {
-      const a = Math.max(0, 1 - windowFog.t / windowFog.dur);
-      const fim = Nest.img.fog_22;
-      if (fim && a > 0.01) Nest.light.drawImage(ctx, 'fog_22', fim, 26, 26, a);
+      const fogName = windowFog.t < windowFog.hold
+        ? 'fog_19'
+        : WIN_FOG_FADE[Math.floor((windowFog.t - windowFog.hold) / windowFog.step)];
+      const fim = fogName && Nest.img[fogName];
+      if (fim) Nest.light.drawImage(ctx, fogName, fim, 26, 26, 1);
     }
     if (clip && isCamClip(clip.name)) return;
     if (st.camStep >= 1) {
@@ -1464,7 +1567,7 @@
       layers.push({ y: placedSnack.y + placedSnack.h, draw: () => drawRestingSnack(ctx) });
     }
     for (const v of vanishes) {
-      layers.push({ y: v.y + v.h + 0.2, draw: () => drawVanish(ctx, v) });
+      layers.push({ y: v.layerY ?? (v.y + v.h + 0.2), draw: () => drawVanish(ctx, v) });
     }
     if (clip) {
       layers.push({ y: 79.6, draw: () => drawClip(ctx, bg) });
@@ -1531,6 +1634,7 @@
     sleepHeartTimer = -1;
     if (prep) cancelPrep(null, false);
     if (clip) cancelClip(null, false);
+    restoreCrowHatForPudding();
     releaseFishJar(false);
     placedSnack = null;
     stowedSnackByLetter = null;
@@ -1591,6 +1695,7 @@
     clearPlacedSnack,
     toggleSnack,
     setLetterHidden,
+    spawnHatVanish,
     tryBedFight,
     beginPanel,
     endPanel,
@@ -1651,7 +1756,12 @@
         curioVisual,
         placedSnack: placedSnack ? { id: placedSnack.id, dropping: !!placedSnack.drop } : null,
         stowedSnackByLetter,
-        windowFog: windowFog ? { t: windowFog.t, dur: windowFog.dur } : null,
+        windowFog: windowFog ? {
+          t: windowFog.t,
+          hold: windowFog.hold,
+          step: windowFog.step,
+          img: windowFog.t < windowFog.hold ? 'fog_19' : (WIN_FOG_FADE[Math.floor((windowFog.t - windowFog.hold) / windowFog.step)] || null),
+        } : null,
         winCount: st.winCount,
         cryCount: st.cryCount,
         fishJarTaken,

@@ -163,8 +163,18 @@
     drawBlit(ctx, sprite(hatId, variant), ax, topY, off.dx, off.dy, flip);
   }
 
+  const tempHidden = { crow: new Set(), fish: new Set() };
+  function isTempHidden(who) {
+    return !!who && !!tempHidden[who.name] && tempHidden[who.name].size > 0;
+  }
+  function setTempHidden(who, reason, on) {
+    if (!who || !tempHidden[who.name] || !reason) return;
+    if (on) tempHidden[who.name].add(reason);
+    else tempHidden[who.name].delete(reason);
+  }
+
   function topLift(who, imgName = null) {
-    if (!who || !who.hat || !HATS[who.hat]) return 0;
+    if (!who || !who.hat || !HATS[who.hat] || isTempHidden(who)) return 0;
     const off = POSE_OFF[imgName || who.imgName] || { dy: -5 };
     if (off.hide) return 0;
     return Math.max(0, -off.dy);
@@ -225,17 +235,18 @@
   }
 
   function drawOnBody(ctx, who, ax, topY, flip, imgName) {
+    if (isTempHidden(who)) return;
     drawPose(ctx, who, who && who.hat, ax, topY, flip, imgName);
   }
 
   function drawOnWalk(ctx, who, ax, topY, leanIdx, flip) {
-    if (!who.hat || !HATS[who.hat]) return;
+    if (!who.hat || !HATS[who.hat] || isTempHidden(who)) return;
     const dx = WALK_DX[leanIdx] || 0;
     drawBlit(ctx, sprite(who.hat, 'crow'), ax, topY, dx, -5, flip);
   }
 
   function drawOnHop(ctx, who, ax, topY, frame, flip) {
-    if (!who.hat || !HATS[who.hat]) return;
+    if (!who.hat || !HATS[who.hat] || isTempHidden(who)) return;
     const list = HOP_OFF[who.name];
     const off = (list && list[frame]) || { dx: 0, dy: -3 };
     const variant = who.name === 'fish' && who.hatTilt ? 'fishTilt' : who.name;
@@ -243,7 +254,7 @@
   }
 
   function drawOnHeld(ctx, who, ax, handY, heldKind, flip) {
-    if (!who.hat || !HATS[who.hat]) return;
+    if (!who.hat || !HATS[who.hat] || isTempHidden(who)) return;
     if (who.name === 'crow' && heldKind === 1) return;
     if (who.name === 'fish' && heldKind === 4) return;
     const dy = who.name === 'fish' && heldKind === 2 ? 1 : -3;
@@ -314,7 +325,7 @@
   Nest.HATS = HATS;
   Nest.HAT_LIST = HAT_LIST;
   Nest.hats = {
-    get, set, load, save, onChange,
+    get, set, load, save, onChange, setTempHidden, isTempHidden,
     sprite, drawPose, drawOnBody, drawOnWalk, drawOnHop, drawOnHeld, drawAir, topLift, emoLift,
   };
 })();

@@ -476,6 +476,7 @@
     Nest.fish.face = -1;
     Nest.fish.sleepImg = 'fish_shut';
     Nest.fish.setState('sleep');
+    Nest.room.bedFightSleep = true;
     life.fellAsleep(Nest.crow);
     life.fellAsleep(Nest.fish);
   };

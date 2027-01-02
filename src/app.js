@@ -272,7 +272,14 @@
     const tentNest = Nest.place.nest;
     if (tentNest && tentNest.frontMask) {
       if (nest.length) {
-        if (Nest.room.isCrowOuterActive()) {
+        if (Nest.room.isBedFightSleepActive()) {
+          Nest.crow.draw(ctx);
+          drawCarried(ctx, Nest.crow);
+          Nest.fish.draw(ctx);
+          drawCarried(ctx, Nest.fish);
+          Nest.props.draw(ctx, 'nest');
+          ctx.drawImage(bg, 15, 78, 17, 4, 15, 78, 17, 4);
+        } else if (Nest.room.isCrowOuterActive()) {
           const f = Nest.fish, c = Nest.crow;
           const showW = tentNest.crowOuter?.fish?.showW;
           if (showW) {
@@ -324,6 +331,7 @@
       if (nest.length || Nest.blanket) Nest.room.drawBasketFront(ctx, bg);
     }
     for (const c of ground) c.drawShadow(ctx);
+    Nest.props.drawShadow?.(ctx);
     Nest.gramo?.drawShadow?.(ctx);
     Nest.visitors?.drawShadow?.(ctx);
     Nest.roomShows?.drawShadow?.(ctx);

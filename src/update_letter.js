@@ -99,6 +99,16 @@
     return !!Nest.roomShows?.hasVanish?.() || !!Nest.gramo?.hasVanish?.();
   }
 
+  function stowFishHatForDone(animate = true) {
+    if (!Nest.fish || !Nest.hats?.get?.(Nest.fish) || Nest.hats.isTempHidden(Nest.fish)) return;
+    if (animate) Nest.roomShows?.spawnHatVanish?.(Nest.fish);
+    Nest.hats.setTempHidden(Nest.fish, 'letter_done_in', true);
+  }
+
+  function restoreFishHatForDone() {
+    Nest.hats?.setTempHidden?.(Nest.fish, 'letter_done_in', false);
+  }
+
   function canStartNow() {
     const c = Nest.crow, f = Nest.fish;
     if (!c || !f) return false;
@@ -269,6 +279,7 @@
     doneLineIdx = 0;
     doneNoteOpen = false;
     stowRoomItems(10 + off.dx, 92 + off.dx, true);
+    stowFishHatForDone(true);
 
     prep = {
       kind: 'done',
@@ -350,6 +361,7 @@
       doneLineIdx = 0;
       const off = roomOffset();
       stowRoomItems(10 + off.dx, 92 + off.dx, false);
+      stowFishHatForDone(false);
       startClip('letter_done_in');
       return;
     }
@@ -458,6 +470,7 @@
     doneLines = [];
     doneLineIdx = 0;
     doneNoteOpen = false;
+    restoreFishHatForDone();
     releaseCreatures(lastFr, off);
     restoreRoomItems(true);
     retryAt = Math.max(retryAt, Nest.clock + 0.6);
@@ -488,6 +501,7 @@
     activeKind = null;
     doneLines = [];
     doneLineIdx = 0;
+    restoreFishHatForDone();
     releaseCreatures(fr, off, skipWho, fishInTentNest);
     restoreRoomItems(animate);
     if (requeue && wasWaitingNew && wasVer) {
@@ -551,7 +565,7 @@
       } else if (rawIdx >= clip.frames.length) {
         const finished = clip.name;
         if (finished === 'letter_new_open') finishNewOpen();
-        else if (finished === 'letter_done_in') startClip('letter_done_wait');
+        else if (finished === 'letter_done_in') { restoreFishHatForDone(); startClip('letter_done_wait'); }
         else if (finished === 'letter_done_open') enterDoneRead();
         else if (finished === 'letter_done_close') finishDoneClose();
         else abortActive({ animate: true, requeue: false });
@@ -714,6 +728,8 @@
       }).catch(() => {});
     }
   }
+
+  window.addEventListener('beforeunload', restoreFishHatForDone);
 
   Nest.updateLetter = {
     start,
