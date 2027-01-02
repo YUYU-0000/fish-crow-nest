@@ -25,7 +25,7 @@
   let clearTimer = null;
   let curPin = true;
   let curAuto = true;
-  let appVer = (mVer.textContent || '').replace(/^v/, '') || '0.2.37';
+  let appVer = (mVer.textContent || '').replace(/^v/, '') || '0.2.38';
   let pendingUpdate = null;
 
   function resetClearBtn() {
