@@ -8,7 +8,7 @@
 
 <1>根目录主程序。「main.js」管透明固定尺寸窗口，记忆位置，置顶，开机自启和自动更新。「net.js」「net_probe.js」「net_guard_ps.js」分别管代理状态调度与防漏主控，代理查找与配置探测及出口查询，免弹窗管理员计划任务脚本生成。「bot.js」管本地 Discord 机器人启停，频道权限缓存监听，主动与追问独立开关读写，触发历史与跨窗及近 30 轮缓存消耗监控，所有隐私路径只存本机配置不进仓库。「preload.js」向画面暴露桌面接口。「index.html」和「style.css」管页面结构和像素木头样式。「package.json」管依赖与安装包构建配置。
 
-<2>核心画面与行为，位于「src/」。「core.js」管读图，屋子登记表「Nest.ROOMS」，随机夹紧，逐格绘制，弹簧物理，本地读写，拎起打断广播，定时工具和出错卡住记录。「world.js」管房间切换与天色，窗帘与云层无缝渐变，小物件逐格明暗，鱼缸下小木柜，墙上爱心状态和屋里通用粒子。「hats.js」管帽子资料登记表，持久化与各姿势一比一头顶绘制。「creature.js」管两只共用的身体，走法，嘴部挂点，单嘴叼物保护与统一打断收尾。「life.js」管作息计划，清醒值和白天发呆决策。「night.js」管半夜醒法，下床转转，被吵攒烦起床气和两只一起醒着。「acts.js」管窝里动作，鱼缸互动，小动作与点击，开关灯窗帘，双人存活守护，碰面互动和帽子筛选预留口。「trinkets.js」管平常藏在窝里的三样送礼小物的物理，掉落，拎起与叼回窝里。「feed.js」管两只饱食度数值与存档，晃罐掉出的单颗浆果与花生碎屑物理，以及乌鸦吃食与吃饱扭头不吃互动。「gramo.js」管屋里留声机摆放，收起出现效果，位置与开关存档，按房间灯光上色，唱片喇叭音符动画及两只偶发听歌互动。「acts_more.js」管九组日常新动作与四条触发通道。「hat_acts.js」管屋里帽子一起戴摘与通用帽子互动（扶帽子，帽子飞走，帽尖或帽檐碰碰）及圣诞帽专属挂袜子彩蛋。「shine.js」管平常收在窝里的亮片物理和互动。「props_art.js」由脚本导出，存小物件像素和配色。「props.js」「props_crow.js」「props_crow_life.js」「props_fish.js」管桌上罐子，绿植，鱼食罐，架子整理及日常吃喂哄找互动。「ui_shell.js」管左侧木条工具栏，上下滚动，外侧状态边条，长按拖动排序，弹窗面板状态与切换，底部说明条，提醒条和窗口拖拽。「ui_net.js」管代理主页和三个二级设置页。「ui_bot.js」管本地机器人主页，频道权限，主动追问和缓存消耗四套页面。「ui_manage.js」管小屋管理卡片和运行记录纸条。「ui_wardrobe_shows.js」管物品图鉴分类与条目表以及小舞台表演共用辅助与注册。「wardrobe_show_gramo.js」「wardrobe_show_food.js」「wardrobe_show_find.js」分别管留声机，食物和杂物三类物品图鉴小舞台表演。「wardrobe_show_trans.js」管物品图鉴小舞台的物品消失，切段过渡与取消反应。「wardrobe_show_hat.js」管小舞台帽子点击戴上，摘掉与换帽表演。「ui_wardrobe_stage.js」管物品图鉴红丝绒聚光小舞台渲染，弹簧，打招呼点击与表演调度。「ui_wardrobe.js」管物品图鉴四类切换，格子翻页，帽子点击戴摘与留声机摆收。「ui_scene.js」管屋子图鉴面板，按登记表展示小图，切换房间与翻页。「ui_health.js」管左侧小苗健康状态面板，分开展示两只的饱食度，清醒值与实时表情头像，以及点一只另一只吃醋和头像随机小动作。「eggs.js」管节日彩蛋收藏册与跨年烟花演播。「update_letter.js」管新版本来信的屋里送达，守信循环与点信跳转更新。「app.js」管屋里鼠标手势和画面主循环。
+<2>核心画面与行为，位于「src/」。「core.js」管读图，屋子登记表「Nest.ROOMS」，随机夹紧，逐格绘制，弹簧物理，本地读写，拎起打断广播，定时工具和出错卡住记录。「rooms.js」管每间屋子的地点表「Nest.rooms」，当前屋子指针「Nest.place」，按名查找「Nest.placeOf」与部件有无判断「Nest.hasPlace」。「world.js」管房间切换搬家与天色，窗帘与云层无缝渐变，小物件逐格明暗，帐篷睡姿遮罩与顺序，柜门，相框爱心状态和屋里通用粒子。「notes.js」管书架四张随机不重样便签的持久化，按灯光上色和点击下陷冒金星。「hats.js」管帽子资料登记表，持久化与各姿势一比一头顶绘制。「creature.js」管两只共用的身体，走法，嘴部挂点，单嘴叼物保护与统一打断收尾。「life.js」管作息计划，清醒值和白天发呆决策。「night.js」管半夜醒法，下床转转，被吵攒烦起床气和两只一起醒着。「acts.js」管窝里动作，鱼缸互动，小动作与点击，开关灯窗帘，双人存活守护，碰面互动和帽子筛选预留口。「trinkets.js」管平常藏在窝里的三样送礼小物的物理，掉落，拎起，分屋存档与叼回窝里。「feed.js」管两只饱食度数值与存档，晃罐掉出的单颗浆果，花生碎屑与无缸鱼食碎物理，以及乌鸦吃食，吃饱扭头不吃和小鱼吃地上鱼食互动。「gramo.js」管屋里留声机摆放，收起出现效果，分屋位置与开关存档，按房间灯光上色，唱片喇叭音符动画及两只偶发听歌互动。「acts_more.js」管九组日常新动作与四条触发通道。「hat_acts.js」管屋里帽子一起戴摘与通用帽子互动（扶帽子，帽子飞走，帽尖或帽檐碰碰）及圣诞帽专属挂袜子彩蛋。「shine.js」管平常收在窝里的亮片物理，分屋存档和互动。「props_art.js」由脚本导出，存小物件像素和配色。「props.js」「props_crow.js」「props_crow_life.js」「props_fish.js」管桌上罐子，绿植，鱼食罐，分屋存档，架子整理及日常吃喂哄找互动。「ui_shell.js」管左侧木条工具栏，整格滚动与向下提示三角，外侧状态边条，长按拖动排序，弹窗面板状态与切换，底部说明条，提醒条和窗口拖拽。「ui_net.js」管代理主页和三个二级设置页。「ui_bot.js」管本地机器人主页，频道权限，主动追问和缓存消耗四套页面。「ui_manage.js」管小屋管理卡片和运行记录纸条。「ui_wardrobe_shows.js」管物品图鉴分类与条目表以及小舞台表演共用辅助与注册。「wardrobe_show_gramo.js」「wardrobe_show_food.js」「wardrobe_show_find.js」分别管留声机，食物和杂物三类物品图鉴小舞台表演。「wardrobe_show_trans.js」管物品图鉴小舞台的物品消失，切段过渡与取消反应。「wardrobe_show_hat.js」管小舞台帽子点击戴上，摘掉与换帽表演。「ui_wardrobe_stage.js」管物品图鉴红丝绒聚光小舞台渲染，弹簧，打招呼点击与表演调度。「ui_wardrobe.js」管物品图鉴四类切换，格子翻页，帽子点击戴摘与留声机摆收。「ui_scene.js」管屋子图鉴面板，按登记表展示小图，切换房间与翻页。「ui_health.js」管左侧小苗健康状态面板，分开展示两只的饱食度，清醒值与实时表情头像，以及点一只另一只吃醋和头像随机小动作。「eggs.js」管节日彩蛋收藏册与跨年烟花演播。「update_letter.js」管新版本来信的屋里送达，守信循环与点信跳转更新。「app.js」管屋里鼠标手势和画面主循环。
 
 <3>成品图，图库与画图脚本。「assets/」存房间各时段底图，小鱼和乌鸦全部动作表情图以及软件图标。「gallery/」存按分类整理好的纯 gif 动作图库与索引页，不打进安装包。「art/」存像素画和房间生成脚本，「export.py」负责导出全部成品图与「src/props_art.js」，「feed.py」存饿值新图，「preview/」存早期画稿预览底档。
 
@@ -132,9 +132,30 @@
 
 <5>记录空状态。没毛病时那行字上面画两只闭眼贴着打盹，乌鸦「crow_shut」朝右在左，小鱼「fish_shut」朝左在右，两只叠两格，画布 30 乘 16 放大两倍。
 
-<6>工具栏滚动。底部收起箭头「#bFold」固定不动，上方按钮区「#barView」高 194px，图标装不下时支持滚轮和触控板上下滚，滚轮一下走一格并对齐停靠，停靠点让溢出那一头恰好露半个图标，到头处全是完整的，不显示滚动条，滚到哪里存进「nest.barScroll」。点露半个的图标先滑到完整再打开面板。长按拖动换序时拖到上下边缘自动滚动并在松手后落准位置。设置图标有新版本亮金边，网络异常图标变红，滚到视口外时在那一头露半个图标的边上亮同色细条。
+<6>工具栏滚动。底部收起箭头「#bFold」（24 乘 18px）固定在最下面，按钮 24 乘 24px，间距 3px，离上边框 3px，上方按钮区「#barView」高 159px 最多显示六格，底下留空。停靠点按整格 27px 对齐，滚轮或触控板一下走一格，停下来总是六个完整图标，鼠标在下方空白区滚动同样有效，不显示滚动条，滚动位置存入「nest.barScroll」，图标少于七个时不滚。下面还有未显示的图标时，第六格底下 6px（top 168px）居中显示 5 乘 3 金色「#F6C453」向下小三角「#barMore」（三行 #####，.###.，..#..），滚到底或少于七个图标隐藏，不能点，不闪烁，没有向上三角。长按拖动换序时拖到可视区上下边缘自动滚并按 27px 格距落位。设置图标有新版本亮金边（拖动中空格子「.dragSlot」不亮），网络异常图标变红，滚到视口外时在对应上下端（top 0 / 163px）亮同色 16 乘 2px 细条。
 
-<7>屋子图鉴。工具栏图标用「assets/ui_scene.png」，插在物品图鉴下方，旧存档里缺这项时自动接在物品图鉴后面不打乱原顺序。屋子统一登记在「src/core.js」的「Nest.ROOMS」，每间写清名字「id」，房间底图前缀「prefix」，预览小图「thumb」和提示「tip」，读图与切房自动跟着登记表走，以后加屋子只需加图并加一行登记。当前登记默认小屋「home」（小图「scene_home.png」，提示「默认小屋。」），面板一页两张，空位点不动并提示「空的。」，只有一页时隐藏翻页。所住房间存入「nest.room」，存档房间不在登记表时自动回默认小屋。切房走 0.42 秒房间淡入淡出，家具，摆件与两只不动，不做自动按钮。
+<7>屋子图鉴，多屋地点表，帐篷小屋与分屋存档。
+
+1-屋子登记与加新屋步骤。工具栏图标用「assets/ui_scene.png」，插在物品图鉴下方，面板一页两张，空位提示「空的。」，只有一页时隐藏翻页。当前登记默认小屋「home」（底图前缀「room」，小图「scene_home.png」，提示「默认小屋。」）与帐篷小屋「tent」（底图前缀「tent」，小图「scene_tent.png」，提示「帐篷小屋。」）。以后加一间屋按三步：把 24 张「前缀_时段_窗帘_灯.png」底图，120 乘 90 小图及遮罩，柜门，便签等新图放进「assets/」，非底图的新图名加进「src/core.js」的「NAMES」；在「src/core.js」的「Nest.ROOMS」加一行登记；在「src/rooms.js」写地点表并挂进「Nest.rooms」。
+
+2-地点表「Nest.rooms」各项含义与缺项影响。
+- 「bounds」全屋碰撞边界（xMin，xMax，ceil）；「crow」「fish」两只开场 x，地板高度 floor 与地上可走范围 xMin，xMax。
+- 「surf」各台面高度 y 与左右 x0，x1，含木架「shelf」，桌面或柜面「desk」（可配暂放位 parkX，吃零食站位上限 snackMaxX 与不可落物区 block 如台灯底座），鱼缸架「stand」与地面「floor」。缺「shelf」不抽乌鸦检视和整理架子；缺「stand」不抽撞架吃鱼食与站架倒鱼食；缺「desk」不抽上桌吃零食，上桌开盖取放和上桌倒鱼食。
+- 「bowl」鱼缸圆心与半径，落水区 catchR/catchTopOff，缸底亮片位 spot，进出看缸位 enterX/rimApproachX/rim/offRimX/watchX/outX，占宽 span，水泡与水草位 bubble/weed。缺「bowl」不抽游水，缸沿看鱼，捞亮片，缸底送亮片，缸边生闷气，缸里讨喂食，圣诞帽挂袜子与碰帽尖，也不画水草水泡，喂鱼改为落地上吃。
+- 「nest」两只进窝与睡姿位 crow/fish（approach，x，y，h，face），遮罩名 frontMask/rimMask，乌鸦外侧睡姿 crowOuter（含小鱼裁剪宽 showW），藏物与拱盖位 propSpot/hideSpot/rimSpot/shoveSpot/trinketSpots/trinketHome，抛入接住区 catch，篮沿 basket，以及可选的被子与叠背点 blanketBottom/tidyBlanket/tuckBlanket/tidySparkle/squeezeHeart/stack/watchHideX/lidTargetX/lidEnterX。缺「nest」不抽进窝玩，挤窝，藏翻亮片和收放小物，睡觉改为就地睡；缺 tidyBlanket/tuckBlanket 不抽理被子与盖被子，缺 stack 不抽踩背够亮片。
+- 「window」点击区 hit，看窗与扯窗帘位 lookX/curtainX，看星星位 stars，挂袜子位 sock，静态窗景标记 staticSky（为真时不画动态云，流星，小鸟，微风与阳光灰）。缺「window」不抽看窗外，看流星和扯窗帘；缺 sock 不抽圣诞帽挂袜子。
+- 「lamp」点击区 hit，光源坐标 pos，开关灯站位 stand 与碰落桌面范围 bump。缺「lamp」不抽开关灯且灯光不叠台灯暖光。
+- 「cup」热杯子冒热气坐标，缺这项不画热气。
+- 「cabinet」柜门坐标 x，y，点击区 hit 与可选开柜整图 openImg（缺省用内置双门像素画）。
+- 「heart」相框点击区 hit，高光点 glint 或断网改色像素坐标 pixels（缺省用内置爱心贴图）。
+- 「rug」半夜被吵下床睡地毯的 x；「shineFloorY」「trinketFloorY」亮片和三样小物落地 y；「gramo」留声机默认位 home 与拖动边界 xMin/xMax/ceil/floorMin/floorMax。
+- 「propsHome」各罐子和绿植默认归位（台面名加 x），表里没列的物件在该屋为 away 隐藏不出现（帐篷小屋隐藏绿植，回默认小屋仍在）；「notes」书架便签四格坐标，缺这项不显示便签。
+
+3-帐篷小屋的两种睡法与遮罩。只对进了窝的盖遮罩，走在帐篷前面的不盖，睡姿直接画「crow_shut」「fish_shut」不缩放。「tent_front_mask」盖帐篷布加窝沿，「tent_rim_mask」只盖窝沿，按遮罩不透明像素行段从当前房间底图原样重画。小鱼在外侧（fishOuter）用表里「nest.crow」(21, 80) 朝右和「nest.fish」(27, 80) 朝左，先画乌鸦再画小鱼再盖「tent_front_mask」。乌鸦在外侧（crowOuter）用「nest.crowOuter」：小鱼 (23, 78) 朝左且只画左边 9 列（showW 9），盖「tent_front_mask」，再画乌鸦 (24, 82) 朝右（戴帽时单独把乌鸦的帽子扣掉「tent_front_mask」区域再画，不压出帐篷布），最后盖「tent_rim_mask」。后进窝的那只在外侧，一起进窝或睡着搬家随机定，当晚定下后不再换（半夜醒来坐着打哈欠沿用同一套位置和遮罩），第二晚重置；只有一只在窝里时用 fishOuter 坐标与「tent_front_mask」。
+
+4-无鱼缸时的喂鱼与便签。在没有「bowl」的屋里，手动拎着鱼食罐在地上方 6 格以上晃开盖子后再晃，鱼食碎（kind 为 flake）直接落到地上不落柜面，小鱼不饱时蹦过去用「fish_push」低头啄三下吃掉并「fish_happy」，一次加 20 饱食度，饿时冒心。乌鸦喂鱼时从柜面开盖并叼起鱼食罐跳下地，走到小鱼旁倾身倒出鱼食碎，再叼回柜面盖好盖子；鱼食罐掉地上时小鱼照旧能顶开盖子吃。帐篷小屋书架四张便签随机选纸「note_paper_0–3」与四张不重样图案「note_*」，按房间灯光 0.65 强度上色，点一下下陷一格回弹并冒一颗「fx_star_gold」，暂不出字。
+
+5-搬家与分屋存档键名。点图鉴换屋走 0.42 秒房间淡入淡出，先停掉两只当前动作并放下嘴里叼着的物件，换完站到新屋开场位；睡着时换屋直接在新屋窝里接着睡。各屋独立存档（默认小屋「home」用原键名，其余屋按「键名.屋子id」另存，初次进入用地点表默认值）：罐子与盖子「nest.props」和「nest.props.<id>」，留声机「nest.gramo」和「nest.gramo.<id>」，亮片「nest.shine」和「nest.shine.<id>」，三样小物「nest.trinkets」和「nest.trinkets.<id>」，便签「nest.notes.<id>」。全屋共用存档：当前屋子「nest.room」，饱食度「nest.feed」，清醒值「nest.wake」，作息计划「nest.life」，帽子「nest.hats」，节日彩蛋「nest.eggs」，工具栏顺序与滚动位「nest.barOrder」「nest.barScroll」，运行记录「nest.log」。
 
 ### <7>节日彩蛋收藏册
 

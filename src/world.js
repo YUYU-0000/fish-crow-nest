@@ -607,7 +607,6 @@
   Nest.light = { lightPx, sprite: litSprite, image: litImage, drawImage: drawLitImage };
 
   // 屋里自己会动的小东西，包括阳光灰，鱼缸泡泡，热气，窗外云鸟流星，窗帘和相框。
-  const isNight = () => ['night', 'deep', 'dawn'].includes(room.time);
   const isDay = () => ['morning', 'day', 'dusk'].includes(room.time);
 
   function glassAt(x, y) {
