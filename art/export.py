@@ -167,8 +167,8 @@ def crow_eye(g, kind, ox=0, oy=0):
         put(g, [(10 + ox, 5 + oy)], 'E')
     elif kind == 'soft':         # 半垂着眼，脸红，嘴上不说。
         put(g, e[:2], 'B'); put(g, e[2:], 'K'); put(g, [(10 + ox, 5 + oy)], 'E')
-    elif kind == 'angry':        # 眯眼瞪人，眉毛往下压。
-        put(g, e[:2], 'B'); put(g, e[2:], 'K'); put(g, [(9 + ox, 2 + oy), (10 + ox, 2 + oy), (11 + ox, 3 + oy)], 'K')
+    elif kind == 'angry':        # 用力闭眼，不画眉毛。
+        put(g, e, 'B'); put(g, [(10 + ox, 2 + oy), (11 + ox, 3 + oy), (10 + ox, 4 + oy)], 'K')
     elif kind == 'sparkle':      # 眼睛亮起来，带两个亮点。
         put(g, [e[0], e[3]], 'W'); put(g, [e[1], e[2]], 'K')
 
@@ -281,7 +281,7 @@ save(g, FC2, 'fish_delight')
 # 纳闷表情，歪着头十度，眼睛照常，配合头上冒问号。
 crow_rot(CC2).save(os.path.join(OUT, 'crow_puzzled.png'))
 g = grid(CBASE)                                          # 干看着，眼皮耷拉，眼珠往下。
-put(g, [(10, 3), (11, 3), (10, 4)], 'B'); put(g, [(11, 4)], 'K'); put(g, [(9, 3), (10, 3), (11, 3), (12, 3)], 'o'); save(g, CC2, 'crow_sulk')
+put(g, [(10, 3), (11, 3), (11, 4)], 'K'); put(g, [(10, 4)], 'W'); save(g, CC2, 'crow_sulk')
 g = crow_lean(open_beak=True)                            # 送东西，探身，背后翅膀翘一点。
 put(g, [(1, 6), (2, 6), (3, 6), (0, 7)], 'o'); put(g, [(1, 7), (2, 7), (3, 7)], 'D'); save(g, CC2, 'crow_bow')
 g = crow_lean()                                          # 谢幕鞠躬，嘴闭上，背后翅膀再抬高一格，看得出是张开的。
