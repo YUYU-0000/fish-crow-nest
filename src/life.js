@@ -426,7 +426,7 @@
 
   // 发呆完按顺序挑一件事做。
   life.decide = (c) => {
-    if (Nest.visitors?.holdsCreature?.(c) || Nest.roomShows?.holdsCreature?.(c)) { c.wait = 1; return true; }
+    if (Nest.visitors?.holdsCreature?.(c) || Nest.roomShows?.holdsCreature?.(c) || Nest.updateLetter?.isActive?.()) { c.wait = 1; return true; }
     if (c.night.pulled) { c.night.pulled = false; Nest.wake.afterPull(c); return true; }
     if (life.sleepy(c)) {
       if (Nest.visitors?.isPresent?.() || Nest.visitors?.hasLeftoverEggs?.()) {

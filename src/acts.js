@@ -368,6 +368,7 @@
 
   const POKE_OK = ['idle', 'walk', 'hop', 'act'];
   acts.poke = (c) => {
+    if (Nest.updateLetter?.isActive?.()) return;
     if (c === Nest.crow && Nest.actsMore?.onCrowPoke?.(c)) return;
     if (c.asleep()) return Nest.wake.disturb(c, 1.5, 'user');
     if (Nest.alert.awake(c)) {
@@ -689,7 +690,7 @@
   meet.setCool = (sec) => { meet.coolUntil = Math.max(meet.coolUntil, Nest.clock + (sec ?? rnd(...COOL))); };
 
   meet.update = () => {
-    if (Nest.visitors?.isPrepping?.() || Nest.roomShows?.isBusy?.() || Nest.roomShows?.hasPlacedSnack?.()) return;
+    if (Nest.visitors?.isPrepping?.() || Nest.roomShows?.isBusy?.() || Nest.roomShows?.hasPlacedSnack?.() || Nest.updateLetter?.isActive?.()) return;
     const c = Nest.crow, f = Nest.fish;
     if (Nest.life.sleepy(c) || Nest.life.sleepy(f) || Nest.alert.drowsy(c) || Nest.alert.drowsy(f)) return;
     if (hasPlace('bowl') && f.state === 'swim' && meet.rimFor !== f.swimId) {

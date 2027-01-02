@@ -68,6 +68,9 @@ window.Nest = {};
     'lemon_1l_p', 'lemon_gulp', 'lemoncake_body_p',
     'pudding_1n', 'pudding_2n', 'pudding_air', 'pudding_air1',
     'pudding_air1_l', 'pudding_air1_r', 'pudding_air_l', 'pudding_air_r',
+    'mail_heart', 'mail_heart_2', 'mail_heart_3', 'mail_heart_4',
+    'mail_open', 'mail_pink', 'mail_pink_o0', 'mail_pink_o1', 'mail_pink_p',
+    'mail_roll_0', 'mail_roll_1',
   ];
   for (const r of ROOMS) {
     if (r.thumb) NAMES.push(r.thumb);

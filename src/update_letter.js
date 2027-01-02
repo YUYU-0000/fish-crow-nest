@@ -1,419 +1,475 @@
-// 新版本来信的屋里演播与守信循环，点开地上的信后打开管理页提示更新。
+// 新版本来信的逐帧屋里演播，等点信后播完开信动画再打开管理页并出底部提示条。
 (() => {
-  const { clamp } = Nest;
-
-  const ENV_ROWS = ['ooooooo', 'oEFFFEo', 'oFEWEFo', 'oFFwFFo', 'ooooooo'];
-  const ENV_PAL = { o: '#2a1a10', F: '#f6e7d2', E: '#dfcbaf', W: '#f07a8e', w: '#ca4e66' };
-  const envCv = document.createElement('canvas');
-  envCv.width = 7;
-  envCv.height = 5;
-  Nest.drawRows(envCv.getContext('2d'), ENV_ROWS, ENV_PAL, 0, 0);
-
-  const BOT = 72;
-  const EY = BOT - 5;
-  const CK = [[0.7, 0.16], [1.15, 0.18], [3.75, -0.16], [4.05, 0.2], [4.9, 0.18], [5.6, 0.16], [6.15, 0.12], [9.0, 0.16]];
-  const EK = [[1.15, 0.3], [9.1, 0.2]];
-  const FK = [[1.6, 0.2], [3.6, 0.22], [4.3, 0.2], [4.75, 0.2], [5.0, 0.16], [7.0, 0.18], [9.15, 0.16]];
-  const CROW_LEAN = [-2, -1, 0, 1, 2, 1, 0, -1];
-  const CROW_FEET = [0, 1, 1, 0, 0, 2, 2, 0];
-  const CROW_LIFT = [0, 1, 1, 0, 0, 1, 1, 0];
-  const NOTE_TEXT = '小窝有新版本啦，点信就能去更新，点这关掉。';
+  const { rnd, clamp } = Nest;
+  const D = () => Nest.LETTER_DATA;
+  const isCrowName = (n) => n === 'crow' || n.startsWith('crow_');
+  const isFishName = (n) => n === 'fish' || n.startsWith('fish_');
+  const LIT_SPRITES = new Set([
+    'mail_pink', 'mail_pink_p', 'mail_pink_o0', 'mail_pink_o1',
+    'mail_gold', 'mail_gold_p', 'mail_gold_o0', 'mail_gold_o1',
+    'mail_open', 'mail_roll_0', 'mail_roll_1', 'mail_roll_2', 'mail_roll_3', 'mail_roll_4',
+    'mail_heart', 'mail_heart_2', 'mail_heart_3', 'mail_heart_4', 'mail_text',
+  ]);
+  const NOTE_NEW_TEXT = '小窝有新版本啦，点现在更新就行，点这关掉。';
 
   let phase = 'idle';
+  let activeKind = null;
   let version = '';
-  let queuedVer = '';
-  let enter = null;
-  let t = 0;
-  let leaveT = 0;
-  let noteShown = false;
-  let ci = 0, ei = 0, fi = 0;
-  const sc = { sq: 0, v: 0 };
-  const se = { sq: 0, v: 0 };
-  const sf = { sq: 0, v: 0 };
+  let queuedNewVer = '';
+  let retryAt = 0;
+  let prep = null;
+  let clip = null;
+  let stowedGramo = false;
+  let stowedProps = [];
 
-  const lerp = (a, b, k) => a + (b - a) * clamp(k, 0, 1);
-  const hopk = (k, h = 2, n = 2) => -Math.round(Math.abs(Math.sin(k * Math.PI * n)) * h);
+  function roomOffset() {
+    return Nest.room?.theme === 'tent' ? { dx: 0, dy: 0 } : { dx: -3, dy: 0 };
+  }
 
-  function currentLetterX() {
-    if (t >= 9.1) return 59;
-    if (t >= 9.0) return 57 + Math.round(((t - 9.0) / 0.1) * 2);
-    return 57;
+  function findInFrame(fr, pred) {
+    return (fr || []).find((o) => pred(o[0])) || null;
+  }
+
+  function clipYFor(cdata, frameIdx, name) {
+    const list = cdata?.clips;
+    if (!list || !list.length) return null;
+    for (const r of list) {
+      if (frameIdx >= r.from && frameIdx <= r.to && r.name === name) return r.clipY;
+    }
+    return null;
+  }
+
+  function stowRoomItems(xMin, xMax, animate = true) {
+    Nest.roomShows?.setLetterHidden?.(true, animate);
+    const g = Nest.gramo;
+    if (g && g.isVisualPlaced?.()) {
+      const gx0 = g.item.x, gx1 = g.item.x + 22;
+      if (gx1 > xMin && gx0 < xMax) {
+        stowedGramo = true;
+        g.setLetterHidden?.(true, animate);
+      }
+    }
+    stowedProps = [];
+    for (const p of Nest.props?.items || []) {
+      if (p.on !== 'floor' || p.showHidden) continue;
+      if (p.x + p.w > xMin && p.x < xMax) {
+        stowedProps.push(p.id);
+        Nest.props?.setShowState?.(p.id, { hidden: true, locked: true });
+      }
+    }
+  }
+
+  function restoreRoomItems(animate = true) {
+    Nest.roomShows?.setLetterHidden?.(false, animate);
+    if (stowedGramo) {
+      stowedGramo = false;
+      Nest.gramo?.setLetterHidden?.(false, animate);
+    }
+    if (stowedProps.length) {
+      for (const id of stowedProps) Nest.props?.setShowState?.(id, { hidden: false, locked: false });
+      stowedProps = [];
+    }
+  }
+
+  function hasPendingVanish() {
+    return !!Nest.roomShows?.hasVanish?.() || !!Nest.gramo?.hasVanish?.();
   }
 
   function canStartNow() {
     const c = Nest.crow, f = Nest.fish;
     if (!c || !f) return false;
-    if (Nest.hand?.holding || Nest.eggs?.isPlaying?.() || Nest.eggs?.isFading?.()) return false;
-    const ok = (w) => w.isFree() && w.onFloor() && (w.state !== 'hop' || w.hopLift() === 0);
-    return ok(c) && ok(f);
-  }
-
-  function resetShowTimers() {
-    t = 0;
-    leaveT = 0;
-    noteShown = false;
-    ci = ei = fi = 0;
-    sc.sq = sc.v = 0;
-    se.sq = se.v = 0;
-    sf.sq = sf.v = 0;
-  }
-
-  function beginEnter(clean) {
-    const c = Nest.crow, f = Nest.fish;
-    const cx0 = c ? c.x - 8 : 40;
-    const cy0 = c ? c.y : BOT;
-    const fx0 = f ? f.x - 8 : 92;
-    const fy0 = f ? f.y : BOT + 1;
-    if (c) c.clearActive(false);
-    if (f) f.clearActive(false);
-    const cd = Math.hypot(40 - cx0, BOT - cy0);
-    const fd = Math.hypot(92 - fx0, BOT + 1 - fy0);
-    const dur = clamp(Math.max(cd / 32, fd / 26), 0.35, 2.2);
-    queuedVer = '';
-    version = clean;
-    resetShowTimers();
-    if (cd < 1.5 && fd < 1.5) {
-      enter = null;
-      phase = 'show';
-      return;
+    if (Nest.hand?.holding) return false;
+    if (Nest.eggs?.isPlaying?.() || Nest.eggs?.isFading?.()) return false;
+    if (Nest.visitors?.isPresent?.() || Nest.visitors?.isPrepping?.()) return false;
+    if (Nest.roomShows?.isBusy?.()) return false;
+    for (const w of [c, f]) {
+      if (!w.isFree() || w.inBed() || w.inNest()) return false;
+      if (Nest.life?.sleepy?.(w) || Nest.alert?.drowsy?.(w) || Nest.feed?.isEating?.(w)) return false;
     }
-    enter = { cx0, cy0, fx0, fy0, cd, fd, t: 0, dur };
-    phase = 'enter';
+    return true;
+  }
+
+  function syncCreaturesToFrame(fr, off) {
+    if (!fr) return;
+    const cf = findInFrame(fr, isCrowName);
+    const ff = findInFrame(fr, isFishName);
+    if (cf && Nest.crow && Nest.crow.state !== 'held') {
+      Nest.crow.x = cf[1] + off.dx + cf[3] / 2;
+      Nest.crow.y = cf[2] + off.dy + cf[4];
+      Nest.crow.face = cf[5] ? -1 : 1;
+      Nest.crow.pose = { letter: true, img: cf[0], floor: true };
+    }
+    if (ff && Nest.fish && Nest.fish.state !== 'held') {
+      Nest.fish.x = ff[1] + off.dx + ff[3] / 2;
+      Nest.fish.y = ff[2] + off.dy + ff[4];
+      Nest.fish.face = ff[5] ? 1 : -1;
+      Nest.fish.pose = { letter: true, img: ff[0], floor: true };
+    }
+  }
+
+  function releaseCreatures(lastFr, off, skipWho = null) {
+    const cf = findInFrame(lastFr, isCrowName);
+    const ff = findInFrame(lastFr, isFishName);
+    const visHold = (c) => !!Nest.visitors?.holdsCreature?.(c);
+    if (skipWho) { skipWho.pose = null; skipWho.act = null; }
+    if (Nest.crow && Nest.crow !== skipWho && Nest.crow.state !== 'held' && !visHold(Nest.crow)) {
+      Nest.crow.setState('idle');
+      Nest.crow.pose = null;
+      Nest.crow.act = null;
+      Nest.crow.x = clamp(cf ? Math.round(cf[1] + off.dx + cf[3] / 2) : Nest.crow.x, Nest.crow.xMin, Nest.crow.xMax);
+      Nest.crow.y = Nest.crow.floor;
+      Nest.crow.face = cf ? (cf[5] ? -1 : 1) : Nest.crow.face;
+      Nest.crow.sq = Nest.crow.sqv = 0;
+      Nest.crow.idle(rnd(1.2, 2.6));
+    }
+    if (Nest.fish && Nest.fish !== skipWho && Nest.fish.state !== 'held' && !visHold(Nest.fish)) {
+      Nest.fish.setState('idle');
+      Nest.fish.pose = null;
+      Nest.fish.act = null;
+      Nest.fish.x = clamp(ff ? Math.round(ff[1] + off.dx + ff[3] / 2) : Nest.fish.x, Nest.fish.xMin, Nest.fish.xMax);
+      Nest.fish.y = Nest.fish.floor;
+      Nest.fish.face = ff ? (ff[5] ? 1 : -1) : Nest.fish.face;
+      Nest.fish.sq = Nest.fish.sqv = 0;
+      Nest.fish.idle(rnd(1.2, 2.6));
+    }
+  }
+
+  function startClip(name) {
+    const cdata = D()?.[name];
+    if (!cdata) return false;
+    const off = roomOffset();
+    if (Nest.crow && Nest.crow.state !== 'held') {
+      Nest.crow.clearActive(false);
+      Nest.crow.play({ dur: 9999, step() {}, pose: { letter: true, floor: true } });
+    }
+    if (Nest.fish && Nest.fish.state !== 'held') {
+      Nest.fish.clearActive(false);
+      Nest.fish.play({ dur: 9999, step() {}, pose: { letter: true, floor: true } });
+    }
+    clip = {
+      name,
+      data: cdata,
+      fps: cdata.fps || 20,
+      frames: cdata.frames,
+      loop: cdata.loop || null,
+      t: 0,
+      frame: 0,
+      off,
+    };
+    phase = 'play';
+    syncCreaturesToFrame(cdata.frames[0], off);
+    return true;
+  }
+
+  function beginNewPrep(clean) {
+    const cdata = D()?.letter_new_in;
+    if (!cdata || !Nest.crow || !Nest.fish) return false;
+    const off = roomOffset();
+    const f0 = cdata.frames[0];
+    const cf = findInFrame(f0, isCrowName);
+    const ff = findInFrame(f0, isFishName);
+    const crowTx = cf ? clamp(Math.round(cf[1] + off.dx + cf[3] / 2), Nest.crow.xMin, Nest.crow.xMax) : Nest.crow.x;
+    const crowFace = cf ? (cf[5] ? -1 : 1) : 1;
+    const fishTx = ff ? clamp(Math.round(ff[1] + off.dx + ff[3] / 2), Nest.fish.xMin, Nest.fish.xMax) : Nest.fish.x;
+    const fishFace = ff ? (ff[5] ? 1 : -1) : -1;
+
+    queuedNewVer = '';
+    version = clean;
+    activeKind = 'new';
+    phase = 'prep';
+    stowRoomItems(38 + off.dx, 100 + off.dx, true);
+
+    prep = {
+      kind: 'new',
+      clipName: 'letter_new_in',
+      crowTx,
+      crowFace,
+      fishTx,
+      fishFace,
+      crowDone: false,
+      fishDone: false,
+      t: 0,
+    };
+    const pRef = prep;
+    const holdAt = (c, face, key) => {
+      if (prep !== pRef) return;
+      c.face = face;
+      pRef[key] = true;
+      c.play({ dur: 14, step() {}, pose: { floor: true } });
+    };
+    const ch = Nest.propsKit?.crowHelpers;
+    Nest.crow.clearActive(false);
+    const walkCrow = () => {
+      if (prep !== pRef) return;
+      if (Math.abs(Nest.crow.x - crowTx) < 1.5) holdAt(Nest.crow, crowFace, 'crowDone');
+      else Nest.crow.goTo(crowTx, () => holdAt(Nest.crow, crowFace, 'crowDone'));
+    };
+    if (Nest.crow.inNest()) Nest.crow.outOfNest(walkCrow);
+    else if (ch?.atDesk?.(Nest.crow)) ch.offDesk(Nest.crow, walkCrow);
+    else walkCrow();
+
+    Nest.fish.clearActive(false);
+    const walkFish = () => {
+      if (prep !== pRef) return;
+      if (Math.abs(Nest.fish.x - fishTx) < 1.5) holdAt(Nest.fish, fishFace, 'fishDone');
+      else Nest.fish.goTo(fishTx, () => holdAt(Nest.fish, fishFace, 'fishDone'));
+    };
+    if (Nest.fish.inNest()) Nest.fish.outOfNest(walkFish);
+    else walkFish();
+    return true;
   }
 
   function start(ver, opts = null) {
     const clean = String(ver || '').replace(/^v/i, '').trim();
     if (!clean) return;
     Nest.manageUi?.setPendingUpdate?.(clean);
-    if (phase !== 'idle' && version === clean) return;
+    if (phase !== 'idle' && activeKind === 'new' && version === clean) return;
     if (opts && opts.immediate) {
-      queuedVer = '';
+      queuedNewVer = '';
       version = clean;
-      enter = null;
-      resetShowTimers();
-      phase = 'show';
+      activeKind = 'new';
+      prep = null;
+      const off = roomOffset();
+      stowRoomItems(38 + off.dx, 100 + off.dx, false);
+      startClip('letter_new_in');
       return;
     }
-    if (!canStartNow()) {
-      queuedVer = clean;
-      return;
-    }
-    beginEnter(clean);
+    queuedNewVer = clean;
+    if (phase === 'idle' && Nest.clock >= retryAt && canStartNow()) beginNewPrep(clean);
+  }
+
+  function canClickNewLetter() {
+    return phase === 'play' && activeKind === 'new' && clip?.name === 'letter_new_in' && clip.frame >= (clip.loop ? clip.loop[0] : 220);
   }
 
   function hitLetter(rx, ry) {
-    if (phase !== 'show' || t < 1.15) return false;
-    const ex = currentLetterX();
-    return rx >= ex - 4 && rx <= ex + 11 && ry >= EY - 6 && ry <= BOT + 4;
+    if (!canClickNewLetter()) return false;
+    const off = clip.off;
+    const x0 = 62 + off.dx;
+    const y0 = 77 + off.dy;
+    return rx >= x0 - 4 && rx <= x0 + 11 && ry >= y0 - 4 && ry <= y0 + 8;
   }
 
   function openLetter() {
-    if (phase !== 'show' || t < 1.15) return false;
-    phase = 'leave';
-    leaveT = 0;
-    sc.sq = -0.18;
-    sc.v = 0;
-    sf.sq = 0.16;
-    sf.v = 0;
+    if (!canClickNewLetter()) return false;
+    startClip('letter_new_open');
+    return true;
+  }
+
+  function finishNewOpen() {
+    const c = clip;
+    const lastFr = c ? c.frames[c.frames.length - 1] : null;
+    const off = c ? c.off : roomOffset();
+    clip = null;
+    phase = 'idle';
+    activeKind = null;
+    releaseCreatures(lastFr, off);
+    restoreRoomItems(true);
     Nest.room.setCabinet(true);
     Nest.ui.applySidebar(true, true, false);
     Nest.manageUi?.openForUpdate?.(version);
-    Nest.ui.showNote(NOTE_TEXT, 0);
-    return true;
+    Nest.ui.showNote(NOTE_NEW_TEXT, 0);
   }
 
-  function finishLeave() {
+  function abortActive({ skipWho = null, animate = true, requeue = false, delay = 0 } = {}) {
+    if (phase === 'idle') return;
+    const wasKind = activeKind;
+    const wasVer = version;
+    const wasWaiting = prep !== null || clip?.name === 'letter_new_in';
+    const fr = clip ? clip.frames[Math.min(clip.frame, clip.frames.length - 1)] : null;
+    const off = clip ? clip.off : roomOffset();
+    prep = null;
+    clip = null;
     phase = 'idle';
-    if (Nest.crow && Nest.crow.state !== 'held') {
-      Nest.crow.floorBed = false;
-      Nest.crow.clearActive(true);
-      Nest.crow.x = 32;
-      Nest.crow.face = -1;
-      Nest.crow.idle();
-    }
-    if (Nest.fish && Nest.fish.state !== 'held') {
-      Nest.fish.floorBed = false;
-      Nest.fish.clearActive(true);
-      Nest.fish.x = 76;
-      Nest.fish.face = -1;
-      Nest.fish.idle();
+    activeKind = null;
+    releaseCreatures(fr, off, skipWho);
+    restoreRoomItems(animate);
+    if (requeue && wasKind === 'new' && wasWaiting && wasVer) {
+      queuedNewVer = wasVer;
+      if (delay > 0) retryAt = Nest.clock + delay;
     }
   }
+
+  function cancel() {
+    queuedNewVer = '';
+    if (activeKind === 'new') abortActive({ animate: true, requeue: false });
+  }
+
+  function onRoomLeave() {
+    if (phase !== 'idle') abortActive({ animate: false, requeue: true });
+  }
+
+  function onRoomEnter() {
+    retryAt = Math.max(retryAt, Nest.clock + 0.8);
+  }
+
+  Nest.onDrop((who, isPickUp) => {
+    if (isPickUp && phase !== 'idle') abortActive({ skipWho: who, animate: true, requeue: true, delay: 8 });
+  });
 
   function update(dt) {
-    if (phase === 'idle') {
-      if (queuedVer && canStartNow()) beginEnter(queuedVer);
+    if (phase !== 'idle' && Nest.visitors?.isPresent?.()) {
+      abortActive({ animate: true, requeue: true, delay: 2 });
       return;
     }
-    let rem = Math.max(0, dt);
-    while (rem > 0) {
-      const step = Math.min(0.05, rem);
-      rem -= step;
-      if (phase === 'enter') {
-        enter.t += step;
-        if (enter.t >= enter.dur) {
-          enter = null;
-          phase = 'show';
-        }
-      } else if (phase === 'show') {
-        const nextT = t + step;
-        while (ci < CK.length && CK[ci][0] <= nextT) { sc.sq = CK[ci][1]; sc.v = 0; ci++; }
-        while (ei < EK.length && EK[ei][0] <= nextT) { se.sq = EK[ei][1]; se.v = 0; ei++; }
-        while (fi < FK.length && FK[fi][0] <= nextT) { sf.sq = FK[fi][1]; sf.v = 0; fi++; }
-        Nest.stepSpring4(sc, step);
-        Nest.stepSpring4(se, step);
-        Nest.stepSpring4(sf, step);
-        t = nextT;
-        if (!noteShown && t >= 1.15) {
-          noteShown = true;
-          Nest.ui.showNote(NOTE_TEXT, 0);
-        }
-      } else if (phase === 'leave') {
-        Nest.stepSpring4(sc, step);
-        Nest.stepSpring4(sf, step);
-        leaveT += step;
-        if (leaveT >= 1.65) {
-          finishLeave();
-          return;
-        }
+    if (phase === 'idle') {
+      if (queuedNewVer && Nest.clock >= retryAt && canStartNow()) beginNewPrep(queuedNewVer);
+      return;
+    }
+    if (phase === 'prep' && prep) {
+      prep.t += dt;
+      if (Nest.hand?.holding || Nest.eggs?.isPlaying?.() || Nest.crow?.state === 'held' || Nest.fish?.state === 'held' || prep.t > 14) {
+        abortActive({ animate: true, requeue: true, delay: 4 });
+        return;
       }
-    }
-  }
-
-  function drawSquashed(ctx, im, key, x, bottomY, sq, flip = false) {
-    const dw = Math.max(3, Math.round(im.width * (1 + sq * 0.8)));
-    const dh = Math.max(3, Math.round(im.height * (1 - sq)));
-    const sqIm = Nest.squash(im, dw, dh, key);
-    const dx = Math.round(x - Math.floor((sqIm.width - im.width) / 2));
-    const dy = Math.round(bottomY - sqIm.height);
-    ctx.save();
-    if (flip) {
-      ctx.translate(dx * 2 + sqIm.width, 0);
-      ctx.scale(-1, 1);
-    }
-    ctx.drawImage(sqIm, dx, dy);
-    ctx.restore();
-    return { dx, dy, w: sqIm.width, h: sqIm.height };
-  }
-
-  function drawBlush(ctx, cx, topY, flip) {
-    const rx = Math.round(cx + 8);
-    ctx.save();
-    if (flip) { ctx.translate(rx * 2, 0); ctx.scale(-1, 1); }
-    ctx.fillStyle = '#F07A8E';
-    ctx.fillRect(rx + 2, Math.round(topY) + 5, 1, 1);
-    ctx.restore();
-  }
-
-  function drawShow(ctx) {
-    const ex = currentLetterX();
-    const fblink = (t + 0.7) % 3.1 < 0.14;
-    const cblink = (t + 1.9) % 3.7 < 0.14;
-    const bob = Math.sin(t * 2.6) > 0.55 ? -1 : 0;
-
-    // 小鱼看到信凑过来想拱，被拦住蔫回去，乌鸦软下来后再蹦回信旁守着。
-    let fx = 92, fn = 'fish', fdy = 0;
-    if (t < 1.2) { fn = fblink ? 'fish_shut' : 'fish'; fdy = bob; }
-    else if (t < 1.6) { fn = 'fish_delight'; fdy = -Math.round(Math.sin(((t - 1.2) / 0.4) * Math.PI) * 3); }
-    else if (t < 3.0) { fn = 'fish_happy'; fdy = bob; }
-    else if (t < 3.6) { const k = (t - 3.0) / 0.6; fx = Math.round(lerp(92, 70, k)); fdy = hopk(k); fn = 'fish_happy'; }
-    else if (t < 4.2) { fx = 70; fn = 'fish_delight'; }
-    else if (t < 4.4) { fx = 70; fn = 'fish_stunned'; }
-    else if (t < 5.0) { const k = (t - 4.4) / 0.6; fx = Math.round(lerp(70, 92, k)); fdy = hopk(k); fn = 'fish_wilt'; }
-    else if (t < 6.3) { fn = 'fish_wilt'; }
-    else if (t < 7.0) { const k = (t - 6.3) / 0.7; fx = Math.round(lerp(92, 68, k)); fdy = hopk(k, 2, 3); fn = 'fish_delight'; }
-    else {
-      fx = 68;
-      const u = (t - 7.0) % 4.0;
-      if (fblink) fn = 'fish_shut';
-      else if (t >= 9.1 && t < 9.8) { fn = 'fish_delight'; fdy = -Math.round(Math.sin(((t - 9.1) / 0.7) * Math.PI) * 2); }
-      else if (u > 1.2 && u < 1.9) fn = 'fish_sly';
-      else { fn = 'fish_happy'; fdy = bob; }
-    }
-
-    const fishIm = Nest.img && Nest.img[fn];
-    if (fishIm) {
-      Nest.drawShadow(ctx, fx + 8, BOT + 1, { lift: Math.max(0, -fdy) });
-      const box = drawSquashed(ctx, fishIm, fn, fx, BOT + 1 + fdy, sf.sq, false);
-      Nest.hats?.drawOnBody?.(ctx, Nest.fish, fx + 8, box.dy, false, fn);
-    }
-
-    // 乌鸦掏信放下后装作理毛，拦住小鱼又心软，再一起守着信并忍不住往前推一格。
-    let cx = 40, held = null, cdy = 0, cn = 'crow';
-    const onFloor = t >= 1.15;
-    if (t < 0.4) cn = cblink ? 'crow_shut' : 'crow';
-    else if (t < 0.7) cn = 'crow_preen';
-    else if (t < 1.0) { cn = 'crow'; held = [13, 4]; }
-    else if (t < 1.15) { cn = 'crow_peck'; held = [15, 5]; cdy = 1; }
-    else if (t < 1.35) { cn = 'crow_peck'; cdy = 1; }
-    else if (t < 3.7) {
-      const cyc = (t - 1.35) % 2.2;
-      cn = cyc < 1.6 ? (Math.floor(cyc / 0.3) % 2 === 0 ? 'crow_preen' : 'crow_preen2') : 'crow';
-    } else if (t < 5.6) {
-      if (t < 4.05) { const k = (t - 3.7) / 0.35; cx = Math.round(lerp(40, 52, k)); cn = 'crow'; cdy = -Math.round(Math.sin(k * Math.PI) * 3); }
-      else if (t < 4.9) { cx = 52; cn = 'crow_puff'; }
-      else if (t < 5.25) { cx = 52; cn = 'crow'; }
-      else { const k = (t - 5.25) / 0.35; cx = Math.round(lerp(52, 40, k)); cn = 'crow'; cdy = -Math.round(Math.sin(k * Math.PI) * 3); }
-    } else if (t < 6.15) {
-      cn = 'crow_shut';
-    } else if (t < 7.0) {
-      cn = 'crow_soft';
-    } else {
-      const u = (t - 7.0) % 4.0;
-      if (t >= 9.0 && t < 9.2) { cn = 'crow_peck'; cdy = 1; }
-      else if (cblink) cn = 'crow_shut';
-      else if (u > 2.2 && u < 2.9) cn = 'crow';
-      else cn = 'crow_soft';
-    }
-
-    if (onFloor) drawSquashed(ctx, envCv, 'update_env', ex, BOT, se.sq, false);
-    const crowIm = Nest.img && Nest.img[cn];
-    if (crowIm) {
-      Nest.drawShadow(ctx, cx + 8, BOT, { lift: Math.max(0, -cdy) });
-      const box = drawSquashed(ctx, crowIm, cn, cx, BOT + cdy, sc.sq, false);
-      const ax = cx + (cn === 'crow_puff' ? 9 : 8);
-      Nest.hats?.drawOnBody?.(ctx, Nest.crow, ax, box.dy, false, cn);
-      if (held) ctx.drawImage(envCv, cx + held[0] - 1, BOT - crowIm.height + held[1]);
-    }
-
-    // 信上方偶尔亮一颗小星，一次只亮一颗。
-    if (onFloor && t > 1.6 && !(t >= 3.0 && t < 7.0)) {
-      const ph = (t - 1.6) % 2.4;
-      const idx = Math.floor((t - 1.6) / 2.4) % 2;
-      const sx = idx === 0 ? ex + 3 : ex + 6;
-      const sy = idx === 0 ? EY - 3 : EY - 2;
-      if (ph < 0.25) {
-        ctx.fillStyle = '#FFECAA';
-        ctx.fillRect(sx, sy, 1, 1);
-      } else if (ph < 0.55) {
-        ctx.fillStyle = '#FFFBE1';
-        ctx.fillRect(sx, sy, 1, 1);
-        ctx.fillStyle = 'rgba(255, 214, 110, 0.78)';
-        ctx.fillRect(sx + 1, sy, 1, 1);
-        ctx.fillRect(sx - 1, sy, 1, 1);
-        ctx.fillRect(sx, sy + 1, 1, 1);
-        ctx.fillRect(sx, sy - 1, 1, 1);
-      } else if (ph < 0.8) {
-        ctx.fillStyle = 'rgba(255, 236, 170, 0.78)';
-        ctx.fillRect(sx, sy, 1, 1);
+      if (prep.crowDone && prep.fishDone && !hasPendingVanish()) {
+        const nextName = prep.clipName;
+        prep = null;
+        startClip(nextName);
       }
+      return;
     }
-  }
-
-  function drawLeave(ctx) {
-    const fishFloor = Nest.fish ? Nest.fish.floor : 80;
-    const crowFloor = Nest.crow ? Nest.crow.floor : 78;
-    const bob = Math.sin(leaveT * 3.0) > 0.5 ? -1 : 0;
-    const fn = leaveT < 0.5 ? 'fish_delight' : 'fish_happy';
-    let fy = BOT + 1;
-    let fdy = leaveT < 0.35 ? -Math.round(Math.sin((leaveT / 0.35) * Math.PI) * 2) : bob;
-    if (leaveT >= 0.9) {
-      const fk = clamp((leaveT - 0.9) / 0.65, 0, 1);
-      fy = Math.round(lerp(BOT + 1, fishFloor, fk));
-      fdy = fk < 1 ? -Math.round(Math.sin(fk * Math.PI) * 3) : 0;
-    }
-    const fishIm = Nest.img && Nest.img[fn];
-    if (fishIm) {
-      Nest.drawShadow(ctx, 76, fy, { lift: Math.max(0, -fdy) });
-      const box = drawSquashed(ctx, fishIm, fn, 68, fy + fdy, sf.sq, false);
-      Nest.hats?.drawOnBody?.(ctx, Nest.fish, 76, box.dy, false, fn);
-    }
-
-    if (leaveT < 0.4) {
-      const jitter = Math.floor(leaveT / 0.08) % 2 ? 1 : -1;
-      const im = Nest.img && Nest.img.crow_puff;
-      if (im) {
-        Nest.drawShadow(ctx, 48 + jitter, BOT);
-        const box = drawSquashed(ctx, im, 'crow_puff', 40 + jitter, BOT, sc.sq, false);
-        drawBlush(ctx, 40 + jitter, box.dy, false);
-        Nest.hats?.drawOnBody?.(ctx, Nest.crow, 49 + jitter, box.dy, false, 'crow_puff');
-      }
-    } else if (leaveT < 0.7) {
-      const im = Nest.img && Nest.img.crow_soft;
-      if (im) {
-        Nest.drawShadow(ctx, 48, BOT);
-        const box = drawSquashed(ctx, im, 'crow_soft', 40, BOT, sc.sq, false);
-        drawBlush(ctx, 40, box.dy, false);
-        Nest.hats?.drawOnBody?.(ctx, Nest.crow, 48, box.dy, false, 'crow_soft');
-      }
-    } else {
-      const k = clamp((leaveT - 0.7) / 0.95, 0, 1);
-      const cx = Math.round(lerp(40, 24, k));
-      const cy = Math.round(lerp(BOT, crowFloor, k));
-      const walkIm = Nest.img && Nest.img.crow_walk;
-      if (walkIm) {
-        const step = Math.floor((leaveT - 0.7) / 0.11) % 8;
-        const leanIdx = CROW_LEAN[step] + 2;
-        const top = cy - 14 - CROW_LIFT[step];
-        const ax = cx + 8;
-        Nest.drawShadow(ctx, ax, cy);
-        ctx.save();
-        ctx.translate(ax * 2, 0);
-        ctx.scale(-1, 1);
-        ctx.drawImage(walkIm, leanIdx * 20, CROW_FEET[step] * 15, 20, 15, ax - 10, top, 20, 15);
-        ctx.restore();
-        drawBlush(ctx, cx, top, true);
-        Nest.hats?.drawOnWalk?.(ctx, Nest.crow, ax, top, leanIdx, true);
-      }
-    }
-  }
-
-  // 两只先各自走或蹦到演播站位，按纵深排序穿行，避免跨侧瞬移。
-  function drawEnter(ctx) {
-    if (!enter) return;
-    const k = clamp(enter.t / enter.dur, 0, 1);
-    const cx = lerp(enter.cx0, 40, k);
-    const cy = lerp(enter.cy0, BOT, k);
-    const fx = lerp(enter.fx0, 92, k);
-    const fy = lerp(enter.fy0, BOT + 1, k);
-    const cFlip = 40 < enter.cx0 - 0.5;
-    const fFlip = 92 > enter.fx0 + 0.5;
-    const hops = Math.max(1, Math.round(enter.fd / 16));
-    const fdy = enter.fd > 2 && k < 1 ? hopk(k, 3, hops) : 0;
-
-    const drawCrow = () => {
-      const ax = Math.round(cx) + 8;
-      Nest.drawShadow(ctx, ax, cy);
-      const walkIm = Nest.img && Nest.img.crow_walk;
-      if (enter.cd > 2 && k < 1 && walkIm) {
-        const step = Math.floor(enter.t / 0.11) % 8;
-        const leanIdx = CROW_LEAN[step] + 2;
-        const top = Math.round(cy) - 14 - CROW_LIFT[step];
-        ctx.save();
-        if (cFlip) { ctx.translate(ax * 2, 0); ctx.scale(-1, 1); }
-        ctx.drawImage(walkIm, leanIdx * 20, CROW_FEET[step] * 15, 20, 15, ax - 10, top, 20, 15);
-        ctx.restore();
-        Nest.hats?.drawOnWalk?.(ctx, Nest.crow, ax, top, leanIdx, cFlip);
+    if (phase === 'play' && clip) {
+      clip.t += dt;
+      const rawIdx = Math.floor(clip.t * clip.fps);
+      if (clip.loop && rawIdx >= clip.loop[1]) {
+        const span = Math.max(1, clip.loop[1] - clip.loop[0]);
+        clip.frame = clip.loop[0] + ((rawIdx - clip.loop[0]) % span);
+      } else if (rawIdx >= clip.frames.length) {
+        if (clip.name === 'letter_new_open') finishNewOpen();
+        else abortActive({ animate: true, requeue: false });
+        return;
       } else {
-        const im = Nest.img && Nest.img.crow;
-        if (!im) return;
-        const box = drawSquashed(ctx, im, 'crow', Math.round(cx), Math.round(cy), 0, cFlip);
-        Nest.hats?.drawOnBody?.(ctx, Nest.crow, ax, box.dy, cFlip, 'crow');
+        clip.frame = rawIdx;
       }
-    };
-
-    const drawFish = () => {
-      const im = Nest.img && Nest.img.fish;
-      if (!im) return;
-      const ax = Math.round(fx) + 8;
-      Nest.drawShadow(ctx, ax, fy, { lift: Math.max(0, -fdy) });
-      const box = drawSquashed(ctx, im, 'fish', Math.round(fx), Math.round(fy) + fdy, 0, fFlip);
-      Nest.hats?.drawOnBody?.(ctx, Nest.fish, ax, box.dy, fFlip, 'fish');
-    };
-
-    if (cy <= fy) { drawCrow(); drawFish(); }
-    else { drawFish(); drawCrow(); }
+      syncCreaturesToFrame(clip.frames[clip.frame], clip.off);
+    }
   }
 
-  function draw(ctx) {
-    if (phase === 'idle') return false;
-    if (phase === 'enter') drawEnter(ctx);
-    else if (phase === 'show') drawShow(ctx);
-    else if (phase === 'leave') drawLeave(ctx);
+  function drawScaled(ctx, name, x, y, w, h, flip, alpha = 1) {
+    const im = Nest.img[name];
+    if (!im || alpha <= 0.01) return;
+    const sp = w === im.width && h === im.height ? im : Nest.squash(im, w, h, name);
+    ctx.save();
+    if (alpha < 0.99) ctx.globalAlpha *= alpha;
+    if (flip) {
+      ctx.translate(Math.round(x) + w, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(sp, 0, Math.round(y));
+    } else {
+      ctx.drawImage(sp, Math.round(x), Math.round(y));
+    }
+    ctx.restore();
+  }
+
+  function drawLitScaled(ctx, name, x, y, w, h, flip, alpha = 1) {
+    const im = Nest.img[name];
+    if (!im || alpha <= 0.01) return;
+    const sp = w === im.width && h === im.height ? im : Nest.squash(im, w, h, name);
+    const id = w === im.width && h === im.height ? name : `${name}_${w}x${h}`;
+    if (!flip) {
+      Nest.light.drawImage(ctx, id, sp, x, y, alpha);
+      return;
+    }
+    const rx = Math.round(x), ry = Math.round(y);
+    const prev = ctx.globalAlpha;
+    for (const [look, a] of Nest.room.looks()) {
+      const lit = Nest.light.image(id, sp, rx, ry, look);
+      ctx.save();
+      ctx.globalAlpha = prev * alpha * a;
+      ctx.translate(rx + w, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(lit, 0, ry);
+      ctx.restore();
+    }
+  }
+
+  function drawEntry(ctx, o, off, hatDy = 0, bg = null) {
+    const [name, rawX, rawY, w, h, flip] = o;
+    if (name === 'shadow') return;
+    const alpha = o.length >= 7 && typeof o[6] === 'number' ? o[6] : 1;
+    if (alpha <= 0.01) return;
+    const x = rawX + off.dx;
+    const y = rawY + off.dy - hatDy;
+    if (name === 'heart') {
+      ctx.save();
+      if (alpha < 0.99) ctx.globalAlpha *= alpha;
+      Nest.fx.miniHeart(ctx, Math.round(x), Math.round(y));
+      ctx.restore();
+      return;
+    }
+    if (name === 'nest_front') {
+      if (bg && Nest.room?.theme === 'tent') ctx.drawImage(bg, x, y, w, h, x, y, w, h);
+      return;
+    }
+    if (name.startsWith('px:')) {
+      ctx.save();
+      if (alpha < 0.99) ctx.globalAlpha *= alpha;
+      ctx.fillStyle = `#${name.slice(3)}`;
+      ctx.fillRect(Math.round(x), Math.round(y), w, h);
+      ctx.restore();
+      return;
+    }
+    if (LIT_SPRITES.has(name)) {
+      drawLitScaled(ctx, name, x, y, w, h, flip, alpha);
+      return;
+    }
+    drawScaled(ctx, name, x, y, w, h, flip, alpha);
+    if (isCrowName(name) && Nest.crow?.hat) {
+      Nest.hats.drawOnBody(ctx, Nest.crow, Math.round(x + w / 2), Math.round(y), !!flip, name);
+    } else if (isFishName(name) && Nest.fish?.hat) {
+      Nest.hats.drawOnBody(ctx, Nest.fish, Math.round(x + w / 2), Math.round(y), !!flip, name);
+    }
+  }
+
+  function drawShadow(ctx) {
+    if (phase !== 'play' || !clip) return;
+    const fr = clip.frames[clip.frame];
+    const off = clip.off;
+    for (const o of fr) {
+      const [name, rawX, rawY, w, h] = o;
+      const x = rawX + off.dx;
+      const y = rawY + off.dy;
+      if (name === 'shadow') {
+        const rawA = o.length >= 7 && typeof o[6] === 'number' ? o[6] : 0.243;
+        Nest.drawShadow(ctx, x + w / 2, y, { exact: true, x, w, alpha: Math.min(1, rawA / 0.243) });
+        continue;
+      }
+      const cx = x + w / 2;
+      const bot = y + h;
+      if (isCrowName(name)) {
+        if (bot < 58) continue;
+        Nest.drawShadow(ctx, cx, Math.max(80 + off.dy, bot), { lift: Math.max(0, 80 + off.dy - bot) });
+      } else if (isFishName(name)) {
+        if (bot < 58) continue;
+        if (Nest.room?.theme === 'tent' && cx < 36) continue;
+        Nest.drawShadow(ctx, cx, Math.max(81 + off.dy, bot), { lift: Math.max(0, 81 + off.dy - bot) });
+      }
+    }
+  }
+
+  function draw(ctx, bg = null) {
+    if (phase !== 'play' || !clip) return false;
+    const fr = clip.frames[clip.frame];
+    const off = clip.off;
+    for (const o of fr) {
+      if (o[0] === 'shadow') continue;
+      const cy = clipYFor(clip.data, clip.frame, o[0]);
+      const hatDy = Nest.hats?.emoLift?.(fr, o, clip.frame, clip.frames) || 0;
+      if (cy !== null) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, 120, cy + off.dy);
+        ctx.clip();
+        drawEntry(ctx, o, off, hatDy, bg);
+        ctx.restore();
+      } else {
+        drawEntry(ctx, o, off, hatDy, bg);
+      }
+    }
     return true;
   }
 
-  // 启动后接上主进程发来的新版本通知。
   const desk = window.desk;
   if (desk) {
     if (desk.onUpdateAvailable) {
@@ -432,10 +488,34 @@
     start,
     openLetter,
     hitLetter,
-    cancel: () => { phase = 'idle'; },
+    cancel,
+    onRoomLeave,
+    onRoomEnter,
     isActive: () => phase !== 'idle',
+    isPlaying: () => phase === 'play',
+    isPrepping: () => phase === 'prep',
     phase: () => phase,
     update,
+    drawShadow,
     draw,
+    demo: {
+      setFrame(idx) {
+        if (!clip) return;
+        clip.frame = clamp(idx, 0, clip.frames.length - 1);
+        clip.t = clip.frame / clip.fps;
+        syncCreaturesToFrame(clip.frames[clip.frame], clip.off);
+      },
+      state: () => ({
+        phase,
+        activeKind,
+        version,
+        queuedNewVer,
+        clip: clip ? { name: clip.name, frame: clip.frame, off: clip.off } : null,
+        prep: prep ? { kind: prep.kind, crowDone: prep.crowDone, fishDone: prep.fishDone } : null,
+        canClick: canClickNewLetter(),
+        stowedGramo,
+        stowedProps: stowedProps.slice(),
+      }),
+    },
   };
 })();

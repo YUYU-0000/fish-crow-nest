@@ -35,6 +35,7 @@
 
   let placed = true;
   let visualPlaced = true;
+  let letterHidden = false;
   let panelOpen = false;
   let openSnap = null;
   let playing = false;
@@ -71,6 +72,7 @@
   function saveRoom(theme = Nest.room?.theme || 'home') {
     stopListeners(false);
     vanishes.length = 0;
+    letterHidden = false;
     item.dropAnim = null;
     item.state = 'rest';
     still();
@@ -81,6 +83,7 @@
   function loadRoom(theme = Nest.room?.theme || 'home') {
     stopListeners(false);
     vanishes.length = 0;
+    letterHidden = false;
     item.dropAnim = null;
     item.state = 'rest';
     still();
@@ -200,7 +203,7 @@
     panelOpen = false;
     const was = openSnap;
     openSnap = null;
-    if (was !== placed) applyVisual(placed);
+    if (was !== placed && !letterHidden) applyVisual(placed);
   }
 
   function setPlaced(on) {
@@ -209,8 +212,32 @@
     placed = next;
     save();
     if (!next) stopListeners(true);
-    if (!panelOpen) applyVisual(next);
+    if (!panelOpen && !letterHidden) applyVisual(next);
     return placed;
+  }
+
+  function setLetterHidden(on, animate = true) {
+    const next = !!on;
+    if (letterHidden === next) return;
+    letterHidden = next;
+    if (next) {
+      if (!visualPlaced) return;
+      if (Nest.hand?.holding === handle) Nest.hand.holding = null;
+      stopListeners(true);
+      visualPlaced = false;
+      item.state = 'rest';
+      item.dropAnim = null;
+      still();
+      if (animate) vanishes.push({ x: item.x, y: item.y, t: 0, dur: 0.72 });
+      return;
+    }
+    if (!panelOpen && placed && !visualPlaced) {
+      visualPlaced = true;
+      item.state = 'rest';
+      still();
+      clampFloor();
+      item.dropAnim = animate ? { t: 0, dur: 0.60 } : null;
+    }
   }
 
   function follow(x, y, dt) {
@@ -536,6 +563,8 @@
     isListening: (c) => (c ? listeners.has(c) : listeners.size > 0),
     setPlaying,
     setPlaced,
+    setLetterHidden,
+    hasVanish: () => vanishes.length > 0,
     beginPanel,
     endPanel,
     decide,

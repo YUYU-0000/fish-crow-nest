@@ -1581,6 +1581,7 @@
     isPrepping: () => !!prep,
     isBusy: () => !!clip || !!prep,
     hasPlacedSnack: () => !!placedSnack,
+    hasVanish: () => vanishes.length > 0,
     holdsCreature: (c) => !!c && (!!clip || !!prep),
     isCurioPlaced: (id) => st.curio === id,
     getPlacedSnack: () => (placedSnack ? placedSnack.id : null),

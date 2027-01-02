@@ -286,6 +286,7 @@
       Nest.blanket = null;
       Nest.visitors?.onRoomLeave?.();
       Nest.roomShows?.onRoomLeave?.();
+      Nest.updateLetter?.onRoomLeave?.();
       if (Nest.crow) Nest.crow.clearActive(false);
       if (Nest.fish) Nest.fish.clearActive(false);
       Nest.props?.saveRoom?.(oldTheme);
@@ -308,6 +309,7 @@
       Nest.trinkets?.loadRoom?.(next.id);
       Nest.notes?.loadRoom?.(next.id);
       Nest.roomShows?.loadRoom?.(next.id);
+      Nest.updateLetter?.onRoomEnter?.(next.id);
 
       const cSleep = savedSleep.crow?.inBed;
       const fSleep = savedSleep.fish?.inBed;

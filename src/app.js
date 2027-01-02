@@ -210,12 +210,6 @@
       Nest.room.update(dt);
       return;
     }
-    Nest.updateLetter?.update?.(dt);
-    if (Nest.updateLetter?.isActive?.()) {
-      Nest.room.update(dt);
-      Nest.ambient.update(dt);
-      return;
-    }
     Nest.hand.update();
     Nest.room.update(dt);
     Nest.ambient.update(dt);
@@ -227,6 +221,7 @@
     Nest.notes?.update?.(dt);
     Nest.visitors?.update?.(dt);
     Nest.roomShows?.update?.(dt);
+    Nest.updateLetter?.update?.(dt);
     Nest.trinkets?.update?.(dt);
     Nest.feed?.update?.(dt);
     Nest.runTimers();
@@ -267,13 +262,13 @@
     Nest.props.draw(ctx, 'back');
     Nest.shineActs.draw(ctx, 'back');
     Nest.feed?.draw?.(ctx, 'back');
-    const letterActive = !!Nest.updateLetter?.isActive?.();
-    const visitorClip = !letterActive && !!Nest.visitors?.isClipPlaying?.();
-    const showClip = !letterActive && !visitorClip && !!Nest.roomShows?.isClipPlaying?.();
-    const hideCreatures = letterActive || visitorClip || showClip;
+    const letterPlaying = !!Nest.updateLetter?.isPlaying?.();
+    const visitorClip = !letterPlaying && !!Nest.visitors?.isClipPlaying?.();
+    const showClip = !letterPlaying && !visitorClip && !!Nest.roomShows?.isClipPlaying?.();
+    const hideCreatures = letterPlaying || visitorClip || showClip;
     const nest = hideCreatures ? [] : Nest.creatures.filter((c) => c.inNest());
     const ground = hideCreatures ? [] : Nest.creatures.filter((c) => !c.inNest() && c.state !== 'held');
-    const held = letterActive ? [] : Nest.creatures.filter((c) => !c.inNest() && c.state === 'held');
+    const held = Nest.creatures.filter((c) => !c.inNest() && c.state === 'held');
     const tentNest = Nest.place.nest;
     if (tentNest && tentNest.frontMask) {
       if (nest.length) {
@@ -332,11 +327,12 @@
     Nest.gramo?.drawShadow?.(ctx);
     Nest.visitors?.drawShadow?.(ctx);
     Nest.roomShows?.drawShadow?.(ctx);
+    Nest.updateLetter?.drawShadow?.(ctx);
     const layers = ground.map((c) => ({ y: creatureDepth(c), draw: () => { c.draw(ctx); drawCarried(ctx, c); } }));
     Nest.gramo?.collectLayers?.(layers, ctx);
     Nest.visitors?.collectLayers?.(layers, ctx, bg);
     Nest.roomShows?.collectLayers?.(layers, ctx, bg);
-    if (letterActive) layers.push({ y: 72.5, draw: () => Nest.updateLetter.draw(ctx) });
+    if (letterPlaying) layers.push({ y: 79.7, draw: () => Nest.updateLetter.draw(ctx, bg) });
     const shineY = Nest.shineActs.floorY?.();
     if (shineY !== null && shineY !== undefined) layers.push({ y: shineY, draw: () => Nest.shineActs.draw(ctx, 'floor') });
     for (const tr of Nest.trinkets?.floorItems?.() || []) {
