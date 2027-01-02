@@ -367,7 +367,7 @@
       { d: 0.8 },
     ], { nest: true }, (w) => {
       if (!S() || S().state !== 'carried') return sit(2)(w);
-      Nest.fx.heart(w.x - 6, w.y - 20);
+      Nest.fx.heart(w.x - 6, w.y - 19);
       tuck(w);
     });
     const sv = P().nest.shoveSpot;
@@ -462,7 +462,7 @@
     c.onRim(() => {
       c.face = -1;
       seq(c, [
-        { d: 0.3, img: 'crow_sulk', on: (w) => Nest.fx.dots(w.x - 4, w.y - 19) },
+        { d: 0.3, img: 'crow_sulk', on: (w) => Nest.fx.dots(w.x - 4, w.y - 17) },
         { d: rnd(3, 5), tick: (t, dt, w) => { w.pose.dy = Math.floor(t / 1.2) % 3 === 1 && (t % 1.2) < 0.5 ? 1 : 0; } },
       ], {}, (w) => w.offRim());
     });

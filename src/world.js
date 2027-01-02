@@ -944,8 +944,24 @@
     feather: { rows: ['.oo.', 'oHBo', 'oBo.', 'oo..'], pal: { o: '#0B0C12', H: '#59638C', B: '#2A2E46' } },
   };
 
+  const EMO_GLYPH_H = { heart: 3, angry: 3, exclaim: 5, question: 5, dots: 1, tilde: 2 };
+  function hatLiftAt(x, y, glyph) {
+    const gh = EMO_GLYPH_H[glyph];
+    if (!gh || !Nest.creatures || !Nest.hats?.topLift) return 0;
+    for (const c of Nest.creatures) {
+      if (c.state === 'held' || !c.img) continue;
+      const lift = Nest.hats.topLift(c);
+      if (!lift) continue;
+      const topY = c.y - c.img.height;
+      const gap = topY - (y + gh);
+      if (Math.abs(x - c.x) <= 10 && gap >= -1 && gap <= 4) return lift;
+    }
+    return 0;
+  }
+
   function addFx(p) {
-    fxList.push({ vx: 0, vy: 0, g: 0, age: 0, sway: 0, ...p });
+    const dy = p.glyph ? hatLiftAt(p.x, p.y, p.glyph) : 0;
+    fxList.push({ vx: 0, vy: 0, g: 0, age: 0, sway: 0, ...p, y: p.y - dy });
   }
   function updateFx(dt) {
     for (const p of fxList) {

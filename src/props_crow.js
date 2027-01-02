@@ -167,7 +167,7 @@
     const ok = tidyNow();
     onDesk(c, deskSpot(surf().shelf.x0 + 10), (w) => seq(w, [
       { d: 0.12, kick: 1.2 },
-      { d: 1.2, dy: -1, kick: -1, on: (x) => { if (!ok) Nest.fx.dots(x.x + 2, x.y - 20); } },
+      { d: 1.2, dy: -1, kick: -1, on: (x) => { if (!ok) Nest.fx.dots(x.x + 2, x.y - 17); } },
       { d: 0.3, dy: 0 },
     ], deskPose, (x) => (ok ? pleased(x) : arrange(x))));
   }
@@ -271,7 +271,7 @@
     if (!holding && !c.canCarry(lid)) return then(c);
     c.claim(jar, lid);
     if (!holding && (lid.on === 'nest' || !free(lid) || !free(jar))) {
-      return seq(c, [{ d: 0.12, kick: 1.2 }, { d: 1.2, on: (w) => Nest.fx.question(w.x + 3, w.y - 20) }], curPose(c), then);
+      return seq(c, [{ d: 0.12, kick: 1.2 }, { d: 1.2, on: (w) => Nest.fx.question(w.x + 3, w.y - 21) }], curPose(c), then);
     }
     const go = (w) => {
       if (!holdingProp(w, lid)) return then(w);

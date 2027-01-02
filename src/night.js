@@ -15,12 +15,12 @@
 
   // 头顶和眼角在画面里的位置，用来冒小表情和泪珠。
   const col = (c, k) => c.x + (k - 8) * c.face * c.nativeFace;
-  const head = (c) => ({ x: col(c, c === Nest.crow ? 10 : 5) - 1, y: c.y - c.img.height - 4 });
+  const head = (c) => ({ x: col(c, c === Nest.crow ? 10 : 5) - 1, y: c.y - c.img.height });
   const backEye = (c) => ({ x: col(c, c === Nest.crow ? 9 : 6), y: c.y - c.img.height + 4 });
-  const dots = (c) => { const h = head(c); Nest.fx.dots(h.x - 2, h.y); };
-  const question = (c) => { const h = head(c); Nest.fx.question(h.x, h.y - 2); };
-  const exclaim = (c) => { const h = head(c); Nest.fx.exclaim(h.x + 1, h.y - 2); };
-  const fume = (c) => { const h = head(c); Nest.fx.angry(h.x + 1, h.y - 2); };
+  const dots = (c) => { const h = head(c); Nest.fx.dots(h.x - 2, h.y - 3); };
+  const question = (c) => { const h = head(c); Nest.fx.question(h.x, h.y - 7); };
+  const exclaim = (c) => { const h = head(c); Nest.fx.exclaim(h.x + 1, h.y - 7); };
+  const fume = (c) => { const h = head(c); Nest.fx.angry(h.x + 1, h.y - 5); };
   const shiver = (t, dt, c) => { c.wig = Math.floor(t * 30) % 2 ? 1 : -1; };
   const still = (t, dt, c) => { c.wig = 0; };
   const hold = (sq) => (t, dt, c) => { c.sq = sq; c.sqv = 0; };
@@ -45,7 +45,7 @@
       tick: (t, dt, w) => { w.sq = -0.16 * Math.min(1, t / 0.25); w.sqv = 0; },
       on: (w) => {
         const h = head(w), e = backEye(w);
-        Nest.fx.tilde(h.x, h.y - 2);
+        Nest.fx.tilde(h.x, h.y - 4);
         Nest.after(0.3, () => Nest.fx.tear(e.x, e.y), w);
       },
     },
@@ -229,7 +229,7 @@
     seq(c, nod(c, true), inNest, (w) => {
       back2sleep(w);
       const o = other(w);
-      if (o.asleepInNest()) Nest.fx.heart(w.x - 2, w.y - 16);
+      if (o.asleepInNest()) Nest.fx.heart(w.x - 2, w.y - w.img.height - 5);
       if (o.asleep() && o.floorBed) wake.maybeComeBack(o);
       life().fellAsleep(w);
     });

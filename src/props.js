@@ -274,7 +274,7 @@
       f.flakeFedAt = Nest.clock;
       f.ateAt = Nest.clock;
       Nest.feed?.eat?.(f, 20);
-      Nest.fx.heart(f.x - 1, f.y - 14);
+      Nest.fx.heart(f.x - 1, f.y - 16);
     };
     if (inWater()) {
       if (f.state === 'swim') f.swimFor = Math.max(f.swimFor, f.t + 4);

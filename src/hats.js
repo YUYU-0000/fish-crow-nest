@@ -163,6 +163,13 @@
     drawBlit(ctx, sprite(hatId, variant), ax, topY, off.dx, off.dy, flip);
   }
 
+  function topLift(who, imgName = null) {
+    if (!who || !who.hat || !HATS[who.hat]) return 0;
+    const off = POSE_OFF[imgName || who.imgName] || { dy: -5 };
+    if (off.hide) return 0;
+    return Math.max(0, -off.dy);
+  }
+
   function drawOnBody(ctx, who, ax, topY, flip, imgName) {
     drawPose(ctx, who, who && who.hat, ax, topY, flip, imgName);
   }
@@ -254,6 +261,6 @@
   Nest.HAT_LIST = HAT_LIST;
   Nest.hats = {
     get, set, load, save, onChange,
-    sprite, drawPose, drawOnBody, drawOnWalk, drawOnHop, drawOnHeld, drawAir,
+    sprite, drawPose, drawOnBody, drawOnWalk, drawOnHop, drawOnHeld, drawAir, topLift,
   };
 })();

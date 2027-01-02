@@ -42,7 +42,7 @@
 
     c.face = f.x >= c.x ? 1 : -1;
     seq(c, [
-      { d: 0.55, on: (w) => Nest.fx.exclaim(w.x + 1, w.y - 20), tick: watch(fAlive) },
+      { d: 0.55, on: (w) => Nest.fx.exclaim(w.x + 1, w.y - 21), tick: watch(fAlive) },
     ], floorPose, (w) => {
       if (!fAlive()) return w.idle();
       w.goTo(shieldX, () => {
@@ -51,7 +51,7 @@
         f.face = dir;
         const markKind = forceMark || Nest.pick([['angry', 1], ['smoke', 1]]);
         const showMark = (x) => {
-          if (markKind === 'angry') Nest.fx.angry(x.x + dir * 3, x.y - 22);
+          if (markKind === 'angry') Nest.fx.angry(x.x + dir * 3, x.y - 19);
           else Nest.fx.smoke(x.x, x.y - 22);
         };
         const fromX = f.x;
@@ -72,7 +72,7 @@
           { d: 0.85, img: 'crow_puff', dx: dir, on: showMark, tick: watch(fAlive) },
           { d: 0.85, img: 'crow_puff', dx: dir, on: (x) => { if (markKind === 'angry') showMark(x); }, tick: watch(fAlive) },
           { d: 0.35, img: 'crow', dx: 0, kick: 1.6 },
-          { d: 1.0, img: 'crow_soft', face: -dir, on: (x) => Nest.fx.heart((x.x + f.x) / 2, x.y - 20) },
+          { d: 1.0, img: 'crow_soft', face: -dir, on: (x) => Nest.fx.heart((x.x + f.x) / 2, x.y - 19) },
         ], floorPose, (x) => { if (fAlive()) Nest.spendEnergy?.([x, f], 1); back(x); });
       });
     });
@@ -140,7 +140,7 @@
           },
           {
             d: 3.4, img: 'crow',
-            on: (x) => Nest.fx.dots(x.x, x.y - 20),
+            on: (x) => Nest.fx.dots(x.x, x.y - 17),
             tick: (t, dt, x) => {
               if (T.getActive() !== tr || tr.state !== 'waiting') { x.act.dur = 0; return; }
               if (forceEnding === 'thanks' && t >= 1.1) tr.thanked = true;
@@ -156,7 +156,7 @@
               {
                 d: 0.45, img: 'crow_happy',
                 tick: (t, dt, u) => { u.pose.dy = -Math.round(Math.sin(t / 0.45 * Math.PI) * 4); },
-                on: (u) => { Nest.fx.heart(u.x - 1, u.y - 21); Nest.fx.sparkle(gx, gy - 2, 0.4); },
+                on: (u) => { Nest.fx.heart(u.x - 1, u.y - 19); Nest.fx.sparkle(gx, gy - 2, 0.4); },
               },
               {
                 d: 0.9, img: 'crow_soft', dy: 0, kick: 1.6,
@@ -260,7 +260,7 @@
           d: 0.9, img: null, dy: 0,
           on: (x) => {
             x.sq = 0.12; x.sqv = 0;
-            Nest.after(0.3, () => Nest.fx.dots(x.x - dir * 2, x.y - 21), x);
+            Nest.after(0.3, () => Nest.fx.dots(x.x - dir * 2, x.y - 17), x);
           },
           tick: (t, dt, x) => { if (!forcePeck && !handInReach(x, 42)) x.act.dur = 0; },
         },
@@ -329,7 +329,7 @@
     });
 
     c.face = -1;
-    seq(c, [{ d: 0.65, on: (w) => Nest.fx.dots(w.x - 3, w.y - 20) }], floorPose, (w) => {
+    seq(c, [{ d: 0.65, on: (w) => Nest.fx.dots(w.x - 3, w.y - 17) }], floorPose, (w) => {
       if (!free(jar)) return w.idle();
       if (jar.on === 'stand') onStand(w, SURF.stand.x1 + 6, openAndCarry);
       else onDesk(w, Math.max(SURF.desk.x0 + 6, Math.round(cx(jar) - 9)), openAndCarry);
@@ -356,12 +356,12 @@
         { d: 0.35, img: 'crow_shut', tick: watch(fAlive, (t, dt, w) => moveX(w, cs, c1, t, 0.35)) },
         { d: 0.7, img: 'crow_shut', tick: watch(fAlive) },
         { d: 0.35, img: 'crow_shut', tick: watch(fAlive, (t, dt, w) => moveX(w, c1, c2, t, 0.35)) },
-        { d: 1.5, img: 'crow_shut', on: (w) => Nest.fx.dots(w.x - 4 * dir, w.y - 19), tick: watch(fAlive) },
+        { d: 1.5, img: 'crow_shut', on: (w) => Nest.fx.dots(w.x - 4 * dir, w.y - 17), tick: watch(fAlive) },
         { d: 0.9, img: 'crow', face: dir, tick: watch(fAlive, (t, dt, w) => { w.sq = 0; }) },
         { d: 0.55, img: 'crow', face: dir, tick: watch(fAlive, (t, dt, w) => moveX(w, c2, cHug, t, 0.55)) },
         {
           d: 1.5, img: 'crow_soft', face: dir,
-          on: (w) => Nest.fx.heart((w.x + f.x) / 2, w.y - 20),
+          on: (w) => Nest.fx.heart((w.x + f.x) / 2, w.y - 19),
           tick: watch(fAlive, (t, dt, w) => { w.pose.dx = Math.round(Math.sin(t * 8)); }),
         },
       ], floorPose, (w) => { if (fAlive()) Nest.spendEnergy?.([w, f], 1); back(w); });
@@ -553,7 +553,7 @@
       const cs = c.x;
       seq(c, [
         { d: 0.6, img: 'crow', tick: watch(fAlive) },
-        { d: 0.9, img: 'crow', face: 1, on: (w) => Nest.fx.dots(w.x, w.y - 19), tick: watch(fAlive) },
+        { d: 0.9, img: 'crow', face: 1, on: (w) => Nest.fx.dots(w.x, w.y - 17), tick: watch(fAlive) },
         { d: 0.5, img: 'crow_soft', face: 1, tick: (t, dt, w) => { w.x = cs + 5 * clamp(t / 0.5, 0, 1); w.pose.dy = Math.floor(t * 8) % 2 ? -1 : 0; } },
         { d: 1.0, img: 'crow_soft', dy: 0 },
       ], floorPose, back);

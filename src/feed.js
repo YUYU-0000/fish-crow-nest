@@ -253,7 +253,7 @@
       seq(w, [
         { d: 0.35, img: 'crow_lean', dy: 1 },
         { d: 0.15, img: null, dy: 0, kick: 1.2 },
-        { d: 1.8, img: 'crow_snub', kick: -1.2, on: (q) => Nest.fx.dots(q.x - q.face * 3, q.y - 19) },
+        { d: 1.8, img: 'crow_snub', kick: -1.2, on: (q) => Nest.fx.dots(q.x - q.face * 3, q.y - 17) },
         { d: 0.3, img: null },
       ], pose, (q) => (q.y < q.floor - 1 ? finishTreat(q) : q.idle(rnd(1.2, 2.5))));
     }, 18);
@@ -298,7 +298,7 @@
             d: 0.75, img: 'crow_happy', dy: 0, kick: -1.4,
             on: (q) => {
               if (!ate) { q.act.dur = 0; return; }
-              if (wasHungry) Nest.fx.heart(q.x + q.face * 2, q.y - 17);
+              if (wasHungry) Nest.fx.heart(q.x + q.face * 2, q.y - 19);
             },
           },
           { d: 0.2, img: null },
@@ -340,7 +340,7 @@
           d: 0.7, img: 'crow_happy', kick: -1.4,
           on: (q) => {
             if (!ate) { q.act.dur = 0; return; }
-            if (wasHungry) Nest.fx.heart(q.x + q.face * 2, q.y - 17);
+            if (wasHungry) Nest.fx.heart(q.x + q.face * 2, q.y - 19);
           },
         },
         { d: 0.2, img: null },
@@ -432,7 +432,7 @@
           d: 0.7, img: 'fish_happy', kick: -1.4,
           on: (q) => {
             if (!ate) { q.act.dur = 0; return; }
-            if (wasHungry) Nest.fx.heart(q.x - 1, q.y - 14);
+            if (wasHungry) Nest.fx.heart(q.x - 1, q.y - 16);
           },
         },
         { d: 0.2, img: null },

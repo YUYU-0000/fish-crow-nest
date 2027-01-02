@@ -80,7 +80,7 @@
     interrupt() {
       if (!['idle', 'walk', 'hop', 'jump', 'act'].includes(this.state)) return;
       this.clearActive(false);
-      Nest.fx.question(this.x + 2 * this.face, this.y - this.img.height - 6);
+      Nest.fx.question(this.x + 2 * this.face, this.y - this.img.height - 7);
       if (this.y < this.floor - 1) this.jumpTo(this.x, this.floor, 0.35, 4, () => this.idle());
       else this.idle(Nest.rnd(0.8, 1.5));
     }
@@ -371,7 +371,7 @@
       this.setState('shake');
       if (this.angryShake) {
         if (Nest.BOWL) this.face = this.x > Nest.BOWL.x ? 1 : -1;
-        Nest.fx.angry(this.x + 3, this.y - 19);
+        Nest.fx.angry(this.x + 3, this.y - this.img.height - 5);
         this.angryShake = false;
       }
     }
@@ -397,7 +397,7 @@
         }
         this.face = this.nest.face;
       }
-      if (o.asleep()) Nest.fx.heart(this.x - 2, this.y - 16);
+      if (o.asleep()) Nest.fx.heart(this.x - 2, this.y - this.img.height - 5);
     }
     updateSleep(dt) {
       this.t += dt;

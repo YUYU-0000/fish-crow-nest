@@ -115,14 +115,14 @@
           { d: 0.4, img: null, dx: 0 },
         ]),
         peck, up, peck, up, peck, up, peck,
-        { d: 0.9, img: 'fish_happy', dy: 0, kick: -1.4, on: (w) => { w.ateAt = Nest.clock; Nest.feed?.eat?.(w, 22); Nest.fx.heart(w.x - 2, w.y - 14); } },
+        { d: 0.9, img: 'fish_happy', dy: 0, kick: -1.4, on: (w) => { w.ateAt = Nest.clock; Nest.feed?.eat?.(w, 22); Nest.fx.heart(w.x - 2, w.y - 16); } },
       ], { floor: true }, (w) => w.idle());
     });
   }
 
   function startled(f) {
     seq(f, [
-      { d: 0.12, img: 'fish_stunned', dy: -2, dx: 2, kick: -2.4, on: () => Nest.fx.exclaim(f.x - 2, f.y - 16) },
+      { d: 0.12, img: 'fish_stunned', dy: -2, dx: 2, kick: -2.4, on: () => Nest.fx.exclaim(f.x - 2, f.y - 18) },
       { d: 0.3, dy: 0, kick: 2 },
       { d: 0.6, img: null, dx: 0 },
     ], { floor: true }, (w) => fishEat(w));

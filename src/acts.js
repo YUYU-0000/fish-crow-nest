@@ -225,7 +225,7 @@
     seq(f, [...dart, { d: 0.3 }], water, (w) => { w.setState('swim'); w.swimFor = rnd(2, 4); });
     seq(c, [
       { d: 1.2, tick: flail(1) },
-      { d: 0.1, img: 'crow_angry', kick: 2.1, on: () => Nest.fx.angry(c.x + 3, c.y - 20) },
+      { d: 0.1, img: 'crow_angry', kick: 2.1, on: () => Nest.fx.angry(c.x + 3, c.y - 19) },
       { d: 1.5, tick: flail(2) },
     ], water, (w) => { Nest.spendEnergy?.([c, f], 1); w.wig = 0; w.dunkOut(true); });
   }
@@ -330,7 +330,7 @@
   function pokeCrow(c) {
     seq(c, [
       { d: 0.1, on: (w) => { w.sq = 0.2; w.sqv = 0; } },
-      { d: 1.3, img: 'crow_tilt', on: (w) => Nest.fx.heart(w.x - 2, w.y - 22) },
+      { d: 1.3, img: 'crow_tilt', on: (w) => Nest.fx.heart(w.x - 2, w.y - 19) },
       { d: 0.8, img: null },
     ], ground, back);
   }
@@ -360,10 +360,10 @@
   function annoyed(c) {
     c.grumpyUntil = Nest.clock + 5;
     c.annoyedAt = Nest.clock;
-    Nest.fx.angry(c.x + 5, c.y - 20);
+    Nest.fx.angry(c.x + 5, c.y - c.img.height - 5);
     const away = c.x > 60 ? c.xMin : c.xMax;
     c.goTo(c.x + Math.sign(away - c.x) * Math.min(40, Math.abs(away - c.x)), () => c.idle(rnd(2, 4)));
-    Nest.after(0.8, () => { if (c.state === 'walk' || c.state === 'hop') Nest.fx.angry(c.x + 5, c.y - 20); }, c);
+    Nest.after(0.8, () => { if (c.state === 'walk' || c.state === 'hop') Nest.fx.angry(c.x + 5, c.y - c.img.height - 5); }, c);
   }
 
   const POKE_OK = ['idle', 'walk', 'hop', 'act'];
@@ -390,7 +390,7 @@
     if (c.pokes.length >= 4) { c.pokes = []; return annoyed(c); }
     if (c.state === 'act') {
       c.sq = 0.22; c.sqv = 0;
-      if (c.pokes.length === 3) Nest.fx.angry(c.x + 5, c.y - 20);
+      if (c.pokes.length === 3) Nest.fx.angry(c.x + 5, c.y - c.img.height - 5);
       return;
     }
     (c === Nest.crow ? pokeCrow : pokeFish)(c);
@@ -538,7 +538,7 @@
         const nz = (t) => Math.round(Math.sin(t * 8) * 1.5);
         seq(c, [{
           d: 2.2, tick: (t, dt, w) => { w.pose.dx = nz(t); if (!fOk()) w.act.dur = 0; },
-          on: () => Nest.after(0.3, () => heart(m - 1, c.y - 22), c, f),
+          on: () => Nest.after(0.3, () => heart(m - 1, c.y - 19), c, f),
         }], roamPose, back);
         seq(f, [{ d: 2.2, tick: (t, dt, w) => { w.pose.dx = -nz(t); w.sq = 0.06 * Math.sin(t * 8); if (!cOk()) w.act.dur = 0; } }], roamPose, back);
       });
@@ -578,7 +578,7 @@
           x.sq = 0.1 * k + 0.03 * Math.sin(t * 2.2) * k; x.sqv = 0;
           if (t > 0.5) x.pose.img = who.shutName;
         };
-        seq(c, [{ d: 3.5, tick: sitDown(c, s, fOk), on: () => Nest.after(0.7, () => heart(m - 1, c.y - 20), c, f) }], roamPose, back);
+        seq(c, [{ d: 3.5, tick: sitDown(c, s, fOk), on: () => Nest.after(0.7, () => heart(m - 1, c.y - 19), c, f) }], roamPose, back);
         seq(f, [{ d: 3.5, tick: sitDown(f, -s, cOk) }], roamPose, back);
       });
     },

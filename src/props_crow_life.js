@@ -161,8 +161,8 @@
       look,
       { d: 0.3, img: 'crow_lean', dy: 1 },
       { d: 0.3, img: null, dy: 0 },
-      { d: 1.0, on: (w) => Nest.fx.question(w.x + 3, w.y - 20) },
-      { d: 1.4, on: (w) => { w.face = f.x > w.x ? 1 : -1; Nest.fx.dots(w.x + 2, w.y - 20); } },
+      { d: 1.0, on: (w) => Nest.fx.question(w.x + 3, w.y - 21) },
+      { d: 1.4, on: (w) => { w.face = f.x > w.x ? 1 : -1; Nest.fx.dots(w.x + 2, w.y - 17); } },
     ], curPose(c), (w) => {
       if (hasPlace('nest') && lid.on === 'nest' && w.canCarry(lid) && Nest.forced('searchNest', () => chance(0.5))) {
         return atDesk(w) ? offDesk(w, (q) => nestFetch(q, lid)) : atStand(w) ? offStand(w, (q) => nestFetch(q, lid)) : nestFetch(w, lid);
@@ -244,7 +244,7 @@
           lookAt = Nest.clock + rnd(60, 120);
           c.claim(...shelfItems());
           onDesk(c, deskSpot(surf().shelf.x0 + 10), (w) => seq(w, [
-            { d: 1.2, dy: -1, on: (q) => Nest.fx.question(q.x + 3, q.y - 20) },
+            { d: 1.2, dy: -1, on: (q) => Nest.fx.question(q.x + 3, q.y - 21) },
             { d: 0.3, dy: 0 },
           ], deskPose, arrange));
           return true;

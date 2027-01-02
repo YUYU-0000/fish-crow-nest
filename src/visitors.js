@@ -2087,6 +2087,51 @@
     STAY_BEHAVIORS[stay.id]?.draw(ctx, stay);
   }
 
+  function findEmoOwner(fr, x, y, w, h) {
+    const ecx = x + w / 2;
+    let best = null;
+    let bestScore = Infinity;
+    for (const c of fr) {
+      if (!isCrowName(c[0]) && !isFishName(c[0]) && !isBodyOf(clip?.visitorId, c[0])) continue;
+      const dx = Math.abs((c[1] + c[3] / 2) - ecx);
+      const gap = c[2] - (y + h);
+      if (dx > 14 || c[2] < y - 2 || gap > 16) continue;
+      const score = dx + Math.max(0, gap) * 0.5;
+      if (score < bestScore) { bestScore = score; best = c; }
+    }
+    return best;
+  }
+
+  function emoHatLift(o, fr) {
+    const [name, x, y, w, h] = o;
+    if (name !== 'heart' && !name.startsWith('fx_')) return 0;
+    const owner = findEmoOwner(fr, x, y, w, h);
+    if (!owner) return 0;
+    const who = isCrowName(owner[0]) ? Nest.crow : isFishName(owner[0]) ? Nest.fish : null;
+    if (!who) return 0;
+    const lift = Nest.hats?.topLift?.(who, owner[0]) || 0;
+    if (!lift) return 0;
+    const hatTop = owner[2] - lift;
+    if (name === 'heart') {
+      let fi = clip.frame;
+      let startY = y;
+      let startOwner = owner;
+      while (fi > 0) {
+        const prevFr = clip.frames[fi - 1];
+        const ph = prevFr.find((p) => p[0] === 'heart' && Math.abs(p[1] - x) <= 6);
+        if (!ph) break;
+        startY = ph[2];
+        const po = findEmoOwner(prevFr, ph[1], ph[2], ph[3], ph[4]);
+        if (po) startOwner = po;
+        fi--;
+      }
+      const startGap = startOwner[2] - (startY + h);
+      return startGap <= 4 ? lift : Math.max(0, (y + h) - (hatTop - 2));
+    }
+    const bareGap = owner[2] - (y + h);
+    return bareGap <= 3 ? lift : Math.max(0, (y + h) - (hatTop - 2));
+  }
+
   function drawClip(ctx, bg = null) {
     if (!clip) return;
     const fr = clip.frames[clip.frame];
@@ -2108,7 +2153,8 @@
         ctx.restore();
         continue;
       }
-      drawEntry(ctx, o, clip.name, clip.frame, isFloatObj ? bob : 0, bg);
+      const hatDy = emoHatLift(o, fr);
+      drawEntry(ctx, o, clip.name, clip.frame, (isFloatObj ? bob : 0) - hatDy, bg);
     }
 
     // puffer_wait 帧表不含叶子，按当前戴叶位置补画。

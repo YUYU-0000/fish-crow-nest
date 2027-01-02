@@ -117,7 +117,7 @@
         { d: 1.1, img: 'fish_happy', dy: 0, tick: (t, dt, w) => { if (!cAlive()) w.act.dur = 0; } },
         {
           d: 0.4, img: 'fish_happy',
-          on: (w) => Nest.fx.heart(w.x - 2, w.y - 19),
+          on: (w) => Nest.fx.heart(w.x - 2, w.y - 16),
           tick: (t, dt, w) => { w.pose.dy = -Math.round(Math.sin(clamp(t / 0.4, 0, 1) * Math.PI) * 2); },
         },
         { d: 1.5, img: 'fish_happy', dy: 0 },
@@ -212,7 +212,7 @@
         { d: 0.5, img: 'fish' },
         {
           d: 0.4, img: 'fish_happy',
-          on: () => Nest.fx.heart((cs + fs) / 2, f.floor - 20),
+          on: () => Nest.fx.heart((cs + fs) / 2, f.floor - 19),
           tick: (t, dt, w) => { w.pose.dy = -Math.round(Math.sin(clamp(t / 0.4, 0, 1) * Math.PI) * 2); },
         },
         { d: 2.0, img: 'fish_happy', dy: 0 },
