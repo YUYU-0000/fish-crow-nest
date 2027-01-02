@@ -204,7 +204,7 @@ window.Nest = {};
   const FINE = ['sleep', 'settle', 'sit', 'held', 'swim', 'flail'];
 
   // 守在窝边或者半夜醒着打盹都不算卡住。
-  const guarding = (c) => c === Nest.crow && Nest.fish.inBed() && Math.abs(c.x - (c.nest.approach - 4)) < 2;
+  const guarding = (c) => c === Nest.crow && Nest.fish.inBed() && !!c.nest && Math.abs(c.x - (c.nest.approach - 4)) < 2;
   const dozing = (c) => Nest.alert.awake(c) && (Nest.alert.half(c) || c.inNest());
 
   let list = Nest.store.get(LOG_KEY, []);

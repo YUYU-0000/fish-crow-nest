@@ -2,6 +2,7 @@
 (() => {
   const { rnd, clamp, drawRows } = Nest;
   const P = () => Nest.place;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
   const seq = (...a) => Nest.acts.seq(...a);
   const floorPose = { floor: true };
   const nestPose = { nest: true };
@@ -110,6 +111,10 @@
   }
 
   function returnToNest(c, tr) {
+    if (!hasPlace('nest')) {
+      if (active === tr) active = null;
+      return c.idle();
+    }
     const inside = () => {
       if (tr.state !== 'beak' || tr.by !== c) return c.outOfNest();
       c.face = c.nest.face;
@@ -133,7 +138,7 @@
   }
 
   function tidy(c) {
-    if (!c.canCarry()) return false;
+    if (!hasPlace('nest') || !c.canCarry()) return false;
     const loose = items.filter((tr) => tr.state === 'floor' && tr !== active);
     if (!loose.length) return false;
     const tr = loose.sort((a, b) => Math.abs(a.x - c.x) - Math.abs(b.x - c.x))[0];
@@ -154,7 +159,7 @@
   }
 
   function pickForGift(forceKind = null) {
-    const avail = items.filter((t) => t.state === 'nest' || t.state === 'floor');
+    const avail = items.filter((t) => (t.state === 'nest' && hasPlace('nest')) || t.state === 'floor');
     if (!avail.length) return null;
     if (forceKind) return avail.find((t) => t.kind === forceKind) || null;
     const inNest = avail.filter((t) => t.state === 'nest');

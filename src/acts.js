@@ -3,6 +3,7 @@
 (() => {
   const { rnd, other, roll, clamp } = Nest;
   const P = () => Nest.place;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
 
   // 按顺序演一串姿势，每步没写的字段沿用上一步。
   function seq(c, steps, pose, done) {
@@ -54,6 +55,7 @@
 
   // 乌鸦整理窝。
   acts.tidy = (c) => {
+    if (!hasPlace('nest')) return c.idle();
     const f = c.face = c.nest.face;
     const np = P().nest;
     const tb = np.tidyBlanket;
@@ -80,6 +82,7 @@
 
   // 小鱼在窝里打滚。
   acts.roll = (c) => {
+    if (!hasPlace('nest')) return c.idle();
     c.face = c.nest.face;
     seq(c, [
       { d: 0.3 },
@@ -113,6 +116,7 @@
     ];
   };
   acts.tuckIn = (c) => {
+    if (!hasPlace('nest')) return c.idle();
     const n = c.nest;
     c.goTo(n.approach, () => c.jumpTo(n.x - 2, n.y, 0.5, n.h, () => {
       c.face = -1;
@@ -121,12 +125,14 @@
     }, true));
   };
   acts.tuckHere = (c, done) => {
+    if (!hasPlace('nest')) return done?.(c);
     c.face = -1;
     seq(c, [{ d: 0.5, img: c.drowsyName }, ...tuckSteps(Nest.fish)], inNest, done);
   };
 
   // 两只一起在窝里挤着坐。
   acts.squeeze = (caller) => {
+    if (!hasPlace('nest')) return caller.idle();
     const c = Nest.crow, f = Nest.fish;
     if (other(caller).state !== 'sit') return sit(rnd(3, 5))(caller);
     c.face = -1; f.face = 1;
@@ -152,6 +158,7 @@
 
   // 鱼缸里两只的互动，分护着和逗他两种。
   acts.maybeBowlDuo = () => {
+    if (!hasPlace('bowl')) return;
     const c = Nest.crow, f = Nest.fish;
     const wet = (x) => x.state === 'swim' || x.state === 'flail';
     if (!wet(c) || !wet(f)) return;
@@ -225,6 +232,7 @@
 
   // 进窝后的随机选择。
   acts.inNestChoice = (c) => {
+    if (!hasPlace('nest')) return c.idle();
     if (c.night.pulled) { c.night.pulled = false; return Nest.wake.afterPull(c); }
     if (Nest.life.sleepy(c)) return c.settle();
     if (Nest.alert.drowsy(c)) return Nest.wake.nestLoop(c);
@@ -239,6 +247,7 @@
   };
 
   acts.nestPlay = (c) => {
+    if (!hasPlace('nest')) return;
     const o = other(c);
     const opts = [];
     if (o.state === 'sit') opts.push(['squeeze', 3]);
@@ -286,16 +295,19 @@
     ], ground, back);
   };
 
-  acts.lookOut = (c) => c.goTo(P().window.lookX, () => {
-    c.face = -1;
-    seq(c, [
-      { d: 0.3 },
-      { d: 0.35, tick: (t, dt, w) => { w.pose.dy = -Math.round(Math.sin(t / 0.35 * Math.PI) * 4); } },
-      { d: 0.55, dy: 0, on: (w) => { w.sq = 0.2; } },
-      { d: 0.12, img: c.shutName },
-      { d: rnd(1.5, 3), img: null },
-    ], ground, back);
-  });
+  acts.lookOut = (c) => {
+    if (!hasPlace('window')) return c.idle();
+    c.goTo(P().window.lookX, () => {
+      c.face = -1;
+      seq(c, [
+        { d: 0.3 },
+        { d: 0.35, tick: (t, dt, w) => { w.pose.dy = -Math.round(Math.sin(t / 0.35 * Math.PI) * 4); } },
+        { d: 0.55, dy: 0, on: (w) => { w.sq = 0.2; } },
+        { d: 0.12, img: c.shutName },
+        { d: rnd(1.5, 3), img: null },
+      ], ground, back);
+    });
+  };
 
   acts.stretch = (c) => {
     const wings = c === Nest.crow ? 'crow_wings_shut' : c.shutName;
@@ -386,7 +398,7 @@
     if (c !== Nest.crow) return false;
     const r = Math.random();
     if (r < 0.1) { acts.preen(c); return true; }
-    if (r < 0.16 && Nest.room.curt === 'open') { acts.lookOut(c); return true; }
+    if (r < 0.16 && hasPlace('window') && Nest.room.curt === 'open') { acts.lookOut(c); return true; }
     return false;
   };
 
@@ -408,7 +420,7 @@
 
   const chores = {};
   chores.lamp = (c, want, then) => {
-    if (Nest.room.lamp === want) return then(c);
+    if (!hasPlace('lamp', 'desk') || Nest.room.lamp === want) return then(c);
     const lp = P().lamp;
     const flip = () => Nest.room.setLamp(want, 0.4, c);
     const steps = c === Nest.crow
@@ -431,7 +443,7 @@
   };
 
   chores.curtain = (c, want, then) => {
-    if (Nest.room.curt === want || c !== Nest.crow) return then(c);
+    if (!hasPlace('window', 'desk') || Nest.room.curt === want || c !== Nest.crow) return then(c);
     onTheDesk(c, P().window.curtainX, [
       { d: 0.3 },
       { d: 0.12, kick: 1.4 },
@@ -445,21 +457,21 @@
   chores.beforeBed = (c, then) => {
     const o = other(c);
     const last = o.asleep() || Nest.life.sleepy(o);
-    const lampOff = Nest.room.lamp === 'on' && (c.night.lit || (last && roll(0.8, 'lampAtBed')));
+    const lampOff = hasPlace('lamp', 'desk') && Nest.room.lamp === 'on' && (c.night.lit || (last && roll(0.8, 'lampAtBed')));
     c.night.lit = false;
     const lamp = (w) => (lampOff ? chores.lamp(w, 'off', then) : then(w));
-    if (c === Nest.crow && Nest.room.curt === 'open' && !c.night.awake && roll(0.3, 'curtainAtBed')) return chores.curtain(c, 'closed', lamp);
+    if (hasPlace('window', 'desk') && c === Nest.crow && Nest.room.curt === 'open' && !c.night.awake && roll(0.3, 'curtainAtBed')) return chores.curtain(c, 'closed', lamp);
     lamp(c);
   };
 
   chores.lightUp = (c, then) => {
-    if (c.night.lit || Nest.room.lamp === 'on' || !roll(0.6, 'lightUp')) return then(c);
+    if (!hasPlace('lamp', 'desk') || c.night.lit || Nest.room.lamp === 'on' || !roll(0.6, 'lightUp')) return then(c);
     c.night.lit = true;
     chores.lamp(c, 'on', then);
   };
 
   chores.daytime = (c) => {
-    if (c !== Nest.crow || Nest.room.darkFor < DARK_TOO_LONG || !roll(0.5, 'darkDay')) return false;
+    if (!hasPlace('window', 'desk') || c !== Nest.crow || Nest.room.darkFor < DARK_TOO_LONG || !roll(0.5, 'darkDay')) return false;
     chores.curtain(c, 'open', (w) => w.idle());
     return true;
   };
@@ -636,6 +648,7 @@
   };
 
   function rim() {
+    if (!hasPlace('bowl')) return;
     const c = Nest.crow, f = Nest.fish;
     c.onRim(() => {
       seq(c, [{
@@ -659,7 +672,7 @@
   meet.update = () => {
     const c = Nest.crow, f = Nest.fish;
     if (Nest.life.sleepy(c) || Nest.life.sleepy(f) || Nest.alert.drowsy(c) || Nest.alert.drowsy(f)) return;
-    if (f.state === 'swim' && meet.rimFor !== f.swimId) {
+    if (hasPlace('bowl') && f.state === 'swim' && meet.rimFor !== f.swimId) {
       meet.rimFor = f.swimId;
       if (c.isFree() && Nest.clock > meet.coolUntil && Math.random() < RIM_CHANCE) {
         meet.coolUntil = Nest.clock + rnd(...COOL);

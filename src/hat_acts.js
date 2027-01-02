@@ -2,6 +2,7 @@
 (() => {
   const { rnd, clamp, drawRows } = Nest;
   const P = () => Nest.place;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
   const seq = (...a) => Nest.acts.seq(...a);
   const watch = (...a) => Nest.acts.watch(...a);
   const floorPose = { floor: true };
@@ -219,7 +220,7 @@
 
   // 四，帽尖碰碰，两只都戴帽且小鱼在缸里时帽尖或帽檐轻碰乌鸦嘴。
   function hatBoop(c, f) {
-    if (!c.hat || !f.hat || f.state !== 'swim') return false;
+    if (!hasPlace('bowl') || !c.hat || !f.hat || f.state !== 'swim') return false;
     const B = Nest.BOWL;
     const token = {};
     c.pair = f.pair = token;
@@ -310,7 +311,7 @@
 
   // 五，圣诞帽专属彩蛋，两只都戴圣诞帽时乌鸦挂袜子到窗框并掉亮片进缸。
   function santaSock(c, f) {
-    if (c.hat !== 'santa' || f.hat !== 'santa' || f.state !== 'swim' || !c.canCarry()) return false;
+    if (!hasPlace('bowl', 'window') || c.hat !== 'santa' || f.hat !== 'santa' || f.state !== 'swim' || !c.canCarry()) return false;
     const B = Nest.BOWL;
     const token = {};
     c.pair = f.pair = token;
@@ -476,11 +477,12 @@
   };
 
   Nest.meet.hatRimHook = (c, f) => {
-    if (!c.hat || !f.hat) return false;
+    if (!hasPlace('bowl') || !c.hat || !f.hat) return false;
     const opts = [[() => hatBoop(c, f), 2], [() => false, 1]];
     if (c.hat === f.hat) {
       const spec = Nest.HATS[c.hat];
       for (const name of spec?.exclusiveRim || []) {
+        if (name === 'santaSock' && !hasPlace('window')) continue;
         if (EXCLUSIVE_RIM[name]) opts.push([() => EXCLUSIVE_RIM[name](c, f), 2]);
       }
     }

@@ -3,6 +3,7 @@
 (() => {
   const { rnd, chance, clamp } = Nest;
   const P = () => Nest.place;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
   const surf = () => P().surf;
   const seq = (...a) => Nest.acts.seq(...a);
   const {
@@ -15,10 +16,12 @@
     holdingProp, pickSteps, grab, fetchHome, inspect, arrange, openJar, closeJar, pourFishFood,
   } = crowHelpers;
 
+  const canReach = (p) => p.on === 'floor' || (p.on === 'stand' && hasPlace('stand')) || ((p.on === 'desk' || p.on === 'shelf') && hasPlace('desk'));
+
   // 吃零食，往缸里撒鱼食，以及小鱼哭时过去哄。
   function snack(c) {
-    if (!c.canCarry()) return false;
-    const jars = items.filter((p) => LID[p.id] && free(p));
+    if (!hasPlace('desk') || !c.canCarry()) return false;
+    const jars = items.filter((p) => LID[p.id] && free(p) && canReach(p));
     if (!jars.length) return false;
     const p = jars.find((q) => q.id === Nest.forced('snackJar', () => null)) || jars[Math.floor(Math.random() * jars.length)];
     c.claim(p, lidOf(p));
@@ -98,7 +101,7 @@
   }
 
   function crowFeed(c) {
-    if (!c.canCarry()) return false;
+    if (!hasPlace('bowl', 'stand') || !c.canCarry()) return false;
     const jar = byId('fishfood'), s = surf().stand;
     if (jar.on !== 'stand') return false;
     c.claim(jar, lidOf(jar));
@@ -122,7 +125,7 @@
       { d: 1.0, on: (w) => Nest.fx.question(w.x + 3, w.y - 20) },
       { d: 1.4, on: (w) => { w.face = f.x > w.x ? 1 : -1; Nest.fx.dots(w.x + 2, w.y - 20); } },
     ], curPose(c), (w) => {
-      if (lid.on === 'nest' && w.canCarry(lid) && Nest.forced('searchNest', () => chance(0.5))) {
+      if (hasPlace('nest') && lid.on === 'nest' && w.canCarry(lid) && Nest.forced('searchNest', () => chance(0.5))) {
         return atDesk(w) ? offDesk(w, (q) => nestFetch(q, lid)) : atStand(w) ? offStand(w, (q) => nestFetch(q, lid)) : nestFetch(w, lid);
       }
       backDown(w);
@@ -130,7 +133,7 @@
   }
 
   function nestFetch(c, lid) {
-    if (!lid || lid.on !== 'nest' || !c.canCarry(lid)) return c.idle();
+    if (!hasPlace('nest') || !lid || lid.on !== 'nest' || !c.canCarry(lid)) return c.idle();
     c.claim(lid, jarOf(lid));
     c.intoNest(() => seq(c, [
       { d: 0.12, kick: 1.4 },
@@ -160,28 +163,29 @@
   Nest.props.crowDecide = (c) => {
     if (!c.canCarry()) return false;
     newDay();
-    const loose = items.filter((p) => !p.slide && !isLid(p) && (p.on === 'floor' || p.on === 'desk' ||
+    const canDeliver = (p) => (p.id === 'fishfood' ? hasPlace('stand') : hasPlace('shelf', 'desk'));
+    const loose = items.filter((p) => !p.slide && !isLid(p) && canReach(p) && canDeliver(p) && (p.on === 'floor' || p.on === 'desk' ||
       (p.on === 'stand' && p.id !== 'fishfood') || (p.on === 'shelf' && p.id === 'fishfood')));
-    const lids = items.filter((p) => isLid(p) && free(p) && !p.slide);
+    const lids = items.filter((p) => isLid(p) && free(p) && !p.slide && canReach(p) && canReach(jarOf(p)));
     if (lids.length && chance(0.35)) {
       const lid = lids[Math.floor(Math.random() * lids.length)];
       closeJar(c, jarOf(lid), backDown);
       return true;
     }
     const fishFeedP = Nest.feed?.isHungry?.(Nest.fish) ? 0.42 : Nest.feed?.isFull?.(Nest.fish) ? 0.04 : 0.16;
-    if (Nest.fish.state === 'swim' && chance(fishFeedP)) {
+    if (hasPlace('bowl') && Nest.fish.state === 'swim' && chance(fishFeedP)) {
       if (chance(0.5) && Nest.actsMore?.feedFishBeg?.(c)) return true;
       if (crowFeed(c)) return true;
     }
     const nested = items.find((p) => p.on === 'nest');
-    if (nested && chance(0.3)) { searchLid(c, jarOf(nested)); return true; }
+    if (hasPlace('nest') && nested && chance(0.3)) { searchLid(c, jarOf(nested)); return true; }
     if (loose.length && chance(0.4)) {
       const p = loose.sort((a, b) => Math.abs(cx(a) - c.x) - Math.abs(cx(b) - c.x))[0];
       fetchHome(c, p, backDown);
       return true;
     }
-    if (chance(0.35) && Nest.trinkets?.tidy?.(c)) return true;
-    if (!tidyNow() && Nest.clock > lookAt && chance(0.3)) {
+    if (hasPlace('nest') && chance(0.35) && Nest.trinkets?.tidy?.(c)) return true;
+    if (hasPlace('shelf', 'desk') && !tidyNow() && Nest.clock > lookAt && chance(0.3)) {
       if (mind.lastCrowLayout && layoutKey() !== mind.lastCrowLayout && Nest.props.userMoved) {
         Nest.props.userMoved = 0;
         if (++mind.insisted >= 2) {
@@ -202,7 +206,7 @@
       return true;
     }
     const snackP = Nest.feed?.isFull?.(c) ? 0 : Nest.feed?.isStarving?.(c) ? 0.4 : Nest.feed?.isHungry?.(c) ? 0.18 : 0.04;
-    if (snackP > 0 && chance(snackP) && snack(c)) return true;
+    if (hasPlace('desk') && snackP > 0 && chance(snackP) && snack(c)) return true;
     return false;
   };
 

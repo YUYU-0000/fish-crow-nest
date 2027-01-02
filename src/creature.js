@@ -2,6 +2,7 @@
 (() => {
   const { rnd, clamp } = Nest;
   const P = () => Nest.place;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
 
   // 蹦一下每一帧的离地高度，形态直接走逐帧像素图集不整体缩放。
   const HOP_LIFT = [0, 3, 7, 4, 0, 0];
@@ -118,15 +119,21 @@
     }
     intoNest(then) {
       const n = this.nest;
+      if (!n) return this.idle();
       this.goTo(n.approach, () => this.jumpTo(n.x, n.y, 0.5, n.h, then, true));
     }
     outOfNest(then = () => this.idle()) {
-      this.jumpTo(this.nest.approach, this.floor, 0.45, 10, then);
+      const n = this.nest;
+      if (!n) return then();
+      this.jumpTo(n.approach, this.floor, 0.45, 10, then);
     }
-    goToBed() { this.intoNest(() => this.settle()); }
+    goToBed() {
+      if (!hasPlace('nest')) { this.floorBed = true; return this.settle(); }
+      this.intoNest(() => this.settle());
+    }
     goNap(target) { Nest.life.beginNap(this, target); this.goToBed(); }
-    goSit(sec) { this.intoNest(() => this.sitDown(sec)); }
-    goBounce(n) { this.bouncing = true; this.intoNest(() => this.bounce(n)); }
+    goSit(sec) { if (!hasPlace('nest')) return this.idle(); this.intoNest(() => this.sitDown(sec)); }
+    goBounce(n) { if (!hasPlace('nest')) return this.idle(); this.bouncing = true; this.intoNest(() => this.bounce(n)); }
     bounce(n) {
       if (n <= 0) {
         if (this.bouncing) {
@@ -282,12 +289,18 @@
     // 缸沿和鱼缸里。
     onRim(then) {
       const b = Nest.BOWL;
+      if (!b) return this.idle();
       this.goTo(b.rimApproachX, () => this.jumpTo(b.rim.x, b.rim.y, 0.5, 12, then));
     }
-    offRim() { this.jumpTo(Nest.BOWL.offRimX, this.floor, 0.5, 10, () => this.idle()); }
+    offRim() {
+      const b = Nest.BOWL;
+      if (!b) return this.idle();
+      this.jumpTo(b.offRimX, this.floor, 0.5, 10, () => this.idle());
+    }
 
     dunk(swim, thrown = false) {
       const b = Nest.BOWL;
+      if (!b) return this.idle();
       Nest.fx.splash(this.x, b.y - b.r + 3, 14);
       this.sqv += 5;
       this.y = b.y + 6;
@@ -299,6 +312,7 @@
     }
     updateWater(dt) {
       const b = Nest.BOWL;
+      if (!b) return this.leaveBowl(0);
       this.t += dt;
       if (this.state === 'swim') {
         const tx = b.x + Math.sin(this.t * 1.6) * 2.5;
@@ -319,9 +333,10 @@
     dunkOut(angry = false) { this.angryShake = angry; this.leaveBowl(10); }
     leaveBowl(n) {
       const b = Nest.BOWL;
-      Nest.fx.splash(this.x, b.y - b.r + 3, n);
+      if (b && n > 0) Nest.fx.splash(this.x, b.y - b.r + 3, n);
       Nest.shineActs.outOfBowl(this);
-      this.jumpTo(this.bowl.outX, this.floor, 0.55, 16, () => {
+      const landX = b ? this.bowl.outX : clamp(this.x, this.xMin, this.xMax);
+      this.jumpTo(landX, this.floor, 0.55, 16, () => {
         Nest.shineActs.landed(this);
         if (this.bowl.flail) this.shake(); else this.idle();
       });
@@ -329,7 +344,7 @@
     shake() {
       this.setState('shake');
       if (this.angryShake) {
-        this.face = this.x > Nest.BOWL.x ? 1 : -1;
+        if (Nest.BOWL) this.face = this.x > Nest.BOWL.x ? 1 : -1;
         Nest.fx.angry(this.x + 3, this.y - 19);
         this.angryShake = false;
       }
@@ -348,7 +363,7 @@
     // 睡窝和醒来。
     settle() {
       this.setState('settle');
-      this.face = this.nest.face;
+      if (this.nest && !this.floorBed) this.face = this.nest.face;
       const o = this === Nest.crow ? Nest.fish : Nest.crow;
       if (o.asleep()) Nest.fx.heart(this.x - 2, this.y - 16);
     }
@@ -490,14 +505,16 @@
       if (pose && pose.blush) this.drawBlushDot(tctx, ax - bx0, topY - oy, flip);
       Nest.hats?.drawOnBody(tctx, this, ax - bx0, topY - oy, flip, name);
       const b = Nest.BOWL;
-      tctx.save();
-      tctx.globalCompositeOperation = 'source-atop';
-      tctx.beginPath();
-      tctx.arc(b.x - bx0 + 0.5, b.y - oy + 0.5, b.r - 1, 0, Math.PI * 2);
-      tctx.clip();
-      tctx.fillStyle = WATER;
-      tctx.fillRect(0, b.y - 6 - oy, 48, 48);
-      tctx.restore();
+      if (b) {
+        tctx.save();
+        tctx.globalCompositeOperation = 'source-atop';
+        tctx.beginPath();
+        tctx.arc(b.x - bx0 + 0.5, b.y - oy + 0.5, b.r - 1, 0, Math.PI * 2);
+        tctx.clip();
+        tctx.fillStyle = WATER;
+        tctx.fillRect(0, b.y - 6 - oy, 48, 48);
+        tctx.restore();
+      }
       ctx.drawImage(tmp, bx0, oy);
     }
     drawHeld(ctx) {
@@ -587,7 +604,7 @@
   const SWIM_CHANCE = 0.2;
   class Fish extends Creature {
     wander() {
-      if (Math.random() < SWIM_CHANCE) {
+      if (hasPlace('bowl') && Math.random() < SWIM_CHANCE) {
         const b = Nest.BOWL;
         return this.goTo(b.enterX, () => this.jumpTo(b.x, b.y + 6, 0.5, 14, () => this.dunk(rnd(5, 12))));
       }

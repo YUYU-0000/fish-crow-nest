@@ -3,6 +3,7 @@
 (() => {
   const { rnd, chance, other, roll, pick, clamp } = Nest;
   const P = () => Nest.place;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
   const seq = (...a) => Nest.acts.seq(...a);
   const watch = (...a) => Nest.acts.watch(...a);
   const life = () => Nest.life;
@@ -191,6 +192,7 @@
 
   // 留在窝里打盹或者坐着等困。
   wake.nestLoop = (c) => {
+    if (!hasPlace('nest')) return wake.decide(c);
     if (!Nest.alert.drowsy(c)) return life().sleepy(c) ? wake.fallAsleep(c) : c.outOfNest();
     const mood = c.night.mood;
     c.night.mood = null;
@@ -201,7 +203,7 @@
     const k = Nest.alert.sleepiness(c), dozing = half(c);
     if (!dozing && k > 0.6 && chance(0.2)) { Nest.alert.drowse(c, 0); return wake.fallAsleep(c); }
     if (!dozing) {
-      if (Nest.room.lamp === 'on' && !c.night.lit && roll(0.25, 'lampOffNest')) {
+      if (hasPlace('lamp', 'desk') && Nest.room.lamp === 'on' && !c.night.lit && roll(0.25, 'lampOffNest')) {
         return c.jumpTo(c.nest.approach, c.floor, 0.6, 6, () => Nest.chores.lamp(c, 'off', (w) => w.intoNest(() => wake.nestLoop(w))));
       }
       const o = other(c);
@@ -245,9 +247,16 @@
     if (!c.night.lightChecked) { c.night.lightChecked = true; return Nest.chores.lightUp(c, rest); }
     const o = other(c), shine = Nest.shine && Nest.shine.state === 'hidden';
     if (wake.canGather(c) && roll(0.6, 'together')) return wake.gather();
-    const opts = [['bowl', 2], ['stroll', 2], ['here', 2], ['window', Nest.room.curt === 'open' ? 3 : 0]];
-    if (c === Nest.fish) opts.push(['swim', 1], ['sneak', shine && o.asleepInNest() ? 1.5 : 0]);
-    else opts.push(['shine', shine ? 1 : 0]);
+    const opts = [];
+    if (hasPlace('bowl')) opts.push(['bowl', 2]);
+    opts.push(['stroll', 2], ['here', 2]);
+    if (hasPlace('window')) opts.push(['window', Nest.room.curt === 'open' ? 3 : 0]);
+    if (c === Nest.fish) {
+      if (hasPlace('bowl')) opts.push(['swim', 1]);
+      if (hasPlace('nest')) opts.push(['sneak', shine && o.asleepInNest() ? 1.5 : 0]);
+    } else if (hasPlace('nest')) {
+      opts.push(['shine', shine ? 1 : 0]);
+    }
     const what = pick(opts);
     if (what === 'window') {
       return c.goTo(P().window.lookX, () => {
@@ -276,7 +285,8 @@
   wake.demoSleep = () => {
     for (const c of Nest.creatures) {
       const n = c.nest;
-      c.x = n.x; c.y = n.y; c.face = n.face;
+      if (n) { c.x = n.x; c.y = n.y; c.face = n.face; }
+      else c.floorBed = true;
       c.setState('sleep');
     }
     Nest.room.setLamp('off', 0.01);
@@ -356,7 +366,10 @@
     });
   }
 
-  const sleepOnRug = (s) => s.goTo(P().rug[s.name], () => lieDown(s, s === Nest.crow ? 1 : -1));
+  const sleepOnRug = (s) => {
+    if (!hasPlace('rug')) return lieDown(s, s.face);
+    s.goTo(P().rug[s.name], () => lieDown(s, s === Nest.crow ? 1 : -1));
+  };
   function lieDown(s, face) {
     s.face = face;
     seq(s, nod(s, true), ground, (w) => {
@@ -369,7 +382,7 @@
   wake.dozeOff = (s) => lieDown(s, s.face);
 
   const maybeComeBack = wake.maybeComeBack = (s) => {
-    if (!roll(0.5, 'back')) return;
+    if (!hasPlace('nest') || !roll(0.5, 'back')) return;
     Nest.after(Nest.forced('backDelay', () => rnd(20, 60)), () => { if (s.asleep() && s.floorBed && life().sleepy(s)) backToNest(s); }, s);
   };
   function backToNest(s) {
@@ -411,7 +424,7 @@
       toBed(w);
     });
   };
-  const toBed = (c) => (c.inNest() ? wake.fallAsleep(c) : c.intoNest(() => wake.fallAsleep(c)));
+  const toBed = (c) => (!hasPlace('nest') ? lieDown(c, c.face) : c.inNest() ? wake.fallAsleep(c) : c.intoNest(() => wake.fallAsleep(c)));
 
   function grumpy(c, n) {
     const what = pick([['sulk', 2], ['fume', 2], ['rug', n >= 3 ? 4 : 1]], 'grumpyKind');
@@ -475,10 +488,12 @@
     togetherAt = Nest.clock + rnd(25, 50);
     const c = Nest.crow, f = Nest.fish, m = Nest.meet;
     Nest.alert.bump(c, 5); Nest.alert.bump(f, 5);
-    const what = pick([
-      ['stars', Nest.room.curt === 'open' ? 3 : 0], ['bowl', 2], ['shine', Nest.shine ? 1 : 0],
-      ['squeeze', 2], ['preen', 2], ['chase', 2],
-    ], 'togetherKind');
+    const opts = [];
+    if (hasPlace('window')) opts.push(['stars', Nest.room.curt === 'open' ? 3 : 0]);
+    if (hasPlace('bowl')) opts.push(['bowl', 2]);
+    if (hasPlace('nest')) opts.push(['shine', Nest.shine ? 1 : 0], ['squeeze', 2]);
+    opts.push(['preen', 2], ['chase', 2]);
+    const what = pick(opts, 'togetherKind');
     if (what === 'stars') {
       const st = P().window.stars;
       return m.gather(st.crow, st.fish, (cOk, fOk) => {

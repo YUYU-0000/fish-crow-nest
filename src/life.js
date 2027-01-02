@@ -2,6 +2,7 @@
 // 预览可指定 lampWake 和 dozeOff。
 (() => {
   const { rnd, chance, other, clamp } = Nest;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
 
   // 夜间清醒值参数照旧：十五以下睡，四十五以下半醒，七十以下醒透困眼，七十以上精神。
   const SLEEP_LINE = 15, HALF_LINE = 45, BRIGHT_LINE = 70;
@@ -205,7 +206,7 @@
   };
   alert.jolt = (c) => alert.bump(c, 10);
   alert.sawStar = () => {
-    if (Nest.room.curt !== 'open') return;
+    if (!hasPlace('window') || Nest.room.curt !== 'open') return;
     for (const c of Nest.creatures) alert.bump(c, 10);
   };
   alert.wokeUp = (c) => {
@@ -230,7 +231,7 @@
         if (c.napping) { c.napping = false; c.napTarget = 0; }
         if (alert.awake(c) && !c.night.stayUp) {
           let rate = (c.night.alert >= HALF_LINE ? SLOW : FAST) * nature(c).drop;
-          if (Nest.room.lamp === 'on') rate *= LAMP_ON;
+          if (hasPlace('lamp') && Nest.room.lamp === 'on') rate *= LAMP_ON;
           if (c.night.calmUntil > Nest.clock) rate *= 1.5;
           c.night.alert = Math.max(0, c.night.alert - rate * alertDt);
         }
@@ -318,7 +319,7 @@
 
   const wakeAt = (p) => Math.min(
     NIGHT_END + 40,
-    p.wake + (Nest.room.curt === 'open' ? -CURTAIN_SHIFT : CURTAIN_SHIFT) + Math.min(40, LIE_IN * Math.max(0, p.wakes - 1)),
+    p.wake + (hasPlace('window') ? (Nest.room.curt === 'open' ? -CURTAIN_SHIFT : CURTAIN_SHIFT) : 0) + Math.min(40, LIE_IN * Math.max(0, p.wakes - 1)),
   );
 
   const life = { tucked: null };
@@ -434,6 +435,12 @@
   };
 
   function toBed(c) {
+    if (!hasPlace('nest')) {
+      return Nest.chores.beforeBed(c, () => {
+        if (c.night.awake) Nest.wake.dozeOff(c);
+        else { c.floorBed = true; c.settle(); }
+      });
+    }
     if (c.night.awake) {
       if (!c.inNest() && Math.abs(c.x - c.nest.approach) > 40 && Nest.roll(0.25, 'dozeOff')) return Nest.wake.dozeOff(c);
       return Nest.chores.beforeBed(c, () => c.intoNest(() => Nest.wake.fallAsleep(c)));
@@ -445,7 +452,7 @@
   // 小鱼睡在窝里时，乌鸦偶尔过去看一眼，晚上顺手盖被子。
   function watchOver(c) {
     const o = other(c);
-    if (c !== Nest.crow || !o.inBed()) return false;
+    if (!hasPlace('nest') || c !== Nest.crow || !o.inBed()) return false;
     const stand = (sec) => c.goTo(c.nest.approach - 4, () => { c.face = 1; c.idle(sec); });
     if (o.napping) {
       if (life.glancedNap === o.napId || !chance(0.5)) return false;
@@ -465,7 +472,7 @@
   }
 
   function nestTime(c) {
-    if (noonMin() >= BED[0] - 60 || !chance(0.15)) return false;
+    if (!hasPlace('nest') || noonMin() >= BED[0] - 60 || !chance(0.15)) return false;
     Nest.acts.nestPlay(c);
     return true;
   }

@@ -3,6 +3,7 @@
 (() => {
   const { rnd, chance, clamp } = Nest;
   const P = () => Nest.place;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
   const seq = (...a) => Nest.acts.seq(...a);
   const { FLAKE, items, byId, cx, lidOf, setOpen, push, save } = Nest.propsKit;
 
@@ -10,7 +11,7 @@
   function fishPlay(f, p) {
     f.claim(p);
     const np = P().nest;
-    const toNest = p.id === 'berry_lid' && Nest.forced('toNest', () => chance(0.5));
+    const toNest = hasPlace('nest') && p.id === 'berry_lid' && Nest.forced('toNest', () => chance(0.5));
     const toward = toNest ? np.lidTargetX : chance(0.3) ? (chance(0.5) ? 92 : 30) : cx(p) + (chance(0.5) ? 20 : -20);
     const dir = Math.sign(toward - cx(p)) || 1;
     const n = 2 + Math.floor(Math.random() * 2);
@@ -43,6 +44,7 @@
     const jar = byId('fishfood'), lid = lidOf(jar), s = P().surf.stand;
     f.claim(jar, lid);
     if (jar.on === 'stand') {
+      if (!s) return f.idle();
       const DX = -6, DY = -15;
       const arc = (from, to, lift) => (t, dt, w) => {
         const k = Math.min(1, t / 0.25);
@@ -155,7 +157,8 @@
   Nest.props.fishDecide = (f) => {
     const food = byId('fishfood');
     const eatP = Nest.feed?.isFull?.(f) ? 0 : Nest.feed?.isStarving?.(f) ? 0.35 : Nest.feed?.isHungry?.(f) ? 0.18 : 0.06;
-    if (eatP > 0 && (food.on === 'stand' || food.on === 'floor') && chance(eatP)) { fishEat(f); return true; }
+    const canReachFood = food.on === 'floor' || (food.on === 'stand' && hasPlace('stand'));
+    if (eatP > 0 && canReachFood && chance(eatP)) { fishEat(f); return true; }
     const toys = items.filter((p) => p.on === 'floor' && !p.slide);
     if (toys.length && chance(0.25)) { fishPlay(f, toys[Math.floor(Math.random() * toys.length)]); return true; }
     return false;

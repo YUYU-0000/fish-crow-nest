@@ -2,6 +2,7 @@
 (() => {
   const { rnd, chance, clamp } = Nest;
   const P = () => Nest.place;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
   const seq = (...a) => Nest.acts.seq(...a);
 
   const SAVE_KEY = 'nest.feed';
@@ -219,6 +220,7 @@
     const tcx = t.x + t.w / 2;
     c.claim(t);
     if (t.on === 'desk') {
+      if (!hasPlace('desk')) return finishTreat(c);
       const spot = Math.max(deskSurf().x0 + 6, Math.round(tcx - standOff));
       ch.onDesk(c, spot, onReady);
       return;
@@ -350,6 +352,7 @@
     if (full && Nest.clock - lastSnubAt < 5) return null;
     const pool = treats.filter((t) => {
       if (!onSurface(t)) return false;
+      if (t.on === 'desk' && !hasPlace('desk')) return false;
       if (freshOnly && Nest.clock - t.freshAt > 4) return false;
       if (full) {
         if (t.snubbedAt > 0 || Nest.clock - t.freshAt > 10) return false;
@@ -378,7 +381,7 @@
       return t ? crowReact(c, t) : false;
     }
     if (c === Nest.fish && isHungry(c) && !Nest.life.sleepy(c) && c.isFree() && chance(0.22)) {
-      if (chance(0.55)) {
+      if (hasPlace('bowl') && chance(0.55)) {
         const b = Nest.BOWL;
         c.goTo(b.enterX, () => c.jumpTo(b.x, b.y + 6, 0.5, 14, () => c.dunk(rnd(7, 12))));
       } else {

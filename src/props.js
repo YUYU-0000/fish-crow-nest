@@ -2,11 +2,12 @@
 (() => {
   const { rnd, chance, clamp } = Nest;
   const P = () => Nest.place;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
   const ART = Nest.PROP_ART;
   const kit = {};
 
   const surf = () => P().surf;
-  const nestSpot = () => P().nest.propSpot;
+  const nestSpot = () => P().nest?.propSpot || null;
   const SHELF_IDS = ['berry', 'plant', 'nut'];
   const LID = { berry: 'berry_lid', nut: 'nut_lid', fishfood: 'fishfood_lid' };
   const FLAKE = ['#E8A04A', '#F2C46A'];
@@ -179,8 +180,12 @@
 
   // 撒鱼食和拿着罐子在缸上晃。
   const B = () => Nest.BOWL;
-  const overBowl = (x, y) => Math.abs(x - B().x) <= B().r - 2 && y < B().y - B().r + 4;
+  const overBowl = (x, y) => {
+    const b = B();
+    return !!b && Math.abs(x - b.x) <= b.r - 2 && y < b.y - b.r + 4;
+  };
   function sprinkle(x, y, n, reward = true) {
+    if (!hasPlace('bowl')) return;
     const surface = B().y - 6;
     for (let k = 0; k < n; k++) {
       const fx0 = x + rnd(-2, 2);
@@ -361,7 +366,7 @@
       Object.assign(l, { on: where || 'desk', x: where === 'floor' ? 60 : 72, y: surf()[where || 'desk'].y });
     },
     toNest(id) { byId(id).on = 'nest'; },
-    sprinkle: (n) => sprinkle(B().x, B().y - B().r - 6, n || 3),
+    sprinkle: (n) => { const b = B(); if (b) sprinkle(b.x, b.y - b.r - 6, n || 3); },
   };
   Nest.props = api;
 })();

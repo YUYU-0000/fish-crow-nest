@@ -2,6 +2,7 @@
 (() => {
   const { clamp } = Nest;
   const P = () => Nest.place;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
   const surf = () => P().surf;
   const seq = (...a) => Nest.acts.seq(...a);
   const {
@@ -16,6 +17,7 @@
 
   function targets(ids) {
     const list = ids.map(byId), s = surf().shelf;
+    if (!s) return {};
     const total = list.reduce((n, p) => n + p.w, 0) + 2 * (list.length - 1);
     let x = s.x0 + Math.floor((s.x1 - s.x0 - total) / 2);
     const out = {};
@@ -39,6 +41,7 @@
   const curPose = (c) => (c.y < c.floor - 1 ? deskPose : { floor: true });
 
   function onDesk(c, x, then) {
+    if (!hasPlace('desk')) return c.idle();
     const dy = surf().desk.y;
     const done = () => { c.face = 1; then(c); };
     if (atDesk(c)) return Math.abs(c.x - x) < 1 ? done() : c.jumpTo(x, dy, 0.3, 2, done);
@@ -49,7 +52,7 @@
   const offStand = (c, then = (w) => w.idle()) => {
     const st = surf().stand;
     const b = P().bowl;
-    const landX = b && c.x < b.x ? Math.max(c.xMin, c.x) : st.x1 + 14;
+    const landX = b && c.x < b.x ? Math.max(c.xMin, c.x) : st ? st.x1 + 14 : clamp(c.x, c.xMin, c.xMax);
     return c.jumpTo(landX, c.floor, 0.45, 6, () => then(c));
   };
   const backDown = (c) => {
@@ -60,6 +63,7 @@
   };
 
   function onStand(c, x, then, face = -1) {
+    if (!hasPlace('stand')) return c.idle();
     const st = surf().stand;
     const b = P().bowl;
     const done = () => { c.face = face; then(c); };
@@ -122,18 +126,22 @@
       return atDesk(c) ? offDesk(c, walk) : atStand(c) ? offStand(c, walk) : walk(c);
     }
     if (p.on === 'stand') {
+      if (!hasPlace('stand')) return then(c);
       const sp = standPosFor(c, p);
       return onStand(c, sp.x, pick, sp.face);
     }
+    if (!hasPlace('desk')) return then(c);
     onDesk(c, p.on === 'shelf' ? deskSpot(cx(p)) : Math.max(surf().desk.x0 + 6, cx(p) - 9), pick);
   }
 
   function deliver(c, p, then) {
     if (!holdingProp(c, p)) return then(c);
     if (p.id === 'fishfood') {
+      if (!hasPlace('stand')) return then(c);
       const s = surf().stand;
       return onStand(c, s.x1 + 6, (w) => seq(w, placeSteps(w, p, 'stand', s.x1 - p.w - 1), deskPose, (x) => offStand(x, then)));
     }
+    if (!hasPlace('shelf', 'desk')) return then(c);
     const x = wanted(p.id)[p.id];
     if (x === undefined) return then(c);
     onDesk(c, deskSpot(x + p.w / 2), (w) => seq(w, placeSteps(w, p, 'shelf', x), deskPose, then));
@@ -145,6 +153,7 @@
   };
 
   function inspect(c) {
+    if (!hasPlace('shelf', 'desk')) return c.idle();
     c.claim(...shelfItems());
     const ok = tidyNow();
     onDesk(c, deskSpot(surf().shelf.x0 + 10), (w) => seq(w, [
@@ -290,6 +299,7 @@
 
   // 叼着鱼食罐上缸沿撒两下，再送回台面盖好盖子。
   function pourFishFood(c, jar, leaveSurf, onPour = null) {
+    if (!hasPlace('bowl')) return backDown(c);
     const tip = {
       d: 0.36, img: 'crow_lean', dy: 1, kick: 1.2,
       on: (w) => {

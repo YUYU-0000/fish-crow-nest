@@ -99,4 +99,16 @@
 
   Nest.rooms = { nest };
   Nest.place = nest;
+  Nest.hasPlace = (...keys) => {
+    const p = Nest.place;
+    if (!p) return false;
+    for (const k of keys) {
+      if (k === 'shelf' || k === 'desk' || k === 'stand' || k === 'floor') {
+        if (!p.surf || !p.surf[k]) return false;
+      } else if (!p[k]) {
+        return false;
+      }
+    }
+    return true;
+  };
 })();

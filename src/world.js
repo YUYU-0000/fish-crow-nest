@@ -2,6 +2,7 @@
 (() => {
   const { rnd, chance } = Nest;
   const P = () => Nest.place;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
 
   // 房间天色，窗帘和台灯开关，鱼缸和窝的位置。
   const TIME_FADE = 40;
@@ -152,7 +153,7 @@
       room.cabFade = cabGoal > room.cabFade ? Math.min(1, room.cabFade + step) : Math.max(0, room.cabFade - step);
     }
     // 白天拉着窗帘太久，乌鸦会自己去拽开。
-    room.darkFor = room.curt === 'closed' && ['morning', 'day', 'dusk'].includes(room.time) ? room.darkFor + dt : 0;
+    room.darkFor = hasPlace('window') && room.curt === 'closed' && ['morning', 'day', 'dusk'].includes(room.time) ? room.darkFor + dt : 0;
   };
 
   room.click = (x, y) => {
@@ -203,12 +204,15 @@
   };
 
   room.setLamp = (lamp, fade, by = 'user') => {
-    if (lamp === room.lamp) return;
+    if (!hasPlace('lamp') || lamp === room.lamp) return;
     changeRoom(() => { room.lamp = lamp; }, fade);
     if (lamp === 'off') Nest.life.lampOff();
     else Nest.life.lampOn(by);
   };
-  room.setCurtain = (curt, fade) => changeRoom(() => { room.curt = curt; }, fade);
+  room.setCurtain = (curt, fade) => {
+    if (!hasPlace('window')) return;
+    changeRoom(() => { room.curt = curt; }, fade);
+  };
 
   const cabBuf = document.createElement('canvas');
   cabBuf.width = 22; cabBuf.height = 5;
@@ -243,7 +247,7 @@
     if (!img) return;
     ctx.globalAlpha = 1;
     ctx.drawImage(img, 0, 0);
-    if (st.curt === 'open') drawOpenWindow(ctx, img, st.time);
+    if (st.curt === 'open' && hasPlace('window')) drawOpenWindow(ctx, img, st.time);
   }
 
   // 小木柜先按单一光影合成开合状态，再跟着房间渐变过渡明暗。
@@ -446,7 +450,7 @@
   const beamX = (y) => (y < 62 ? [12 + (y - 44) * 0.1, 38 + (y - 44) * 0.1] : [14 + (y - 62) * 1.1, 40 + (y - 62) * 1.6]);
   const inBeam = (x, y) => { const [a, b] = beamX(y); return x >= a && x <= b; };
   function updateMotes(dt) {
-    const on = room.time === 'day' && room.curt === 'open';
+    const on = hasPlace('window') && room.time === 'day' && room.curt === 'open';
     while (on && motes.length < 9) {
       const y = rnd(46, 86), [a, b] = beamX(y);
       motes.push({ x: rnd(a, b), y, vx: rnd(-1, 1.5), vy: rnd(-1.2, 0.6), ph: rnd(0, 6) });
@@ -551,6 +555,7 @@
     dawn: [[14, 12], [29, 11]],
   };
   function updateWindow(dt) {
+    if (!hasPlace('window')) { bird = null; shoot = null; return; }
     for (const c of clouds) {
       c.x += c.speed * dt;
       if (c.x > 42) c.x = 10 - c.shape[0].length;
@@ -607,12 +612,13 @@
   // 窗帘下摆被风吹晃一下。
   let breeze = 0, breezeWait = rnd(15, 40);
   function updateCurtain(dt) {
+    if (!hasPlace('window')) { breeze = 0; return; }
     breezeWait -= dt;
     if (breezeWait <= 0) { breeze = 0.8; breezeWait = rnd(15, 40); }
     breeze = Math.max(0, breeze - dt);
   }
   function drawCurtain(ctx, bg) {
-    if (!breeze) return;
+    if (!hasPlace('window') || !breeze) return;
     const push = Math.round(Math.sin((0.8 - breeze) / 0.8 * Math.PI));
     if (!push) return;
     copy(ctx, bg, 5, 40, 5 + push, 40, 6, 6);
@@ -622,6 +628,7 @@
   // 墙上爱心相框偶尔闪一下。
   let glint = 0, glintWait = rnd(8, 20);
   function updateFrame(dt) {
+    if (!hasPlace('heart')) { glint = 0; return; }
     glintWait -= dt;
     if (glintWait <= 0) { glint = 0.35; glintWait = rnd(10, 25); }
     glint = Math.max(0, glint - dt);

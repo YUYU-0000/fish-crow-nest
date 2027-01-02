@@ -2,6 +2,7 @@
 (() => {
   const { rnd, chance, clamp } = Nest;
   const P = () => Nest.place;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
   const seq = (...a) => Nest.acts.seq(...a);
   const watch = (...a) => Nest.acts.watch(...a);
   const floorPose = { floor: true };
@@ -284,11 +285,12 @@
 
   // 二，前因与鱼缸联动，小鱼撒娇讨喂食，生闷气与和好，小鱼打嗝撞背。
   function feedFishBeg(c) {
+    if (!hasPlace('bowl')) return false;
     const f = Nest.fish;
     const { SURF, byId, cx, lidOf, free, crowHelpers } = Nest.propsKit;
     if (!crowHelpers || !c.canCarry()) return false;
     const jar = byId('fishfood');
-    if (f.state !== 'swim' || !free(jar) || !['stand', 'desk'].includes(jar.on)) return false;
+    if (f.state !== 'swim' || !free(jar) || !['stand', 'desk'].includes(jar.on) || !hasPlace(jar.on)) return false;
     const { onDesk, offDesk, onStand, offStand, openJar, backDown, pickSteps, holdingProp, pourFishFood, deskPose } = crowHelpers;
 
     c.claim(jar, lidOf(jar));
@@ -433,6 +435,7 @@
 
   // 三，亮片联动，踩背够亮片，藏宝被翻出装作送她。
   function stack() {
+    if (!hasPlace('nest')) return false;
     const c = Nest.crow, f = Nest.fish;
     const { S, setState, onFloorAt, carry } = Nest.shineActs.kit;
     if (!S() || S().state !== 'hidden' || !c.isFree() || !f.isFree()) return false;
@@ -511,6 +514,7 @@
   }
 
   function hideCaught(c, f) {
+    if (!hasPlace('nest')) return f.idle();
     const { S, setState, carry, sit } = Nest.shineActs.kit;
     if (!S() || S().state !== 'hidden' || !f.canCarry(S())) return f.sitDown(2);
     const token = {};
@@ -660,19 +664,22 @@
       sneak: () => sneak(Nest.crow, true),
       feedfish: () => {
         const f = Nest.fish, b = Nest.BOWL;
+        if (!b) return false;
         f.x = b.x; f.y = b.y + 6; f.setState('swim'); f.swimFor = 20;
         return feedFishBeg(Nest.crow);
       },
       sulk: () => sulk(62),
       hiccup: () => hiccup(62),
       stack: () => {
-        const hs = P().nest.hideSpot;
+        const hs = P().nest?.hideSpot;
+        if (!hs) return false;
         Nest.shineActs.kit.setState('hidden', { x: hs.x, y: hs.y });
         Nest.crow.idle(10); Nest.fish.idle(10);
         return stack();
       },
       hide: () => {
-        const hs = P().nest.hideSpot;
+        const hs = P().nest?.hideSpot;
+        if (!hs) return false;
         Nest.shineActs.kit.setState('hidden', { x: hs.x, y: hs.y });
         const f = Nest.fish;
         f.x = f.nest.x; f.y = f.nest.y; f.setState('sit'); f.sitFor = 20;

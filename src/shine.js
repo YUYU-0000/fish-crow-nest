@@ -2,13 +2,15 @@
 (() => {
   const { rnd, chance, clamp } = Nest;
   const P = () => Nest.place;
+  const hasPlace = (...k) => Nest.hasPlace(...k);
   const seq = Nest.acts.seq;
   const B = () => Nest.BOWL;
   const floorY = () => P().shineFloorY;
-  const hideSpot = () => P().nest.hideSpot;
-  const bowlSpot = () => P().bowl.spot;
+  const hideSpot = () => P().nest?.hideSpot || null;
+  const bowlSpot = () => P().bowl?.spot || null;
 
-  Nest.shine = { id: 'shine', x: hideSpot().x, y: hideSpot().y, state: 'hidden', vx: 0, vy: 0, hop: 0 };
+  const initHide = hideSpot() || { x: 98, y: 54 };
+  Nest.shine = { id: 'shine', x: initHide.x, y: initHide.y, state: 'hidden', vx: 0, vy: 0, hop: 0 };
   const S = () => Nest.shine;
 
   function clearCarry(s) {
@@ -75,9 +77,10 @@
     if (s.hop) { s.hop -= dt; if (s.hop <= 0) { s.hop = 0; s.y = floorY(); } }
     if (s.state === 'falling') fall(s, dt);
     if (s.state === 'sinking') {
+      const bs = bowlSpot();
+      if (!bs) return onFloorAt(s.x);
       s.t += dt;
       const k = Math.min(1, s.t / 1.2);
-      const bs = bowlSpot();
       s.x = s.fx + (bs.x - s.fx) * k; s.y = s.fy + (bs.y - s.fy) * k;
       if (k >= 1) setState('bowl');
     }
@@ -109,20 +112,21 @@
   }
 
   // 鼠标点选和拎起。
-  const spot = (s) => (s.state === 'hidden' ? { x: hideSpot().x, y: hideSpot().y } : { x: s.x + 1, y: s.y + 1 });
+  const spot = (s) => (s.state === 'hidden' ? (hideSpot() ? { x: hideSpot().x, y: hideSpot().y } : null) : { x: s.x + 1, y: s.y + 1 });
   api.handle = {
     hit(x, y) {
       const s = S();
       if (!s || !['floor', 'hidden', 'bowl', 'rim'].includes(s.state)) return false;
+      if (s.state === 'bowl' && !hasPlace('bowl')) return false;
       const p = spot(s);
-      return Math.abs(x - p.x) <= 3 && Math.abs(y - p.y) <= 3;
+      return !!p && Math.abs(x - p.x) <= 3 && Math.abs(y - p.y) <= 3;
     },
-    center: () => spot(S()),
+    center: () => spot(S()) || { x: 0, y: 0 },
     pickUp() {
       const s = S();
       const wasHidden = s.state === 'hidden';
       const hs = hideSpot();
-      setState('held', wasHidden ? { x: hs.x - 1, y: hs.y - 1, hop: 0 } : { hop: 0 });
+      setState('held', wasHidden && hs ? { x: hs.x - 1, y: hs.y - 1, hop: 0 } : { hop: 0 });
     },
     throwAt(x, yTop, vx, vy) { setState('falling', { x: x - 1, y: yTop, vx, vy }); },
     poke() {
@@ -146,7 +150,7 @@
   api.floorY = () => {
     const s = S();
     if (!s) return null;
-    if (s.state === 'rim') return P().nest.rimSpot.y + 1;
+    if (s.state === 'rim') return P().nest ? P().nest.rimSpot.y + 1 : floorY();
     return s.state === 'floor' ? floorY() : null;
   };
   api.drawCarried = (ctx, who) => {
@@ -196,6 +200,7 @@
   }
 
   function tuck(c) {
+    if (!hasPlace('nest')) return c.idle();
     const n = c.nest;
     const inside = () => {
       if (!S() || S().state !== 'carried') return sit(2)(c);
@@ -211,10 +216,10 @@
     if (c.inNest()) return inside();
     c.goTo(n.approach, () => c.jumpTo(n.x, n.y, 0.5, n.h, inside, true));
   }
-  api.hide = (c) => pickUp(c, tuck);
+  api.hide = (c) => (hasPlace('nest') ? pickUp(c, tuck) : c.idle());
 
   function peek(c) {
-    if (!S() || S().state !== 'hidden' || !c.canCarry(S())) return sit(1.5)(c);
+    if (!hasPlace('nest') || !S() || S().state !== 'hidden' || !c.canCarry(S())) return hasPlace('nest') ? sit(1.5)(c) : c.idle();
     const f = c.face = c.nest.face;
     const look = (t, dt, w) => { w.face = Math.floor(t / 0.35) % 2 ? -f : f; toMouth(w); };
     seq(c, [
@@ -250,7 +255,7 @@
       seq(f, [...shove, { d: 0.8, img: 'fish_happy', kick: 1.8 }], { floor: true }, (w) => {
         if (S() && S().state === 'floor') S().x = clamp(S().x, 14, 106);
         const c = Nest.crow;
-        if (!c.isFree() || !S() || S().state !== 'floor' || !chance(0.6)) return w.idle();
+        if (!hasPlace('nest') || !c.isFree() || !S() || S().state !== 'floor' || !chance(0.6)) return w.idle();
         api.hide(c);
         const cAlive = c.guard(() => true);
         let seen = false;
@@ -277,6 +282,7 @@
 
   // 小鱼偷翻亮片，一半捉弄后拱还，一半被抓包后乌鸦装作送她。
   api.sneak = (f) => {
+    if (!hasPlace('nest')) return f.idle();
     const c = Nest.crow;
     if (!S() || S().state !== 'hidden' || !f.canCarry(S())) return sit(2)(f);
     if (c.isFree() && !Nest.life.sleepy(c) && Nest.actsMore?.hideCaught && chance(0.5)) {
@@ -334,6 +340,7 @@
 
   // 乌鸦把亮片送给小鱼，小鱼叼进鱼缸沉到缸底。
   api.gift = (c) => {
+    if (!hasPlace('bowl')) return c.idle();
     const f = Nest.fish;
     if (!c.canCarry(S())) return c.idle();
     const bring = () => {
@@ -406,6 +413,7 @@
   };
 
   function sulk(c) {
+    if (!hasPlace('bowl')) return c.idle();
     c.annoyedAt = Nest.clock;
     c.onRim(() => {
       c.face = -1;
@@ -426,24 +434,25 @@
 
   api.crowPlay = (c) => {
     const s = S();
-    if (busy() || !c.canCarry(s)) return c.goSit(rnd(3, 5));
-    if (s && s.state === 'bowl') return sulk(c);
-    if (s && s.state === 'fishcarry') return c.goSit(rnd(3, 5));
+    if (busy() || !c.canCarry(s)) return hasPlace('nest') ? c.goSit(rnd(3, 5)) : c.idle();
+    if (s && s.state === 'bowl') return hasPlace('bowl') ? sulk(c) : c.idle();
+    if (s && s.state === 'fishcarry') return hasPlace('nest') ? c.goSit(rnd(3, 5)) : c.idle();
     const f = Nest.fish;
-    if (f.isFree() && chance(0.3)) return api.gift(c);
-    if (s && s.state === 'hidden') return c.intoNest(() => peek(c));
-    return api.hide(c);
+    if (hasPlace('bowl') && f.isFree() && chance(0.3)) return api.gift(c);
+    if (hasPlace('nest') && s && s.state === 'hidden') return c.intoNest(() => peek(c));
+    if (hasPlace('nest')) return api.hide(c);
+    return c.idle();
   };
 
   api.decide = (c) => {
     const s = S();
     if (!s || !c.canCarry(s)) return false;
-    if (s.state === 'hidden' && c === Nest.fish && Nest.crow.isFree() && !Nest.life.sleepy(Nest.crow) &&
+    if (hasPlace('nest') && s.state === 'hidden' && c === Nest.fish && Nest.crow.isFree() && !Nest.life.sleepy(Nest.crow) &&
       Nest.clock > Nest.meet.coolUntil && chance(0.12) && Nest.actsMore?.stack?.()) {
       return true;
     }
     if (s.state !== 'floor') return false;
-    if (c === Nest.crow && chance(0.8)) { api.hide(c); return true; }
+    if (hasPlace('nest') && c === Nest.crow && chance(0.8)) { api.hide(c); return true; }
     if (c === Nest.fish && chance(0.4)) { api.nudge(c); return true; }
     return false;
   };
