@@ -147,6 +147,7 @@
         if (t >= s.x0 && t <= s.x1 - p.w && !inSurfBlock(p, where, t) && !overlaps(p, t, list)) return t;
       }
     }
+    if (!surf()[where].block) return where === 'stand' && P().bowl ? (x < P().bowl.x ? s.x0 : s.x1 - p.w) : x;
     const touches = (t) => list.some((q) => q !== p && t < q.x + q.w && q.x < t + p.w);
     for (let d = 0; d <= s.x1 - s.x0; d++) {
       for (const t of [x - d, x + d]) {
