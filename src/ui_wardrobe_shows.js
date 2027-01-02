@@ -293,48 +293,6 @@
     return cv;
   }
 
-  function cropTopBbox(im, hCut) {
-    const src = readPixels(im);
-    let x0 = src.w, x1 = -1;
-    for (let y = 0; y < hCut; y++) {
-      for (let x = 0; x < src.w; x++) {
-        if (src.data[(y * src.w + x) * 4 + 3]) {
-          if (x < x0) x0 = x;
-          if (x > x1) x1 = x;
-        }
-      }
-    }
-    if (x1 < x0) return [0, src.w];
-    return [x0, x1 + 1];
-  }
-
-  function drawCake(ctx, im, key, X, B, dh, dw = 0, shear = 0) {
-    if (!im) return B - 7;
-    const topH = im.height - 2;
-    const [bb0, bb2] = cropTopBbox(im, topH);
-    const tw = bb2 - bb0;
-    const topCk = `caketop|${key}|${bb0}|${bb2}|${topH}`;
-    let topCv = xformCache.get(topCk);
-    if (!topCv) {
-      topCv = document.createElement('canvas');
-      topCv.width = tw;
-      topCv.height = topH;
-      topCv.getContext('2d').drawImage(im, bb0, 0, tw, topH, 0, 0, tw, topH);
-      xformCache.set(topCk, topCv);
-    }
-    const s = stageSquash(topCv, tw + dw, topH + dh, topCk, false);
-    const rx = pyRound(X);
-    ctx.drawImage(im, 0, topH, im.width, 2, rx, pyRound(B - 2), im.width, 2);
-    const y = B - 2 - s.height;
-    const ry = pyRound(y);
-    const ox = pyRound(X + bb0 - Math.floor(dw / 2) - 1);
-    for (let row = 0; row < s.height; row++) {
-      const k = row < s.height * 0.55 ? shear : 0;
-      ctx.drawImage(s, 0, row, s.width, 1, ox + 1 + k, ry + row, s.width, 1);
-    }
-    return y;
-  }
-
   const SHOW_ENTRY = {
     gramo: { c: 0, f: 0, t: 0.4 },
     fishfood: { c: 0, f: 0, t: 0.35 },
@@ -510,7 +468,6 @@
     rotPIL,
     flipX,
     trinketCanvas,
-    drawCake,
     registerShow,
     createShow,
   };

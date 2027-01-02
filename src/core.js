@@ -53,6 +53,14 @@ window.Nest = {};
     'photo_back', 'photo_face', 'photo_half', 'photo_two',
     'book_closed', 'book_half', 'book_open', 'quill', 'quill_down', 'quill_lie',
     'quill_s1', 'quill_s2', 'quill_s3',
+    'bite_caramel_l', 'bite_caramel_ls', 'bite_caramel_r', 'bite_caramel_rs',
+    'bite_custard_l', 'bite_custard_ls',
+    'bite_lemon1_l', 'bite_lemon1_ls', 'bite_lemon1_r', 'bite_lemon1_rs',
+    'bite_lemon2_l', 'bite_lemon2_ls', 'bite_lemon2_r', 'bite_lemon2_rs',
+    'bite_lemon3_l', 'bite_lemon3_r',
+    'cake_00', 'cake_01', 'cake_02', 'cake_03', 'cake_04',
+    'cake_05', 'cake_06', 'cake_07', 'cake_08', 'cake_09',
+    'lemon_1l', 'lemon_1r', 'lemon_2',
   ];
   for (const r of ROOMS) {
     if (r.thumb) NAMES.push(r.thumb);
