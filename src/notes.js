@@ -186,11 +186,18 @@
   function hitIndex(x, y) {
     const slots = P().notes;
     if (!slots || !list.length) return -1;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [nx, ny] of slots) {
+      if (nx - 1 < x0) x0 = nx - 1;
+      if (nx + 5 > x1) x1 = nx + 5;
+      if (ny - 1 < y0) y0 = ny - 1;
+      if (ny + 5 > y1) y1 = ny + 5;
+    }
+    if (x < x0 || x > x1 || y < y0 || y > y1) return -1;
     let best = -1;
     let bestD = Infinity;
     for (let i = 0; i < slots.length; i++) {
       const [nx, ny] = slots[i];
-      if (x < nx - 1 || x > nx + 5 || y < ny - 1 || y > ny + 5) continue;
       const d = Math.hypot(x - (nx + 2.5), y - (ny + 2.5));
       if (d < bestD) { bestD = d; best = i; }
     }
