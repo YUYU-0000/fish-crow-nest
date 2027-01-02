@@ -173,6 +173,7 @@
   const isCrowSprite = (n) => n === 'crow' || n.startsWith('crow_');
   const isFishSprite = (n) => n === 'fish' || n.startsWith('fish_');
   const isHeartSprite = (n) => n === 'heart' || n === 'heart_small' || n === 'heart_dot' || n === 'px:f07a8e';
+  const EMO_FX = new Set(['fx_exclaim', 'fx_question', 'fx_dots', 'fx_tilde', 'fx_sweat']);
 
   function findEmoOwner(fr, x, y, w, h, isBodyFn) {
     const ecx = x + w / 2;
@@ -192,7 +193,7 @@
   function emoLift(fr, o, frameIdx, frames, isBodyFn = null, opts = null) {
     const [name, x, y, w, h] = o;
     const isH = isHeartSprite(name);
-    if (!isH && !name.startsWith('fx_')) return 0;
+    if (!isH && !EMO_FX.has(name)) return 0;
     if (isH && opts?.skipHeart) return 0;
     const owner = findEmoOwner(fr, x, y, w, h, isBodyFn);
     if (!owner) return 0;

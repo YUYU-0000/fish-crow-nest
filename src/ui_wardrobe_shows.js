@@ -19,6 +19,7 @@
     { id: 'pebble', cat: 'find', name: '小石子', desc: '挑了很久的一颗。', iconType: 'trinket', iconKey: 'pebble' },
     { id: 'flower', cat: 'find', name: '小花', desc: '送给小鱼的。', iconType: 'trinket', iconKey: 'flower' },
     { id: 'camera', cat: 'find', name: '相机', desc: '咔嚓一下，会吐照片出来。', placeable: true, curio: true, iconType: 'img', iconKey: 'camera' },
+    { id: 'book', cat: 'find', name: '本子', desc: '偷看会被发现的。', placeable: true, curio: true, iconType: 'img', iconKey: 'book_closed' },
   ];
 
   const ITEM_BY_ID = Object.fromEntries(ITEMS.map((it) => [it.id, it]));

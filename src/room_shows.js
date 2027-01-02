@@ -1,4 +1,4 @@
-// 屋里爱心和帐篷小屋相机互动与演播。
+// 屋里爱心和帐篷小屋相机，本子互动与演播。
 (() => {
   const { rnd, clamp } = Nest;
   const D = () => Nest.ROOM_SHOW_DATA;
@@ -11,12 +11,21 @@
   const PHOTOS = ['photo_back', 'photo_half', 'photo_face', 'photo_two'];
   const CAM_STEP_CLIPS = ['snap_1', 'snap_2', 'snap_3', 'find'];
   const CAM_CLIPS = new Set(['snap_1', 'snap_2', 'snap_3', 'find', 'hang']);
+  const BOOK_CLIPS = ['book_star', 'book_fly', 'book_back'];
+  const BOOK_CLIP_SET = new Set(BOOK_CLIPS);
   const LIT_SPRITES = new Set([
     'camera', 'frame_paper', 'frame_drawing',
     'photo_back', 'photo_half', 'photo_face', 'photo_two',
+    'book_closed', 'book_half', 'book_open',
   ]);
   const CAM_HOME = { x: 62, y: 75, w: 8, h: 6 };
   const CAM_FIND_X = 84;
+  const BOOK_HOME = { x: 63, y: 76, w: 8, h: 6 };
+  const BOOK_POSES = {
+    closed: { img: 'book_closed', x: 63, y: 76, w: 8, h: 6 },
+    half: { img: 'book_half', x: 62, y: 74, w: 9, h: 8 },
+    open: { img: 'book_open', x: 62, y: 75, w: 11, h: 7 },
+  };
   const FRAME_HIT = { x0: 86, x1: 95, y0: 30, y1: 40 };
   const HANG_DEBRIS = {
     photos: [
@@ -40,22 +49,31 @@
   const SLEEP_HEART_MAX = 2;
   const SLEEP_HEART_FIRST = [30, 90];
   const SLEEP_HEART_GAP = [140, 260];
-  const CAM_AUTO_WAIT = [45, 95];
+  const CURIO_AUTO_WAIT = [45, 95];
+  const BOOK_MAX_DAY = 2;
+  const BOOK_TIP = '不给看。';
+  const BOOK_TIP_DUR = 4;
 
   const st = {
     curio: null,
     camStep: 0,
     camPhotoIdx: 0,
     camLastDay: null,
+    bookLastEnd: null,
+    bookDay: null,
+    bookCount: 0,
   };
 
   function loadStore() {
     const raw = Nest.store.get(SAVE_KEY, null);
     if (!raw || typeof raw !== 'object') return;
-    if (raw.curio === 'camera') st.curio = raw.curio;
+    if (raw.curio === 'camera' || raw.curio === 'book') st.curio = raw.curio;
     if (Number.isInteger(raw.camStep)) st.camStep = clamp(raw.camStep, 0, 4);
     if (Number.isInteger(raw.camPhotoIdx)) st.camPhotoIdx = clamp(raw.camPhotoIdx, 0, Math.max(0, st.camStep - 1));
     if (typeof raw.camLastDay === 'string') st.camLastDay = raw.camLastDay;
+    if (BOOK_CLIP_SET.has(raw.bookLastEnd)) st.bookLastEnd = raw.bookLastEnd;
+    if (typeof raw.bookDay === 'string') st.bookDay = raw.bookDay;
+    if (Number.isInteger(raw.bookCount)) st.bookCount = clamp(raw.bookCount, 0, BOOK_MAX_DAY);
   }
 
   function saveStore() {
@@ -64,6 +82,9 @@
       camStep: st.camStep,
       camPhotoIdx: st.camPhotoIdx,
       camLastDay: st.camLastDay,
+      bookLastEnd: st.bookLastEnd,
+      bookDay: st.bookDay,
+      bookCount: st.bookCount,
     });
   }
 
@@ -87,11 +108,15 @@
   let camFlash = null;
   let camEject = null;
   let hangDebris = null;
+  let bookFlip = null;
+  let bookTipActive = false;
+  let bookTipT = 0;
   let autoTimer = -1;
 
   const todayKey = () => new Date().toDateString() + (Nest.fakeDay || '');
   const nightKey = () => new Date(Date.now() - 12 * 3600 * 1000).toDateString() + (Nest.fakeDay || '');
   const isCamClip = (n) => !!n && CAM_CLIPS.has(n);
+  const isBookClip = (n) => !!n && BOOK_CLIP_SET.has(n);
 
   function isAnniversary() {
     const now = new Date();
@@ -113,8 +138,16 @@
     return null;
   }
 
+  function clearBookTip() {
+    if (!bookTipActive) return;
+    bookTipActive = false;
+    bookTipT = 0;
+    Nest.ui?.clearCustomTip?.(BOOK_TIP);
+  }
+
   function curioMeta(id) {
     if (id === 'camera') return { img: 'camera', x: camX, y: CAM_HOME.y, w: CAM_HOME.w, h: CAM_HOME.h };
+    if (id === 'book') return { img: 'book_closed', x: BOOK_HOME.x, y: BOOK_HOME.y, w: BOOK_HOME.w, h: BOOK_HOME.h };
     return null;
   }
 
@@ -128,41 +161,50 @@
     vanishes.push({ img: m.img, x, y, w: m.w, h: m.h, t: 0, dur: 0.72 });
   }
 
+  function cancelCurioActivity(id) {
+    if (id === 'camera') {
+      if (prep && isCamClip(prep.clipName)) cancelPrep();
+      if (clip && isCamClip(clip.name)) cancelClip();
+      camX = CAM_HOME.x;
+      camFlash = null;
+      camEject = null;
+      camHop = 0;
+    } else if (id === 'book') {
+      if (prep && isBookClip(prep.clipName)) cancelPrep();
+      if (clip && isBookClip(clip.name)) cancelClip();
+      bookFlip = null;
+      clearBookTip();
+    }
+  }
+
   function applyVisualCurio(prevId, nextId) {
     if (prevId === nextId) return;
+    const hadVisual = inTent() && !visitorHidden && prevId && curioVisual === prevId;
     if (prevId) {
-      if (prep && prevId === 'camera') cancelPrep();
-      if (clip && isCamClip(clip.name) && prevId === 'camera') cancelClip();
-      if (inTent() && !visitorHidden && curioVisual === prevId) {
-        spawnVanish(prevId, prevId === 'camera' ? camX : CAM_HOME.x, CAM_HOME.y);
+      if (hadVisual) {
+        const m = curioMeta(prevId);
+        if (m) spawnVanish(prevId, m.x, m.y);
       }
-      if (prevId === 'camera') {
-        camX = CAM_HOME.x;
-        camFlash = null;
-        camEject = null;
-        camHop = 0;
-      }
+      cancelCurioActivity(prevId);
     }
     curioVisual = inTent() && !visitorHidden ? nextId : null;
     dropAnim = null;
-    if (curioVisual === 'camera') {
-      camX = CAM_HOME.x;
-      spawnDrop('camera', CAM_HOME.x, CAM_HOME.y, CAM_HOME.w, CAM_HOME.h);
+    if (curioVisual) {
+      if (curioVisual === 'camera') camX = CAM_HOME.x;
+      const m = curioMeta(curioVisual);
+      if (m) spawnDrop(curioVisual, m.x, m.y, m.w, m.h, hadVisual ? 0.26 : 0);
     }
     autoTimer = -1;
   }
 
   function setCurio(id) {
-    const next = id === 'camera' ? 'camera' : null;
+    const next = id === 'camera' || id === 'book' ? id : null;
     if (st.curio === next) return st.curio;
     const prev = st.curio;
     st.curio = next;
     saveStore();
     if (!panelOpen) applyVisualCurio(prev, next);
-    else if (prev && prev !== next) {
-      if (prep && prev === 'camera') cancelPrep();
-      if (clip && isCamClip(clip.name) && prev === 'camera') cancelClip();
-    }
+    else if (prev && prev !== next) cancelCurioActivity(prev);
     return st.curio;
   }
 
@@ -297,6 +339,7 @@
     camFlash = null;
     camEject = null;
     camHop = 0;
+    bookFlip = null;
     if (name === 'find' || name === 'hang') camX = CAM_FIND_X;
     if (Nest.crow && Nest.crow.state !== 'held') {
       Nest.crow.clearActive(false);
@@ -354,6 +397,15 @@
         returnCameraHome(true);
       }
       Nest.spendEnergy?.([Nest.crow, Nest.fish], 1);
+      return;
+    }
+    if (isBookClip(c.name)) {
+      const dk = todayKey();
+      if (st.bookDay !== dk) { st.bookDay = dk; st.bookCount = 0; }
+      st.bookCount = Math.min(BOOK_MAX_DAY, st.bookCount + 1);
+      st.bookLastEnd = c.name;
+      saveStore();
+      Nest.spendEnergy?.([Nest.crow, Nest.fish], 1);
     }
   }
 
@@ -380,6 +432,7 @@
     camFlash = null;
     camEject = null;
     camHop = 0;
+    bookFlip = null;
 
     let waitCamDrop = false;
     if (clipName === 'find' && camX !== CAM_FIND_X) {
@@ -435,6 +488,11 @@
       c.idle(rnd(1, 2));
     }
     if (wasCam) returnCameraHome(animateCam);
+  }
+
+  function pickBookClip() {
+    const pool = st.bookLastEnd ? BOOK_CLIPS.filter((n) => n !== st.bookLastEnd) : BOOK_CLIPS;
+    return pool[Math.floor(Math.random() * pool.length)];
   }
 
   function tryHeartGift(force = false) {
@@ -496,24 +554,32 @@
     }
   }
 
-  function updateAutoCamera(dt) {
-    if (!inTent() || curioVisual !== 'camera' || visitorHidden || panelOpen) {
+  function updateAutoCurio(dt) {
+    if (!inTent() || !curioVisual || visitorHidden || panelOpen) {
       autoTimer = -1;
       return;
     }
-    if (st.camStep >= 4 || st.camLastDay === todayKey()) {
+    const dk = todayKey();
+    let eligible = false;
+    if (curioVisual === 'camera') {
+      eligible = st.camStep < 4 && st.camLastDay !== dk;
+    } else if (curioVisual === 'book') {
+      const cnt = st.bookDay === dk ? st.bookCount : 0;
+      eligible = cnt < BOOK_MAX_DAY;
+    }
+    if (!eligible) {
       autoTimer = -1;
       return;
     }
     if (!canStartCurioShow()) return;
     if (autoTimer < 0) {
-      autoTimer = rnd(...CAM_AUTO_WAIT);
+      autoTimer = rnd(...CURIO_AUTO_WAIT);
       return;
     }
     autoTimer -= dt * (Nest.simScale || 1);
     if (autoTimer <= 0) {
       autoTimer = -1;
-      const nextClip = CAM_STEP_CLIPS[st.camStep];
+      const nextClip = curioVisual === 'camera' ? CAM_STEP_CLIPS[st.camStep] : pickBookClip();
       if (nextClip) startCurioPrep(nextClip);
     }
   }
@@ -546,6 +612,14 @@
       hangDebris.t += dt;
       if (hangDebris.t >= hangDebris.hold + hangDebris.fade) hangDebris = null;
     }
+    if (bookFlip) {
+      bookFlip.t += dt;
+      if (bookFlip.t >= bookFlip.dur) bookFlip = null;
+    }
+    if (bookTipT > 0) {
+      bookTipT -= dt;
+      if (bookTipT <= 0) clearBookTip();
+    }
 
     const visNow = inTent() && !!Nest.visitors?.isPresent?.();
     if (visNow !== visitorHidden) {
@@ -553,18 +627,21 @@
       if (visNow) {
         if (prep) cancelPrep(null, false);
         if (curioVisual) {
-          spawnVanish(curioVisual, curioVisual === 'camera' ? camX : CAM_HOME.x, CAM_HOME.y);
+          const m = curioMeta(curioVisual);
+          if (m) spawnVanish(curioVisual, m.x, m.y);
           curioVisual = null;
           dropAnim = null;
           camX = CAM_HOME.x;
           camFlash = null;
           camEject = null;
           camHop = 0;
+          bookFlip = null;
         }
       } else if (!panelOpen && inTent() && st.curio) {
         camX = CAM_HOME.x;
         curioVisual = st.curio;
-        spawnDrop('camera', CAM_HOME.x, CAM_HOME.y, CAM_HOME.w, CAM_HOME.h);
+        const m = curioMeta(curioVisual);
+        if (m) spawnDrop(curioVisual, m.x, m.y, m.w, m.h);
       }
     }
 
@@ -596,7 +673,7 @@
       return;
     }
 
-    updateAutoCamera(dt);
+    updateAutoCurio(dt);
   }
 
   function dropOffset(a) {
@@ -651,6 +728,13 @@
       ctx.drawImage(sim, Math.round(v.x + dx), Math.round(v.y + dy - Math.round(q * 8)));
       ctx.restore();
     }
+  }
+
+  function bookPoseNow() {
+    if (!bookFlip) return BOOK_POSES.closed;
+    if (bookFlip.t < 0.1) return BOOK_POSES.half;
+    if (bookFlip.t < 1.1) return BOOK_POSES.open;
+    return BOOK_POSES.half;
   }
 
   function drawScaled(ctx, name, x, y, w, h, flip, alpha = 1) {
@@ -758,6 +842,11 @@
       const lift = (camHop > 0.04 ? 1 : 0) + Math.max(0, -dr.dy);
       Nest.drawShadow(ctx, camX + 4, CAM_HOME.y + CAM_HOME.h, { half: 4, lift, alpha: dr.alpha });
     }
+    if (inTent() && curioVisual === 'book' && (!clip || !isBookClip(clip.name))) {
+      const dr = dropOffset(dropAnim?.id === 'book' ? dropAnim : null);
+      const bp = bookPoseNow();
+      Nest.drawShadow(ctx, bp.x + bp.w / 2, 82, { exact: true, x: bp.x, w: bp.w, alpha: dr.alpha });
+    }
     if (!clip) return;
     const fr = clip.frames[clip.frame];
     for (const o of fr) {
@@ -788,6 +877,7 @@
     const im = Nest.img.camera;
     if (!im) return;
     const dr = dropOffset(dropAnim?.id === 'camera' ? dropAnim : null);
+    if (dr.alpha <= 0.01) return;
     const hopY = camHop > 0.04 ? -1 : 0;
     if (camEject) {
       const e = camEject;
@@ -812,6 +902,16 @@
       const fim = Nest.img[fname];
       if (fim) ctx.drawImage(fim, Math.round(camFlash.x), Math.round(camFlash.y));
     }
+  }
+
+  function drawRestingBook(ctx) {
+    const dr = dropOffset(dropAnim?.id === 'book' ? dropAnim : null);
+    if (dr.alpha <= 0.01) return;
+    const bp = bookPoseNow();
+    const im = Nest.img[bp.img];
+    if (!im) return;
+    Nest.light.drawImage(ctx, bp.img, im, bp.x, bp.y + dr.dy, dr.alpha);
+    if (dropAnim?.id === 'book') drawDropFx(ctx, dropAnim);
   }
 
   function drawClip(ctx, bg = null) {
@@ -862,6 +962,9 @@
     if (inTent() && curioVisual === 'camera' && (!clip || !isCamClip(clip.name))) {
       layers.push({ y: CAM_HOME.y + CAM_HOME.h, draw: () => drawRestingCamera(ctx) });
     }
+    if (inTent() && curioVisual === 'book' && (!clip || !isBookClip(clip.name))) {
+      layers.push({ y: BOOK_HOME.y + BOOK_HOME.h, draw: () => drawRestingBook(ctx) });
+    }
     for (const v of vanishes) {
       layers.push({ y: v.y + v.h + 0.2, draw: () => drawVanish(ctx, v) });
     }
@@ -887,6 +990,11 @@
     return x >= camX - 1 && x <= camX + CAM_HOME.w + 1 && y >= CAM_HOME.y - 1 && y <= CAM_HOME.y + CAM_HOME.h + 1;
   }
 
+  function hitBook(x, y) {
+    if (!inTent() || curioVisual !== 'book' || clip || prep || dropAnim) return false;
+    return x >= BOOK_HOME.x - 1 && x <= BOOK_HOME.x + BOOK_HOME.w + 1 && y >= BOOK_HOME.y - 1 && y <= BOOK_HOME.y + BOOK_HOME.h + 1;
+  }
+
   function hitFrame(x, y) {
     if (!inTent() || st.camStep < 1 || clip) return false;
     return x >= FRAME_HIT.x0 && x <= FRAME_HIT.x1 && y >= FRAME_HIT.y0 && y <= FRAME_HIT.y1;
@@ -901,6 +1009,13 @@
       camEject = { photo, x: camX + 1, yBase: CAM_HOME.y, t: 0, emerge: 0.25, hold: 2.0, fade: 0.45 };
       return true;
     }
+    if (hitBook(x, y)) {
+      bookFlip = { t: 0, dur: 1.2 };
+      bookTipActive = true;
+      bookTipT = BOOK_TIP_DUR;
+      Nest.ui?.setCustomTip?.(BOOK_TIP);
+      return true;
+    }
     if (hitFrame(x, y)) {
       st.camPhotoIdx = (st.camPhotoIdx + 1) % st.camStep;
       saveStore();
@@ -910,7 +1025,7 @@
   }
 
   function isHotspot(x, y) {
-    return hitCamera(x, y) || hitFrame(x, y);
+    return hitCamera(x, y) || hitBook(x, y) || hitFrame(x, y);
   }
 
   function onRoomLeave() {
@@ -924,6 +1039,8 @@
     camEject = null;
     camHop = 0;
     hangDebris = null;
+    bookFlip = null;
+    clearBookTip();
     camX = CAM_HOME.x;
     visitorHidden = false;
     curioVisual = null;
@@ -967,6 +1084,9 @@
         if (!nextClip) return false;
         return startCurioPrep(nextClip);
       },
+      triggerBook(name = null) {
+        return startCurioPrep(name || pickBookClip());
+      },
       setFrame(idx) {
         if (!clip) return;
         clip.frame = clamp(idx, 0, clip.frames.length - 1);
@@ -979,7 +1099,12 @@
         hangDebris = null; camFlash = null; camEject = null;
         saveStore();
       },
-      clearDayLimit() { st.camLastDay = null; saveStore(); },
+      resetBook() {
+        st.bookLastEnd = null; st.bookDay = null; st.bookCount = 0;
+        bookFlip = null; clearBookTip();
+        saveStore();
+      },
+      clearDayLimit() { st.camLastDay = null; st.bookDay = null; st.bookCount = 0; saveStore(); },
       state: () => ({
         clip: clip ? { name: clip.name, frame: clip.frame } : null,
         prep: prep ? { clipName: prep.clipName, crowDone: prep.crowDone, fishDone: prep.fishDone } : null,
@@ -992,6 +1117,11 @@
         camStep: st.camStep,
         camPhotoIdx: st.camPhotoIdx,
         camLastDay: st.camLastDay,
+        bookLastEnd: st.bookLastEnd,
+        bookDay: st.bookDay,
+        bookCount: st.bookCount,
+        bookFlip: bookFlip ? { t: bookFlip.t, pose: bookPoseNow().img } : null,
+        bookTipT,
         visitorHidden,
         hasFlash: !!camFlash,
         hasEject: !!camEject,

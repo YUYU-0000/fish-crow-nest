@@ -51,6 +51,8 @@ window.Nest = {};
     'heart_small', 'heart_dot',
     'cam_flash_0', 'cam_flash_1', 'camera', 'frame_drawing', 'frame_paper',
     'photo_back', 'photo_face', 'photo_half', 'photo_two',
+    'book_closed', 'book_half', 'book_open', 'quill', 'quill_down', 'quill_lie',
+    'quill_s1', 'quill_s2', 'quill_s3',
   ];
   for (const r of ROOMS) {
     if (r.thumb) NAMES.push(r.thumb);
