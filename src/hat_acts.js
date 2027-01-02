@@ -1,6 +1,7 @@
 // 帽子相关的五组互动，前四组按帽子资料表通用执行，挂袜子挂在圣诞帽专属彩蛋下。
 (() => {
   const { rnd, clamp, drawRows } = Nest;
+  const P = () => Nest.place;
   const seq = (...a) => Nest.acts.seq(...a);
   const watch = (...a) => Nest.acts.watch(...a);
   const floorPose = { floor: true };
@@ -22,7 +23,7 @@
     '..ooo.',
   ];
   const SOCK_PAL = { o: '#5A2A1E', R: '#D8333A', Y: '#FFFFFF' };
-  const SOCK_X = 14, SOCK_Y = 25;
+  const sockPos = () => P().window.sock;
 
   function clearOwnedAir(who, restore = true) {
     if (!airHat) return;
@@ -415,10 +416,11 @@
   function drawBack(ctx) {
     if (!sockFx) return;
     const { t, bx, by } = sockFx;
+    const sp = sockPos();
     if (t >= 3.0 && t < 5.2) {
       ctx.fillStyle = '#5A2A1E';
-      ctx.fillRect(SOCK_X + 2, SOCK_Y - 1, 1, 1);
-      drawRows(ctx, SOCK_ROWS, SOCK_PAL, SOCK_X, SOCK_Y);
+      ctx.fillRect(sp.x + 2, sp.y - 1, 1, 1);
+      drawRows(ctx, SOCK_ROWS, SOCK_PAL, sp.x, sp.y);
     }
     if (t >= 4.0 && t < 6.8) {
       ctx.save();
@@ -434,25 +436,26 @@
     }
     if (!sockFx) return;
     const { t, bxk, byk, bx, by } = sockFx;
+    const sp = sockPos();
     if (t >= 1.8 && t < 2.6) {
       drawRows(ctx, SOCK_ROWS, SOCK_PAL, bxk, byk);
     } else if (t >= 2.6 && t < 3.0) {
       const k = clamp((t - 2.6) / 0.4, 0, 1);
-      drawRows(ctx, SOCK_ROWS, SOCK_PAL, bxk + (SOCK_X - bxk) * k, byk + (SOCK_Y - byk) * k);
+      drawRows(ctx, SOCK_ROWS, SOCK_PAL, bxk + (sp.x - bxk) * k, byk + (sp.y - byk) * k);
     } else if (t >= 5.2 && t < 5.6) {
       const k = clamp((t - 5.2) / 0.4, 0, 1);
-      drawRows(ctx, SOCK_ROWS, SOCK_PAL, SOCK_X + (bxk - SOCK_X) * k, SOCK_Y + (byk - SOCK_Y) * k);
+      drawRows(ctx, SOCK_ROWS, SOCK_PAL, sp.x + (bxk - sp.x) * k, sp.y + (byk - sp.y) * k);
     } else if (t >= 5.6 && t < 5.8) {
       drawRows(ctx, SOCK_ROWS, SOCK_PAL, bxk, byk);
     }
 
     if (t >= 3.0 && t < 3.4) {
       const k = clamp((t - 3.0) / 0.4, 0, 1);
-      drawSequin(ctx, SOCK_X + 2, SOCK_Y - 1 - Math.round(k * 3));
+      drawSequin(ctx, sp.x + 2, sp.y - 1 - Math.round(k * 3));
     } else if (t >= 3.4 && t < 4.0) {
       const k = clamp((t - 3.4) / 0.6, 0, 1);
-      const sx = SOCK_X + 2 + (bx - 3 - (SOCK_X + 2)) * k;
-      const sy = SOCK_Y - 4 + (by + 1 - (SOCK_Y - 4)) * k - Math.sin(k * Math.PI) * 6;
+      const sx = sp.x + 2 + (bx - 3 - (sp.x + 2)) * k;
+      const sy = sp.y - 4 + (by + 1 - (sp.y - 4)) * k - Math.sin(k * Math.PI) * 6;
       drawSequin(ctx, sx, sy);
     }
   }

@@ -1,9 +1,11 @@
 // 乌鸦在小物件台面上的移动，取放，开盖盖盖与整理架子逻辑。
 (() => {
   const { clamp } = Nest;
+  const P = () => Nest.place;
+  const surf = () => P().surf;
   const seq = (...a) => Nest.acts.seq(...a);
   const {
-    SURF, SHELF_IDS, DESK_Y, items, mind, byId, cx, free, lidOf,
+    SHELF_IDS, items, mind, byId, cx, free, lidOf,
     setOpen, on, overlaps, fitX, push, release, drop, still, sprinkle, save,
   } = Nest.propsKit;
 
@@ -13,7 +15,7 @@
   const shelfItems = () => SHELF_IDS.map(byId);
 
   function targets(ids) {
-    const list = ids.map(byId), s = SURF.shelf;
+    const list = ids.map(byId), s = surf().shelf;
     const total = list.reduce((n, p) => n + p.w, 0) + 2 * (list.length - 1);
     let x = s.x0 + Math.floor((s.x1 - s.x0 - total) / 2);
     const out = {};
@@ -27,21 +29,27 @@
   };
   const tidyNow = () => { const t = wanted(); return shelfSet().every((p) => p.x === t[p.id]); };
 
-  const atDesk = (c) => Math.abs(c.y - DESK_Y) < 1;
-  const atStand = (c) => Math.abs(c.y - SURF.stand.y) < 1;
-  const deskSpot = (x) => clamp(Math.round(x - 9), SURF.desk.x0 + 6, SURF.desk.x1 - 4);
+  const atDesk = (c) => !!surf().desk && Math.abs(c.y - surf().desk.y) < 1;
+  const atStand = (c) => !!surf().stand && Math.abs(c.y - surf().stand.y) < 1;
+  const deskSpot = (x) => {
+    const d = surf().desk;
+    return clamp(Math.round(x - 9), d.x0 + 6, d.x1 - 4);
+  };
   const deskPose = {};
   const curPose = (c) => (c.y < c.floor - 1 ? deskPose : { floor: true });
 
   function onDesk(c, x, then) {
+    const dy = surf().desk.y;
     const done = () => { c.face = 1; then(c); };
-    if (atDesk(c)) return Math.abs(c.x - x) < 1 ? done() : c.jumpTo(x, DESK_Y, 0.3, 2, done);
+    if (atDesk(c)) return Math.abs(c.x - x) < 1 ? done() : c.jumpTo(x, dy, 0.3, 2, done);
     if (atStand(c)) return offStand(c, (w) => onDesk(w, x, then));
-    c.goTo(x + (c.x < x ? -8 : 8), () => c.jumpTo(x, DESK_Y, 0.5, 10, done));
+    c.goTo(x + (c.x < x ? -8 : 8), () => c.jumpTo(x, dy, 0.5, 10, done));
   }
   const offDesk = (c, then = (w) => w.idle()) => c.jumpTo(Math.min(c.xMax, c.x + 12), c.floor, 0.45, 6, () => then(c));
   const offStand = (c, then = (w) => w.idle()) => {
-    const landX = c.x < Nest.BOWL.x ? Math.max(c.xMin, c.x) : SURF.stand.x1 + 14;
+    const st = surf().stand;
+    const b = P().bowl;
+    const landX = b && c.x < b.x ? Math.max(c.xMin, c.x) : st.x1 + 14;
     return c.jumpTo(landX, c.floor, 0.45, 6, () => then(c));
   };
   const backDown = (c) => {
@@ -52,17 +60,21 @@
   };
 
   function onStand(c, x, then, face = -1) {
+    const st = surf().stand;
+    const b = P().bowl;
     const done = () => { c.face = face; then(c); };
-    const approach = x < Nest.BOWL.x ? Math.max(c.xMin, x) : SURF.stand.x1 + 14;
-    if (atStand(c)) return Math.abs(c.x - x) < 1 ? done() : c.jumpTo(x, SURF.stand.y, 0.3, 2, done);
-    const up = () => c.jumpTo(x, SURF.stand.y, 0.5, 8, done);
+    const approach = b && x < b.x ? Math.max(c.xMin, x) : st.x1 + 14;
+    if (atStand(c)) return Math.abs(c.x - x) < 1 ? done() : c.jumpTo(x, st.y, 0.3, 2, done);
+    const up = () => c.jumpTo(x, st.y, 0.5, 8, done);
     return atDesk(c) ? offDesk(c, (w) => w.goTo(approach, up)) : c.goTo(approach, up);
   }
 
   // 鱼缸架站位避开鱼缸玻璃，偏左站左边朝右，偏右站右边朝左。
   function standPosFor(c, p) {
-    if (cx(p) < Nest.BOWL.x) return { x: Math.max(c.xMin, Math.round(cx(p) - 4)), face: 1 };
-    return { x: clamp(Math.round(cx(p) + 9), SURF.stand.x1 + 4, c.xMax), face: -1 };
+    const st = surf().stand;
+    const b = P().bowl;
+    if (b && cx(p) < b.x) return { x: Math.max(c.xMin, Math.round(cx(p) - 4)), face: 1 };
+    return { x: clamp(Math.round(cx(p) + 9), st.x1 + 4, c.xMax), face: -1 };
   }
 
   // 叼起，放下，推过去，以及架子整理。
@@ -85,7 +97,7 @@
       on: () => {
         if (!holdingProp(c, p)) return;
         release(p); still(p);
-        p.on = where; p.y = SURF[where].y; p.x = fitX(p, where, x); p.hop = 0.2; save();
+        p.on = where; p.y = surf()[where].y; p.x = fitX(p, where, x); p.hop = 0.2; save();
       },
     },
     { d: 0.2, img: null, dy: 0 },
@@ -113,13 +125,13 @@
       const sp = standPosFor(c, p);
       return onStand(c, sp.x, pick, sp.face);
     }
-    onDesk(c, p.on === 'shelf' ? deskSpot(cx(p)) : Math.max(SURF.desk.x0 + 6, cx(p) - 9), pick);
+    onDesk(c, p.on === 'shelf' ? deskSpot(cx(p)) : Math.max(surf().desk.x0 + 6, cx(p) - 9), pick);
   }
 
   function deliver(c, p, then) {
     if (!holdingProp(c, p)) return then(c);
     if (p.id === 'fishfood') {
-      const s = SURF.stand;
+      const s = surf().stand;
       return onStand(c, s.x1 + 6, (w) => seq(w, placeSteps(w, p, 'stand', s.x1 - p.w - 1), deskPose, (x) => offStand(x, then)));
     }
     const x = wanted(p.id)[p.id];
@@ -135,7 +147,7 @@
   function inspect(c) {
     c.claim(...shelfItems());
     const ok = tidyNow();
-    onDesk(c, deskSpot(SURF.shelf.x0 + 10), (w) => seq(w, [
+    onDesk(c, deskSpot(surf().shelf.x0 + 10), (w) => seq(w, [
       { d: 0.12, kick: 1.2 },
       { d: 1.2, dy: -1, kick: -1, on: (x) => { if (!ok) Nest.fx.dots(x.x + 2, x.y - 20); } },
       { d: 0.3, dy: 0 },
@@ -163,7 +175,7 @@
       if (!holdingProp(w, p)) return pleased(w);
       if (!overlaps(p, x, on('shelf'))) return onDesk(w, deskSpot(x + p.w / 2), (q) => seq(q, placeSteps(q, p, 'shelf', x), deskPose, next));
       p.parkedBy = w;
-      onDesk(w, deskSpot(60), (q) => { q.face = 1; seq(q, placeSteps(q, p, 'desk', q.x + 9 - p.w / 2), deskPose, next); });
+      onDesk(w, deskSpot(surf().desk.parkX), (q) => { q.face = 1; seq(q, placeSteps(q, p, 'desk', q.x + 9 - p.w / 2), deskPose, next); });
     });
   }
 
@@ -174,7 +186,7 @@
         d: 0.8, kick: -1.4,
         on: (w) => {
           for (const [dx, dy] of [[-3, -2], [3, -3], [0, -5]]) {
-            Nest.fx.add({ x: w.x + 9 + dx, y: SURF.shelf.y - 6 + dy, vy: -3, life: 0.5, color: '#FFF6C8' });
+            Nest.fx.add({ x: w.x + 9 + dx, y: surf().shelf.y - 6 + dy, vy: -3, life: 0.5, color: '#FFF6C8' });
           }
         },
       },
@@ -198,7 +210,7 @@
             if (jar.open || lid.on !== 'jar' || !free(jar)) return;
             const cur = jar.on;
             setOpen(jar, true);
-            Object.assign(lid, { on: cur, x: fitX(lid, cur, jar.x + jar.w + 1), y: SURF[cur].y });
+            Object.assign(lid, { on: cur, x: fitX(lid, cur, jar.x + jar.w + 1), y: surf()[cur].y });
             push(lid, 2);
             save();
           },
@@ -225,7 +237,7 @@
           if (!holdingProp(c, lid)) return;
           const cur = free(jar) ? jar.on : (atDesk(c) ? 'desk' : atStand(c) ? 'stand' : 'floor');
           release(lid); still(lid);
-          lid.on = cur; lid.y = SURF[cur].y; lid.x = fitX(lid, cur, jar.x + jar.w + 1); lid.hop = 0.2; save();
+          lid.on = cur; lid.y = surf()[cur].y; lid.x = fitX(lid, cur, jar.x + jar.w + 1); lid.hop = 0.2; save();
         },
       },
       { d: 0.2, img: null, dy: 0 },
@@ -246,7 +258,7 @@
     const go = (w) => {
       if (!holdingProp(w, lid)) return then(w);
       if (!free(jar) || !jar.open) { drop(lid); return then(w); }
-      const spot = jar.on === 'shelf' ? deskSpot(cx(jar)) : jar.on === 'desk' ? Math.max(SURF.desk.x0 + 6, Math.round(cx(jar) - 9)) : null;
+      const spot = jar.on === 'shelf' ? deskSpot(cx(jar)) : jar.on === 'desk' ? Math.max(surf().desk.x0 + 6, Math.round(cx(jar) - 9)) : null;
       const cap = (q) => seq(q, [
         { d: 0.12, kick: 1.4 },
         {
@@ -288,7 +300,7 @@
     leaveSurf(c, (q) => q.onRim(() => {
       q.face = -1;
       seq(q, [{ d: 0.35 }, tip, { d: 0.4, img: null, dy: 0 }, tip, { d: 0.55, img: null, dy: 0 }], {}, (m) =>
-        m.jumpTo(56, m.floor, 0.5, 10, () => deliver(m, jar, (u) => closeJar(u, jar, backDown))));
+        m.jumpTo(P().bowl.offRimX, m.floor, 0.5, 10, () => deliver(m, jar, (u) => closeJar(u, jar, backDown))));
     }));
   }
 

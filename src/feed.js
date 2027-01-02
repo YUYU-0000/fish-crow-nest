@@ -1,6 +1,7 @@
 // 饱食度数值，摇罐掉出的浆果与花生碎屑，以及乌鸦吃食与扭头不吃互动。
 (() => {
   const { rnd, chance, clamp } = Nest;
+  const P = () => Nest.place;
   const seq = (...a) => Nest.acts.seq(...a);
 
   const SAVE_KEY = 'nest.feed';
@@ -96,8 +97,9 @@
   let lastSnubAt = -999;
   let grabbed = null;
 
-  const deskSurf = () => Nest.propsKit.SURF.desk;
-  const floorY = () => Nest.propsKit.SURF.floor.y;
+  const deskSurf = () => P().surf.desk;
+  const floorSurf = () => P().surf.floor;
+  const floorY = () => floorSurf().y;
   const onSurface = (t) => t.on === 'floor' || t.on === 'desk';
 
   function makeDots() {
@@ -120,12 +122,14 @@
   function dropTreat(kind, x, y, vx = 0, vy = -10) {
     trimOldTreats();
     const isBerry = kind === 'berry';
+    const bnd = P().bounds;
+    const fl = floorSurf();
     const t = {
       id: `treat_${nextId++}`,
       kind: isBerry ? 'berry' : 'crumb',
       w: isBerry ? 2 : 7,
       h: isBerry ? 3 : 2,
-      x: clamp(x, 6, 112),
+      x: clamp(x, fl.x0, bnd.xMax),
       y: clamp(y, 8, floorY()),
       vx,
       vy,
@@ -166,13 +170,15 @@
 
   function stepFall(t, dt) {
     const desk = deskSurf();
-    const fy = floorY();
+    const fl = floorSurf();
+    const bnd = P().bounds;
+    const fy = fl.y;
     const y0 = t.y;
     t.vy += GRAV * dt;
     t.x += t.vx * dt;
     t.y += t.vy * dt;
-    if (t.x < 6 || t.x + t.w > 114) {
-      t.x = clamp(t.x, 6, 114 - t.w);
+    if (t.x < fl.x0 || t.x + t.w > fl.x1) {
+      t.x = clamp(t.x, fl.x0, fl.x1 - t.w);
       t.vx = -t.vx * 0.45;
     }
     if (t.vy <= 0) return;
@@ -184,7 +190,7 @@
       t.y = Nest.BOWL.y - Nest.BOWL.r;
       return;
     }
-    if (y0 <= desk.y && t.y >= desk.y && cx >= desk.x0 + 2 && cx <= desk.x1 - 2) {
+    if (desk && y0 <= desk.y && t.y >= desk.y && cx >= desk.x0 + 2 && cx <= desk.x1 - 2) {
       t.y = desk.y;
       t.x = clamp(Math.round(t.x), desk.x0 + 2, desk.x1 - t.w - 2);
       t.vx = t.vy = 0;
@@ -200,7 +206,7 @@
       t.vx *= 0.5;
       return;
     }
-    t.x = clamp(Math.round(t.x), 8, 112 - t.w);
+    t.x = clamp(Math.round(t.x), bnd.xMin, bnd.xMax - t.w);
     t.vx = t.vy = 0;
     t.on = 'floor';
     t.hop = 0.12;
@@ -374,7 +380,7 @@
     if (c === Nest.fish && isHungry(c) && !Nest.life.sleepy(c) && c.isFree() && chance(0.22)) {
       if (chance(0.55)) {
         const b = Nest.BOWL;
-        c.goTo(44, () => c.jumpTo(b.x, b.y + 6, 0.5, 14, () => c.dunk(rnd(7, 12))));
+        c.goTo(b.enterX, () => c.jumpTo(b.x, b.y + 6, 0.5, 14, () => c.dunk(rnd(7, 12))));
       } else {
         seq(c, [
           { d: 1.5, img: 'fish_hungry', kick: -1.1, on: (w) => Nest.fx.bubble(w.x + w.face * 5, w.y - 9) },

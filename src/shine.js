@@ -1,12 +1,14 @@
 // 亮片的物理与互动，平常藏在窝里，叼出后遇打断会自然掉落。
 (() => {
   const { rnd, chance, clamp } = Nest;
+  const P = () => Nest.place;
   const seq = Nest.acts.seq;
   const B = () => Nest.BOWL;
-  const FLOOR_Y = 76;
-  const BOWL_SPOT = { x: 22, y: 47 };
+  const floorY = () => P().shineFloorY;
+  const hideSpot = () => P().nest.hideSpot;
+  const bowlSpot = () => P().bowl.spot;
 
-  Nest.shine = { id: 'shine', x: 98, y: 54, state: 'hidden', vx: 0, vy: 0, hop: 0 };
+  Nest.shine = { id: 'shine', x: hideSpot().x, y: hideSpot().y, state: 'hidden', vx: 0, vy: 0, hop: 0 };
   const S = () => Nest.shine;
 
   function clearCarry(s) {
@@ -36,12 +38,12 @@
 
   const spawn = () => {
     clearCarry(S());
-    Nest.shine = { id: 'shine', x: Math.round(rnd(30, 80)), y: FLOOR_Y, state: 'floor', vx: 0, vy: 0, hop: 0 };
+    Nest.shine = { id: 'shine', x: Math.round(rnd(30, 80)), y: floorY(), state: 'floor', vx: 0, vy: 0, hop: 0 };
   };
-  const onFloorAt = (x) => setState('floor', { x: clamp(Math.round(x), 14, 106), y: FLOOR_Y, vx: 0, vy: 0, hop: 0 });
+  const onFloorAt = (x) => setState('floor', { x: clamp(Math.round(x), 14, 106), y: floorY(), vx: 0, vy: 0, hop: 0 });
   const dropFall = (s) => setState('falling', {
     x: clamp(s.x, 10, 108),
-    y: Math.min(FLOOR_Y - 2, s.y),
+    y: Math.min(floorY() - 2, s.y),
     vx: rnd(-18, 18),
     vy: -18,
     hop: 0,
@@ -70,40 +72,44 @@
     } else if (s.state === 'held') {
       s.x = Nest.hand.x - 1; s.y = Nest.hand.y - 1;
     }
-    if (s.hop) { s.hop -= dt; if (s.hop <= 0) { s.hop = 0; s.y = FLOOR_Y; } }
+    if (s.hop) { s.hop -= dt; if (s.hop <= 0) { s.hop = 0; s.y = floorY(); } }
     if (s.state === 'falling') fall(s, dt);
     if (s.state === 'sinking') {
       s.t += dt;
       const k = Math.min(1, s.t / 1.2);
-      s.x = s.fx + (BOWL_SPOT.x - s.fx) * k; s.y = s.fy + (BOWL_SPOT.y - s.fy) * k;
+      const bs = bowlSpot();
+      s.x = s.fx + (bs.x - s.fx) * k; s.y = s.fy + (bs.y - s.fy) * k;
       if (k >= 1) setState('bowl');
     }
   };
 
   function fall(s, dt) {
     const y0 = s.y;
+    const bnd = P().bounds;
+    const fy = floorY();
     s.vy += 260 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
-    if (s.x < 8 || s.x > 110) { s.x = clamp(s.x, 8, 110); s.vx = -s.vx * 0.5; }
-    if (s.y < 2) { s.y = 2; s.vy = Math.abs(s.vy) * 0.4; }
+    if (s.x < bnd.xMin || s.x > bnd.xMax - 2) { s.x = clamp(s.x, bnd.xMin, bnd.xMax - 2); s.vx = -s.vx * 0.5; }
+    if (s.y < bnd.ceil) { s.y = bnd.ceil; s.vy = Math.abs(s.vy) * 0.4; }
     if (s.vy > 0 && Nest.inBowl(s.x, s.y)) {
       Nest.fx.splash(s.x, B().y - B().r + 3, 5);
       setState('sinking', { t: 0, fx: s.x, fy: B().y - 4 });
       return;
     }
     if (s.vy > 0 && Nest.inNestCatch(s.x, y0, s.y)) {
-      setState('hidden', { x: 98, y: 54, vx: 0, vy: 0 });
-      Nest.fx.sparkle(98, 52, 0.35);
+      const hs = hideSpot();
+      setState('hidden', { x: hs.x, y: hs.y, vx: 0, vy: 0 });
+      Nest.fx.sparkle(hs.x, hs.y - 2, 0.35);
       return;
     }
-    if (s.y >= FLOOR_Y) {
-      s.y = FLOOR_Y;
+    if (s.y >= fy) {
+      s.y = fy;
       if (s.vy > 40) { s.vy = -s.vy * 0.4; s.vx *= 0.6; }
       else setState('floor', { vx: 0, vy: 0 });
     }
   }
 
   // 鼠标点选和拎起。
-  const spot = (s) => (s.state === 'hidden' ? { x: 98, y: 54 } : { x: s.x + 1, y: s.y + 1 });
+  const spot = (s) => (s.state === 'hidden' ? { x: hideSpot().x, y: hideSpot().y } : { x: s.x + 1, y: s.y + 1 });
   api.handle = {
     hit(x, y) {
       const s = S();
@@ -115,13 +121,14 @@
     pickUp() {
       const s = S();
       const wasHidden = s.state === 'hidden';
-      setState('held', wasHidden ? { x: 97, y: 53, hop: 0 } : { hop: 0 });
+      const hs = hideSpot();
+      setState('held', wasHidden ? { x: hs.x - 1, y: hs.y - 1, hop: 0 } : { hop: 0 });
     },
     throwAt(x, yTop, vx, vy) { setState('falling', { x: x - 1, y: yTop, vx, vy }); },
     poke() {
       const s = S(), p = spot(s);
       Nest.fx.sparkle(p.x, p.y, 0.35);
-      if (s.state === 'floor') { s.y = FLOOR_Y - 3; s.hop = 0.18; }
+      if (s.state === 'floor') { s.y = floorY() - 3; s.hop = 0.18; }
     },
   };
 
@@ -139,8 +146,8 @@
   api.floorY = () => {
     const s = S();
     if (!s) return null;
-    if (s.state === 'rim') return 57;
-    return s.state === 'floor' ? FLOOR_Y : null;
+    if (s.state === 'rim') return P().nest.rimSpot.y + 1;
+    return s.state === 'floor' ? floorY() : null;
   };
   api.drawCarried = (ctx, who) => {
     const s = S();
@@ -196,7 +203,7 @@
       seq(c, [
         { d: 0.12, img: 'crow_peck', kick: 1.8, tick: carry },
         { d: 0.25, img: 'crow_lean', dy: 1, kick: -1.4, tick: carry },
-        { d: 0.15, img: 'crow_lean_open', kick: 1.8, on: () => { setState('hidden', { x: 98, y: 54 }); } },
+        { d: 0.15, img: 'crow_lean_open', kick: 1.8, on: () => { const hs = hideSpot(); setState('hidden', { x: hs.x, y: hs.y }); } },
         { d: 0.35, img: 'crow', dy: 0, kick: -2.4 },
         { d: 0.6, img: 'crow_happy' },
       ], { nest: true }, sit(2));
@@ -236,8 +243,8 @@
       for (let i = 0; i < n; i++) {
         shove.push(
           { d: 0.14, img: 'fish_push', kick: 1.4 },
-          { d: 0.16, dx: dir, kick: -1.4, on: () => { if (S().state === 'floor') { S().x += dir * 3; S().y = FLOOR_Y - 1; } } },
-          { d: 0.22, dx: 0, on: () => { if (S().state === 'floor') { S().y = FLOOR_Y; f.x += dir * 3; } } },
+          { d: 0.16, dx: dir, kick: -1.4, on: () => { if (S().state === 'floor') { S().x += dir * 3; S().y = floorY() - 1; } } },
+          { d: 0.22, dx: 0, on: () => { if (S().state === 'floor') { S().y = floorY(); f.x += dir * 3; } } },
         );
       }
       seq(f, [...shove, { d: 0.8, img: 'fish_happy', kick: 1.8 }], { floor: true }, (w) => {
@@ -293,7 +300,7 @@
   function putBack(f) {
     seq(f, [
       { d: 0.12, img: 'fish_sly', kick: 1.8, tick: carry },
-      { d: 0.25, dx: 1, dy: 1, kick: -1.4, on: () => { setState('hidden', { x: 98, y: 54 }); } },
+      { d: 0.25, dx: 1, dy: 1, kick: -1.4, on: () => { const hs = hideSpot(); setState('hidden', { x: hs.x, y: hs.y }); } },
       { d: 0.4, img: 'fish_happy', dx: 0, dy: 0, kick: -2.4 },
     ], { nest: true }, sit(2));
   }
@@ -313,12 +320,13 @@
       Nest.fx.heart(w.x - 6, w.y - 20);
       tuck(w);
     });
+    const sv = P().nest.shoveSpot;
     seq(f, [
       { d: 1.6, img: 'fish_sly' },
       { d: 0.4, img: 'fish_happy' },
       { d: 0.12, img: 'fish_push', kick: 1.8 },
-      { d: 0.15, dx: 2, kick: -1.4, on: () => { setState('floor', { x: 101, y: 52 }); } },
-      { d: 0.15, on: () => { if (S().state === 'floor') S().x = 99; } },
+      { d: 0.15, dx: 2, kick: -1.4, on: () => { setState('floor', { x: sv.x0, y: sv.y }); } },
+      { d: 0.15, on: () => { if (S().state === 'floor') S().x = sv.x1; } },
       { d: 0.15, dx: 0, on: () => { if (S().state === 'floor') setState('carried'); } },
       { d: 0.9, img: 'fish_happy', kick: 1.8 },
     ], { nest: true }, sit(2));
@@ -374,8 +382,9 @@
           { d: 0.3, img: 'fish_delight', dx: 0, dy: 0, tick: carry },
         ], { floor: true }, (w) => {
           if (!S() || S().state !== 'fishcarry') return w.idle();
-          w.goTo(44, () => w.jumpTo(B().x, B().y + 6, 0.5, 14, () => {
-            setState('bowl', { x: BOWL_SPOT.x, y: BOWL_SPOT.y });
+          const bs = bowlSpot();
+          w.goTo(B().enterX, () => w.jumpTo(B().x, B().y + 6, 0.5, 14, () => {
+            setState('bowl', { x: bs.x, y: bs.y });
             w.dunk(rnd(5, 10));
           }));
         });

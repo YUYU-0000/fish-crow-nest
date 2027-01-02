@@ -1,20 +1,20 @@
 (() => {
   const { rnd, chance, clamp } = Nest;
+  const P = () => Nest.place;
+  const gp = () => P().gramo;
   const seq = (...a) => Nest.acts.seq(...a);
 
   const SAVE_KEY = 'nest.gramo';
-  const HOME = { x: 3, y: 60 };
   const W = 22, H = 24;
-  const X_MIN = 3, X_MAX = 97, CEIL = 2;
-  const FLOOR_MIN = 70, FLOOR_MAX = 86;
   const SPOTS = [4, 5, 6, 7, 10, 12, 13, 14];
 
+  const initHome = gp().home;
   const item = {
     id: 'gramo',
     w: W,
     h: H,
-    x: HOME.x,
-    y: HOME.y,
+    x: initHome.x,
+    y: initHome.y,
     vx: 0,
     vy: 0,
     state: 'rest',
@@ -28,7 +28,7 @@
     ay: null,
     avx: 0,
     avy: 0,
-    floorY: HOME.y + H,
+    floorY: initHome.y + H,
     dropAnim: null,
     bottom() { return this.y + this.h; },
   };
@@ -48,8 +48,9 @@
   const vanishes = [];
 
   function clampFloor() {
-    item.x = clamp(Math.round(item.x), X_MIN, X_MAX);
-    item.y = clamp(Math.round(item.y), FLOOR_MIN - H, FLOOR_MAX - H);
+    const g = gp();
+    item.x = clamp(Math.round(item.x), g.xMin, g.xMax);
+    item.y = clamp(Math.round(item.y), g.floorMin - H, g.floorMax - H);
   }
 
   function still() {
@@ -200,8 +201,9 @@
     item.ox = clamp(item.ox + item.ovx * dt, -2, 2);
     item.ovy += (-140 * item.oy - 9 * item.ovy + fy) * dt;
     item.oy = clamp(item.oy + item.ovy * dt, -1.8, 2.2);
-    item.x = clamp(x - 10, X_MIN, X_MAX);
-    item.y = clamp(y - 12, CEIL, FLOOR_MAX - H);
+    const g = gp();
+    item.x = clamp(x - 10, g.xMin, g.xMax);
+    item.y = clamp(y - 12, g.ceil, g.floorMax - H);
   }
 
   function relax(dt) {
@@ -227,13 +229,14 @@
       still();
     },
     throwAt(x, yTop, vx, vy) {
-      item.x = clamp(item.x + item.ox, X_MIN, X_MAX);
-      item.y = clamp(item.y + item.oy, CEIL, FLOOR_MAX - H);
+      const g = gp();
+      item.x = clamp(item.x + item.ox, g.xMin, g.xMax);
+      item.y = clamp(item.y + item.oy, g.ceil, g.floorMax - H);
       still();
       item.state = 'fall';
       item.vx = clamp(vx * 0.45, -75, 75);
       item.vy = clamp(vy * 0.40, -85, 85);
-      item.floorY = clamp(Math.round(item.bottom()), FLOOR_MIN, FLOOR_MAX);
+      item.floorY = clamp(Math.round(item.bottom()), g.floorMin, g.floorMax);
     },
     poke() {
       if (playing) {
@@ -374,13 +377,14 @@
     }
     if (item.hop > 0) item.hop = Math.max(0, item.hop - dt);
 
+    const g = gp();
     if (item.state === 'held') {
       const Hnd = Nest.hand;
       if (!Hnd.holding || Hnd.holding !== handle) {
         item.state = 'fall';
         item.vx = 0;
         item.vy = 6;
-        item.floorY = clamp(Math.round(item.bottom()), FLOOR_MIN, FLOOR_MAX);
+        item.floorY = clamp(Math.round(item.bottom()), g.floorMin, g.floorMax);
       } else {
         follow(Hnd.x, Hnd.y, dt);
       }
@@ -389,15 +393,15 @@
       item.vx *= Math.max(0, 1 - 0.15 * dt);
       item.x += item.vx * dt;
       item.y += item.vy * dt;
-      if (item.x < X_MIN || item.x > X_MAX) {
-        item.x = clamp(item.x, X_MIN, X_MAX);
+      if (item.x < g.xMin || item.x > g.xMax) {
+        item.x = clamp(item.x, g.xMin, g.xMax);
         item.vx = -item.vx * 0.25;
       }
-      if (item.y < CEIL && item.vy < 0) {
-        item.y = CEIL;
+      if (item.y < g.ceil && item.vy < 0) {
+        item.y = g.ceil;
         item.vy = -item.vy * 0.2;
       }
-      const targetFloor = clamp(item.floorY || (HOME.y + H), FLOOR_MIN, FLOOR_MAX);
+      const targetFloor = clamp(item.floorY || (g.home.y + H), g.floorMin, g.floorMax);
       if (item.vy > 0 && item.bottom() >= targetFloor) {
         item.y = targetFloor - H;
         if (item.vy > 55 && item.bounces < 1) {
@@ -410,7 +414,7 @@
           item.state = 'rest';
           item.oy = 1.0;
           item.ovy = 0;
-          item.x = Math.round(clamp(item.x, X_MIN, X_MAX));
+          item.x = Math.round(clamp(item.x, g.xMin, g.xMax));
           item.y = Math.round(item.y);
           Nest.fx.dust(item.x + 10, item.bottom(), 3);
           save();
@@ -441,9 +445,10 @@
 
   function drawShadow(ctx) {
     if (!visualPlaced) return;
+    const g = gp();
     const gy = item.state === 'rest'
       ? item.bottom()
-      : clamp(Math.max(item.bottom(), item.floorY || (HOME.y + H)), FLOOR_MIN, FLOOR_MAX);
+      : clamp(Math.max(item.bottom(), item.floorY || (g.home.y + H)), g.floorMin, g.floorMax);
     const lift = Math.max(0, gy - item.bottom());
     const dr = dropOffset();
     const half = Math.max(3, Math.round(7 - lift * 0.14));

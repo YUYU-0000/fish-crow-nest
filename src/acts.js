@@ -2,6 +2,7 @@
 // 预览可指定 lampAtBed，curtainAtBed，lightUp 和 darkDay。
 (() => {
   const { rnd, other, roll, clamp } = Nest;
+  const P = () => Nest.place;
 
   // 按顺序演一串姿势，每步没写的字段沿用上一步。
   function seq(c, steps, pose, done) {
@@ -44,32 +45,35 @@
   };
   Nest.drawNestProps = (ctx) => {
     const b = Nest.blanket;
-    if (!b) return;
-    ctx.fillStyle = '#E8B4B0'; ctx.fillRect(b.x0, b.top, b.x1 - b.x0, 57 - b.top);
-    ctx.fillStyle = '#C98C88'; ctx.fillRect(b.x0, 57, b.x1 - b.x0, 1);
+    const bot = P().nest?.blanketBottom;
+    if (!b || bot === undefined) return;
+    ctx.fillStyle = '#E8B4B0'; ctx.fillRect(b.x0, b.top, b.x1 - b.x0, bot - b.top);
+    ctx.fillStyle = '#C98C88'; ctx.fillRect(b.x0, bot, b.x1 - b.x0, 1);
     ctx.fillStyle = '#F3CFCB'; ctx.fillRect(b.x0, b.top, b.x1 - b.x0, 1);
   };
 
   // 乌鸦整理窝。
   acts.tidy = (c) => {
     const f = c.face = c.nest.face;
+    const np = P().nest;
+    const tb = np.tidyBlanket;
     seq(c, [
       { d: 0.4 },
       { d: 0.12, kick: 1.8 },
       { d: 0.18, img: 'crow_lean', kick: -2.1 },
       { d: 0.14, img: 'crow_lean_open', dy: 1, kick: 1.4 },
       { d: 0.14, img: 'crow_lean', dy: 0 },
-      { d: 0.14, img: 'crow_lean_open', dy: 1, kick: 1.4, on: setBlanket(91, 103, 55) },
+      { d: 0.14, img: 'crow_lean_open', dy: 1, kick: 1.4, on: setBlanket(...tb[0]) },
       { d: 0.25, img: 'crow_lean', dy: 0 },
-      { d: 0.22, img: 'crow_lean_open', dx: -f, dy: 1, kick: -1, on: setBlanket(92, 104, 55) },
+      { d: 0.22, img: 'crow_lean_open', dx: -f, dy: 1, kick: -1, on: setBlanket(...tb[1]) },
       { d: 0.22, dx: 0, kick: 1 },
-      { d: 0.22, dx: -f, kick: -1, on: setBlanket(93, 105, 54) },
+      { d: 0.22, dx: -f, kick: -1, on: setBlanket(...tb[2]) },
       { d: 0.22, dx: 0, kick: 1 },
-      { d: 0.22, dx: -f, kick: -1, on: setBlanket(94, 106, 54) },
+      { d: 0.22, dx: -f, kick: -1, on: setBlanket(...tb[3]) },
       { d: 0.12, img: 'crow', dx: 0, dy: 0, kick: 1.8, on: () => acts.dropBlanket(null, true) },
       {
         d: 0.6, img: 'crow_happy', kick: -2.4,
-        on: () => { for (const x of [94, 100, 105]) Nest.fx.add({ x, y: 51, vy: -5, life: 0.5, color: '#FFF6C8' }); },
+        on: () => { for (const x of np.tidySparkle.xs) Nest.fx.add({ x, y: np.tidySparkle.y, vy: -5, life: 0.5, color: '#FFF6C8' }); },
       },
     ], inNest, sit(1.5));
   };
@@ -94,12 +98,13 @@
   const tuckSteps = (f) => {
     const there = f.guard(() => true);
     const pull = (x0, x1, top) => () => { if (there()) setBlanket(x0, x1, top)(); };
+    const tk = P().nest.tuckBlanket;
     return [
       { d: 0.12, kick: 1.8 },
       { d: 0.25, img: 'crow_lean_open', dy: 1, kick: -1.8 },
-      { d: 0.28, img: 'crow_lean', kick: 1, on: pull(92, 105, 53) },
-      { d: 0.28, img: 'crow_lean_open', dx: -2, kick: -1, on: pull(90, 103, 53) },
-      { d: 0.28, img: 'crow_lean', kick: 1, on: pull(88, 101, 52) },
+      { d: 0.28, img: 'crow_lean', kick: 1, on: pull(...tk[0]) },
+      { d: 0.28, img: 'crow_lean_open', dx: -2, kick: -1, on: pull(...tk[1]) },
+      { d: 0.28, img: 'crow_lean', kick: 1, on: pull(...tk[2]) },
       { d: 0.12, kick: 1.8 },
       {
         d: 0.9, img: 'crow_soft', dx: 0, dy: 0, kick: -2.4,
@@ -131,7 +136,7 @@
       { d: 0.6, img: 'fish_happy', dx: 2, kick: -1.8 },
       { d: 0.3, img: null, kick: 2.4 },
       { d: 0.9, dx: 1 },
-      { d: 0.3, img: 'fish_happy', dx: 3, kick: 2.8, on: () => Nest.fx.heart(101, 40) },
+      { d: 0.3, img: 'fish_happy', dx: 3, kick: 2.8, on: () => { const h = P().nest.squeezeHeart; Nest.fx.heart(h.x, h.y); } },
       { d: 0.85 },
       { d: 0.15, dx: 0 },
     ], inNest, sit(2));
@@ -281,7 +286,7 @@
     ], ground, back);
   };
 
-  acts.lookOut = (c) => c.goTo(48, () => {
+  acts.lookOut = (c) => c.goTo(P().window.lookX, () => {
     c.face = -1;
     seq(c, [
       { d: 0.3 },
@@ -390,14 +395,12 @@
   Nest.acts = acts;
 
   // 自己调灯和窗帘，睡前关灯，半夜下床开灯，白天拽开窗帘。
-  const DESK = 43;
-  const LAMP_AT = { crow: 68, fish: 69 };
-  const CURTAIN_AT = 50;
   const DARK_TOO_LONG = 120;
   const onDesk = {};
 
   function onTheDesk(c, x, steps, then) {
-    c.goTo(x + 8, () => c.jumpTo(x, DESK, 0.5, 10, () => {
+    const deskY = P().surf.desk.y;
+    c.goTo(x + 8, () => c.jumpTo(x, deskY, 0.5, 10, () => {
       c.face = -1;
       seq(c, steps, onDesk, (w) => w.jumpTo(x + 10, w.floor, 0.45, 6, () => then(w)));
     }));
@@ -406,6 +409,7 @@
   const chores = {};
   chores.lamp = (c, want, then) => {
     if (Nest.room.lamp === want) return then(c);
+    const lp = P().lamp;
     const flip = () => Nest.room.setLamp(want, 0.4, c);
     const steps = c === Nest.crow
       ? [
@@ -419,16 +423,16 @@
       : [
         { d: 0.3 },
         { d: 0.12, kick: 2 },
-        { d: 0.25, img: 'fish_push', dx: -1, kick: -2, on: () => { flip(); Nest.props.bump(62, 82, 1); } },
+        { d: 0.25, img: 'fish_push', dx: -1, kick: -2, on: () => { flip(); Nest.props.bump(lp.bump.x0, lp.bump.x1, 1); } },
         { d: 0.3, dx: 0, img: null },
         { d: 0.3 },
       ];
-    onTheDesk(c, LAMP_AT[c.name], steps, then);
+    onTheDesk(c, lp.stand[c.name], steps, then);
   };
 
   chores.curtain = (c, want, then) => {
     if (Nest.room.curt === want || c !== Nest.crow) return then(c);
-    onTheDesk(c, CURTAIN_AT, [
+    onTheDesk(c, P().window.curtainX, [
       { d: 0.3 },
       { d: 0.12, kick: 1.4 },
       { d: 0.25, dx: -1, kick: -1.2 },

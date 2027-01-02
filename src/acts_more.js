@@ -1,6 +1,7 @@
 // 九组日常扩展互动与鼠标感知通道，依托窝里小物和亮片模块运行。
 (() => {
   const { rnd, chance, clamp } = Nest;
+  const P = () => Nest.place;
   const seq = (...a) => Nest.acts.seq(...a);
   const watch = (...a) => Nest.acts.watch(...a);
   const floorPose = { floor: true };
@@ -435,12 +436,15 @@
     const c = Nest.crow, f = Nest.fish;
     const { S, setState, onFloorAt, carry } = Nest.shineActs.kit;
     if (!S() || S().state !== 'hidden' || !c.isFree() || !f.isFree()) return false;
+    const np = P().nest;
+    const st = np.stack;
     Nest.meet.setCool();
-    setState('rim', { x: 96, y: 56 });
-    Nest.meet.gather(74, 96, (cAlive, fAlive) => {
+    setState('rim', { x: np.rimSpot.x, y: np.rimSpot.y });
+    Nest.meet.gather(st.crowStart, st.fishStart, (cAlive, fAlive) => {
       if (!S() || S().state !== 'rim') { c.idle(); f.idle(); return; }
       c.face = 1; f.face = -1;
       const cs = c.x, fs = f.x;
+      const span = st.backX - st.jumpX;
       seq(f, [
         { d: 0.4, tick: watch(cAlive) },
         { d: 0.4, img: 'fish_push', tick: watch(cAlive, (t, dt, w) => { w.pose.dy = -Math.round(Math.sin(t / 0.4 * Math.PI) * 6); }) },
@@ -450,7 +454,7 @@
           d: 0.5, img: null, face: -1,
           tick: watch(cAlive, (t, dt, w) => {
             const k = clamp(t / 0.5, 0, 1);
-            moveX(w, fs, 84, t, 0.5);
+            moveX(w, fs, st.jumpX, t, 0.5);
             w.pose.dy = -Math.round(Math.sin(k * Math.PI) * 5);
             w.sq = -0.1 * Math.sin(k * Math.PI); w.sqv = 0;
           }),
@@ -460,7 +464,7 @@
           d: 0.5, face: 1,
           tick: watch(cAlive, (t, dt, w) => {
             const k = clamp(t / 0.5, 0, 1);
-            w.x = 84 + 14 * k;
+            w.x = st.jumpX + span * k;
             w.pose.dy = -Math.round(9 * k + Math.sin(k * Math.PI) * 7);
             w.pose.noShadow = Math.abs(w.x - c.x) < 9;
             w.sq = -0.12 * Math.sin(k * Math.PI); w.sqv = 0;
@@ -475,7 +479,7 @@
           d: 0.5, img: 'fish_happy', face: -1,
           tick: (t, dt, w) => {
             const k = clamp(t / 0.5, 0, 1);
-            w.x = 98 - 14 * k;
+            w.x = st.backX - span * k;
             w.pose.dy = -Math.round(9 * (1 - k) + Math.sin(k * Math.PI) * 6);
             w.pose.noShadow = Math.abs(w.x - c.x) < 9;
             w.sq = -0.1 * Math.sin(k * Math.PI); w.sqv = 0;
@@ -497,7 +501,7 @@
 
       seq(c, [
         { d: 1.5, img: null, tick: watch(fAlive) },
-        { d: 0.65, img: 'crow', tick: watch(fAlive, (t, dt, w) => { moveX(w, cs, 98, t, 0.65); w.pose.dy = Math.floor(t * 8) % 2 ? -1 : 0; }) },
+        { d: 0.65, img: 'crow', tick: watch(fAlive, (t, dt, w) => { moveX(w, cs, st.backX, t, 0.65); w.pose.dy = Math.floor(t * 8) % 2 ? -1 : 0; }) },
         { d: 1.85, img: 'crow_tuck', face: -1, dy: 0, tick: watch(fAlive) },
         { d: 0.4, img: 'crow', tick: (t, dt, w) => { w.wig = Math.floor(t * 20) % 2 ? 1 : -1; } },
         { d: 0.7, img: 'crow_soft', tick: (t, dt, w) => { w.wig = 0; } },
@@ -527,14 +531,15 @@
         on: (w) => Nest.fx.heart(w.x - 2, w.y - 16),
         tick: watch(cAlive, (t, dt, w) => { if (S() && S().state === 'fishcarry') carry(t, dt, w); }),
       },
-      { d: 0.4, img: 'fish_happy', on: () => { if (S() && S().state === 'fishcarry') setState('hidden', { x: 98, y: 54 }); } },
+      { d: 0.4, img: 'fish_happy', on: () => { const hs = P().nest.hideSpot; if (S() && S().state === 'fishcarry') setState('hidden', { x: hs.x, y: hs.y }); } },
     ], nestPose, (w) => {
-      if (S() && S().state === 'fishcarry') setState('hidden', { x: 98, y: 54 });
+      const hs = P().nest.hideSpot;
+      if (S() && S().state === 'fishcarry') setState('hidden', { x: hs.x, y: hs.y });
       w.pair = null;
       sit(2)(w);
     });
 
-    c.goTo(78, () => {
+    c.goTo(P().nest.watchHideX, () => {
       if (!fAlive()) return c.idle();
       c.pair = null;
       c.face = -1;
@@ -612,7 +617,8 @@
 
   Nest.onDrop(() => {
     const s = Nest.shine;
-    if (s && s.state === 'rim') Nest.shineActs.kit.setState('hidden', { x: 98, y: 54 });
+    const hs = P().nest?.hideSpot;
+    if (s && s.state === 'rim' && hs) Nest.shineActs.kit.setState('hidden', { x: hs.x, y: hs.y });
   });
 
   Nest.actsMore = {
@@ -660,12 +666,14 @@
       sulk: () => sulk(62),
       hiccup: () => hiccup(62),
       stack: () => {
-        Nest.shineActs.kit.setState('hidden', { x: 98, y: 54 });
+        const hs = P().nest.hideSpot;
+        Nest.shineActs.kit.setState('hidden', { x: hs.x, y: hs.y });
         Nest.crow.idle(10); Nest.fish.idle(10);
         return stack();
       },
       hide: () => {
-        Nest.shineActs.kit.setState('hidden', { x: 98, y: 54 });
+        const hs = P().nest.hideSpot;
+        Nest.shineActs.kit.setState('hidden', { x: hs.x, y: hs.y });
         const f = Nest.fish;
         f.x = f.nest.x; f.y = f.nest.y; f.setState('sit'); f.sitFor = 20;
         Nest.crow.x = 84; Nest.crow.idle(10);

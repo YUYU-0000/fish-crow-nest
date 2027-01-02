@@ -1,6 +1,7 @@
 // 窝里藏着的三样送礼小物，叼出后可掉落可拎起，最后能叼回窝里。
 (() => {
   const { rnd, clamp, drawRows } = Nest;
+  const P = () => Nest.place;
   const seq = (...a) => Nest.acts.seq(...a);
   const floorPose = { floor: true };
   const nestPose = { nest: true };
@@ -10,13 +11,14 @@
     pebble: { rows: ['..kk.', '.kghk', 'kggdk', '.kkk.'], pal: { k: '#343038', g: '#C4BEB8', h: '#E8E4DE', d: '#8C8682' } },
     flower: { rows: ['.ppp.', 'ppypp', '.ppp.', '..s..', '.ss..'], pal: { p: '#F496AA', y: '#FFD660', s: '#60A058' } },
   };
-  const FLOOR_Y = 78;
+  const floorY = () => P().trinketFloorY;
   const GRAV = 260;
 
+  const spots = P().nest.trinketSpots;
   const items = [
-    { id: 'gift_sequin', kind: 'sequin', state: 'nest', x: 97, y: 56, vx: 0, vy: 0, hop: 0, by: null, thanked: false },
-    { id: 'gift_pebble', kind: 'pebble', state: 'nest', x: 99, y: 56, vx: 0, vy: 0, hop: 0, by: null, thanked: false },
-    { id: 'gift_flower', kind: 'flower', state: 'nest', x: 101, y: 56, vx: 0, vy: 0, hop: 0, by: null, thanked: false },
+    { id: 'gift_sequin', kind: 'sequin', state: 'nest', x: spots[0].x, y: spots[0].y, vx: 0, vy: 0, hop: 0, by: null, thanked: false },
+    { id: 'gift_pebble', kind: 'pebble', state: 'nest', x: spots[1].x, y: spots[1].y, vx: 0, vy: 0, hop: 0, by: null, thanked: false },
+    { id: 'gift_flower', kind: 'flower', state: 'nest', x: spots[2].x, y: spots[2].y, vx: 0, vy: 0, hop: 0, by: null, thanked: false },
   ];
   let active = null;
 
@@ -43,7 +45,7 @@
     if (active === tr) active = null;
     release(tr, 'fall', {
       x: clamp(tr.x, 10, 110),
-      y: Math.min(FLOOR_Y - 2, tr.y),
+      y: Math.min(floorY() - 2, tr.y),
       vx: rnd(-20, 20),
       vy: -22,
       hop: 0,
@@ -52,6 +54,8 @@
   }
 
   function update(dt) {
+    const bnd = P().bounds;
+    const fy = floorY();
     for (const tr of items) {
       if (tr.hop) tr.hop = Math.max(0, tr.hop - dt);
       if (tr.state === 'beak') {
@@ -70,8 +74,8 @@
         tr.vy += GRAV * dt;
         tr.x += tr.vx * dt;
         tr.y += tr.vy * dt;
-        if (tr.x < 8 || tr.x > 112) {
-          tr.x = clamp(tr.x, 8, 112);
+        if (tr.x < bnd.xMin || tr.x > bnd.xMax) {
+          tr.x = clamp(tr.x, bnd.xMin, bnd.xMax);
           tr.vx = -tr.vx * 0.5;
         }
         if (tr.y < 3) {
@@ -86,12 +90,14 @@
           continue;
         }
         if (tr.vy > 0 && Nest.inNestCatch(tr.x, y0, tr.y)) {
-          release(tr, 'nest', { x: 99, y: 56, vx: 0, vy: 0, hop: 0, thanked: false });
-          Nest.fx.sparkle(98, 52);
+          const th = P().nest.trinketHome;
+          const hs = P().nest.hideSpot;
+          release(tr, 'nest', { x: th.x, y: th.y, vx: 0, vy: 0, hop: 0, thanked: false });
+          Nest.fx.sparkle(hs.x, hs.y - 2);
           continue;
         }
-        if (tr.y >= FLOOR_Y) {
-          tr.y = FLOOR_Y;
+        if (tr.y >= fy) {
+          tr.y = fy;
           if (tr.vy > 45) {
             tr.vy = -tr.vy * 0.35;
             tr.vx *= 0.55;
@@ -113,7 +119,8 @@
           d: 0.2, img: 'crow_lean_open', dy: 0, kick: 1.4,
           on: () => {
             if (tr.state === 'beak' && tr.by === c) {
-              release(tr, 'nest', { x: 99, y: 56, vx: 0, vy: 0, thanked: false });
+              const th = P().nest.trinketHome;
+              release(tr, 'nest', { x: th.x, y: th.y, vx: 0, vy: 0, thanked: false });
             }
             if (active === tr) active = null;
           },
@@ -202,7 +209,9 @@
   });
 
   Nest.trinkets = {
-    ART, FLOOR_Y, items, handle, update, take, release, drop, returnToNest, tidy, pickForGift, drawOne,
+    ART,
+    get FLOOR_Y() { return floorY(); },
+    items, handle, update, take, release, drop, returnToNest, tidy, pickForGift, drawOne,
     getActive: () => active,
     setActive: (tr) => { active = tr; },
     floorItems: () => items.filter((tr) => tr.state === 'floor' || tr.state === 'waiting'),

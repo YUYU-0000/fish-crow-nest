@@ -1,13 +1,12 @@
 // 两只共用的身体，加上乌鸦和小鱼各自的走法和设定。
 (() => {
-  const W = 120;
   const { rnd, clamp } = Nest;
+  const P = () => Nest.place;
 
   // 蹦一下每一帧的离地高度，形态直接走逐帧像素图集不整体缩放。
   const HOP_LIFT = [0, 3, 7, 4, 0, 0];
   const HELD_TICK = 6 / 32;
   const GRAV = 260;
-  const X_MIN = 8, X_MAX = W - 8;
   const WATER = 'rgba(111,178,204,0.28)';
   let swimSeq = 0;
 
@@ -38,6 +37,11 @@
       this.pair = null;
       this.idle(rnd(0.5, 2));
     }
+
+    get floor() { return P()[this.name].floor; }
+    get xMin() { return P()[this.name].xMin; }
+    get xMax() { return P()[this.name].xMax; }
+    get nest() { return P().nest?.[this.name] || null; }
 
     setState(s) { this.state = s; this.t = 0; this.wig = 0; }
 
@@ -218,14 +222,15 @@
       this.vx *= 0.998;
       if (Nest.inBowl(this.x, this.y - 4) && this.vy > 0) return this.dunk(2.2, true);
       if (this.vy > 0 && Nest.inNestCatch(this.x, this.y - this.vy * dt, this.y)) return this.caught();
-      if (this.x < X_MIN || this.x > X_MAX) {
-        this.x = clamp(this.x, X_MIN, X_MAX);
+      const bnd = P().bounds;
+      if (this.x < bnd.xMin || this.x > bnd.xMax) {
+        this.x = clamp(this.x, bnd.xMin, bnd.xMax);
         this.sqv += Math.min(4, Math.abs(this.vx) / 120);
         if (Math.abs(this.vx) > 60) Nest.alert.jolt(this);
         this.vx = -this.vx * 0.6;
       }
-      if (this.y - this.img.height < 2 && this.vy < 0) {
-        this.y = 2 + this.img.height;
+      if (this.y - this.img.height < bnd.ceil && this.vy < 0) {
+        this.y = bnd.ceil + this.img.height;
         this.sqv += Math.min(4, -this.vy / 120);
         if (-this.vy > 60) Nest.alert.jolt(this);
         this.vy = -this.vy * 0.5;
@@ -265,7 +270,8 @@
       this.sqv += Math.min(5, this.vy / 40);
       this.vy = 0;
       this.y = this.nest.y;
-      this.x = clamp(this.x, 92, 111);
+      const nc = P().nest.catch;
+      this.x = clamp(this.x, nc.landX0, nc.landX1);
       Nest.wake.landedInNest(this);
       Nest.acts.seq(this, [{ d: 0.45 }], { nest: true }, () => {
         const n = this.nest;
@@ -276,9 +282,9 @@
     // 缸沿和鱼缸里。
     onRim(then) {
       const b = Nest.BOWL;
-      this.goTo(44, () => this.jumpTo(b.x + 5, b.y - b.r + 3, 0.5, 12, then));
+      this.goTo(b.rimApproachX, () => this.jumpTo(b.rim.x, b.rim.y, 0.5, 12, then));
     }
-    offRim() { this.jumpTo(56, this.floor, 0.5, 10, () => this.idle()); }
+    offRim() { this.jumpTo(Nest.BOWL.offRimX, this.floor, 0.5, 10, () => this.idle()); }
 
     dunk(swim, thrown = false) {
       const b = Nest.BOWL;
@@ -583,7 +589,7 @@
     wander() {
       if (Math.random() < SWIM_CHANCE) {
         const b = Nest.BOWL;
-        return this.goTo(44, () => this.jumpTo(b.x, b.y + 6, 0.5, 14, () => this.dunk(rnd(5, 12))));
+        return this.goTo(b.enterX, () => this.jumpTo(b.x, b.y + 6, 0.5, 14, () => this.dunk(rnd(5, 12))));
       }
       super.wander();
     }
@@ -591,23 +597,22 @@
 
   Nest.Creature = Creature;
   Nest.spawnCreatures = () => {
+    const pl = P();
     Nest.crow = new Crow({
       name: 'crow', spriteName: 'crow', shutName: 'crow_shut', drowsyName: 'crow_drowsy', nativeFace: 1,
-      x: 40, floor: 78, xMin: 12, xMax: 108, restMin: 1.5, restMax: 5,
+      x: pl.crow.x, restMin: 1.5, restMax: 5,
       hop: { seq: [0, 0, 1, 2, 2, 3, 4, 5, 5], step: 0.085, speed: 30 },
       hopSheet: { normal: 'crow_hop', drowsy: 'crow_hop_drowsy', cw: 20, ch: 16, ox: 10 },
       held: { sheet: 'held_crow', counts: [40, 12, 4, 12, 4], lively: [0, 2, 4] },
-      bowl: { flail: true, outX: 64 },
-      nest: { approach: 92, x: 108, y: 59, h: 12, face: -1 },
+      bowl: { flail: true, get outX() { return P().bowl.outX.crow; } },
     });
     Nest.fish = new Fish({
       name: 'fish', spriteName: 'fish', shutName: 'fish_shut', drowsyName: 'fish_drowsy', nativeFace: -1,
-      x: 80, floor: 80, xMin: 14, xMax: 106, restMin: 1, restMax: 4,
+      x: pl.fish.x, restMin: 1, restMax: 4,
       hop: { seq: [0, 0, 1, 2, 2, 3, 4, 5, 5, 5], step: 0.09, speed: 22 },
       hopSheet: { normal: 'fish_hop', drowsy: 'fish_hop_drowsy', cw: 20, ch: 14, ox: 10 },
       held: { sheet: 'held_fish', counts: [4, 6, 12, 8, 12], lively: [0, 1] },
-      bowl: { flail: false, outX: 46 },
-      nest: { approach: 80, x: 94, y: 58, h: 13, face: 1 },
+      bowl: { flail: false, get outX() { return P().bowl.outX.fish; } },
     });
     Nest.creatures = [Nest.crow, Nest.fish];
     Nest.hats?.load?.();

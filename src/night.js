@@ -2,6 +2,7 @@
 // 预览可指定 leave，nudge，nudgeWake，lampOffNest，pullWake，startle，coax，back，backDelay，grumpy，grumpyKind，notice，together 和 togetherKind。
 (() => {
   const { rnd, chance, other, roll, pick, clamp } = Nest;
+  const P = () => Nest.place;
   const seq = (...a) => Nest.acts.seq(...a);
   const watch = (...a) => Nest.acts.watch(...a);
   const life = () => Nest.life;
@@ -249,20 +250,20 @@
     else opts.push(['shine', shine ? 1 : 0]);
     const what = pick(opts);
     if (what === 'window') {
-      return c.goTo(48, () => {
+      return c.goTo(P().window.lookX, () => {
         c.face = -1;
         Nest.ambient.starSoon();
         seq(c, dozeHere(c, 3), ground, rest);
       });
     }
-    if (what === 'bowl') return c.goTo(54, () => { c.face = -1; seq(c, dozeHere(c, 2), ground, rest); });
+    if (what === 'bowl') return c.goTo(P().bowl.watchX, () => { c.face = -1; seq(c, dozeHere(c, 2), ground, rest); });
     if (what === 'stroll') {
       const tx = clamp(c.x + (chance(0.5) ? 1 : -1) * rnd(12, 28), c.xMin, c.xMax);
       return c.goTo(tx, () => seq(c, dozeHere(c, 1), ground, rest));
     }
     if (what === 'swim') {
       const b = Nest.BOWL;
-      return c.goTo(44, () => c.jumpTo(b.x, b.y + 6, 0.6, 10, () => {
+      return c.goTo(b.enterX, () => c.jumpTo(b.x, b.y + 6, 0.6, 10, () => {
         c.dunk(rnd(5, 10));
         if (o.asleep()) Nest.after(0.2, () => wake.disturb(o, 0.8, c), o);
       }));
@@ -282,8 +283,6 @@
   };
 
   // 睡着被吵，包括被灯晃，攒烦，睡地毯，被拽下来和起床气。
-  const RUG = { crow: 27, fish: 37 };
-
   wake.dazzled = (c) => {
     const steps = [
       { d: 0.25, img: c.shutName, tick: shiver },
@@ -357,7 +356,7 @@
     });
   }
 
-  const sleepOnRug = (s) => s.goTo(RUG[s.name], () => lieDown(s, s === Nest.crow ? 1 : -1));
+  const sleepOnRug = (s) => s.goTo(P().rug[s.name], () => lieDown(s, s === Nest.crow ? 1 : -1));
   function lieDown(s, face) {
     s.face = face;
     seq(s, nod(s, true), ground, (w) => {
@@ -481,7 +480,8 @@
       ['squeeze', 2], ['preen', 2], ['chase', 2],
     ], 'togetherKind');
     if (what === 'stars') {
-      return m.gather(46, 36, (cOk, fOk) => {
+      const st = P().window.stars;
+      return m.gather(st.crow, st.fish, (cOk, fOk) => {
         c.face = f.face = -1;
         Nest.ambient.starSoon();
         const watch = { c: true, f: true };
@@ -517,7 +517,7 @@
     }
     if (what === 'bowl') {
       const b = Nest.BOWL;
-      return f.goTo(44, () => f.jumpTo(b.x, b.y + 6, 0.6, 10, () => {
+      return f.goTo(b.enterX, () => f.jumpTo(b.x, b.y + 6, 0.6, 10, () => {
         f.dunk(rnd(8, 12));
         Nest.after(0.8, () => { if (f.state === 'swim' && !c.inNest() && c.isFree()) m.rim(); }, c, f);
       }));

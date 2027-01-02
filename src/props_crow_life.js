@@ -2,9 +2,11 @@
 // 预览可指定 snackJar，afterMeal 和 searchNest。
 (() => {
   const { rnd, chance, clamp } = Nest;
+  const P = () => Nest.place;
+  const surf = () => P().surf;
   const seq = (...a) => Nest.acts.seq(...a);
   const {
-    SURF, SHELF_IDS, LID, items, mind, byId, cx, free, isLid, lidOf, jarOf,
+    SHELF_IDS, LID, items, mind, byId, cx, free, isLid, lidOf, jarOf,
     setOpen, still, save, crowHelpers,
   } = Nest.propsKit;
   const {
@@ -43,13 +45,13 @@
       openJar(q, p, (m) => {
         if (p.on !== 'desk') return backDown(m);
         m.face = 1;
-        onDesk(m, Math.max(SURF.desk.x0 + 6, Math.round(cx(p) - 9)), (u) => {
+        onDesk(m, Math.max(surf().desk.x0 + 6, Math.round(cx(p) - 9)), (u) => {
           if (p.on !== 'desk') return backDown(u);
           seq(u, [{ d: 0.3 }, peck, up, peck, up, peck, up, peck, { d: 0.6, img: null, dy: 0, kick: -1.4 }], deskPose, afterMeal);
         });
       });
     });
-    grab(c, p, (w) => (holdingProp(w, p) ? onDesk(w, clamp(Math.round(w.x), SURF.desk.x0 + 6, 62), eat) : backDown(w)));
+    grab(c, p, (w) => (holdingProp(w, p) ? onDesk(w, clamp(Math.round(w.x), surf().desk.x0 + 6, surf().desk.snackMaxX), eat) : backDown(w)));
     return true;
   }
 
@@ -97,7 +99,7 @@
 
   function crowFeed(c) {
     if (!c.canCarry()) return false;
-    const jar = byId('fishfood'), s = SURF.stand;
+    const jar = byId('fishfood'), s = surf().stand;
     if (jar.on !== 'stand') return false;
     c.claim(jar, lidOf(jar));
     onStand(c, s.x1 + 6, (w) => openJar(w, jar, (q) => {
@@ -188,7 +190,7 @@
           mind.insisted = 0; mind.lastCrowLayout = layoutKey(); save();
           lookAt = Nest.clock + rnd(60, 120);
           c.claim(...shelfItems());
-          onDesk(c, deskSpot(SURF.shelf.x0 + 10), (w) => seq(w, [
+          onDesk(c, deskSpot(surf().shelf.x0 + 10), (w) => seq(w, [
             { d: 1.2, dy: -1, on: (q) => Nest.fx.question(q.x + 3, q.y - 20) },
             { d: 0.3, dy: 0 },
           ], deskPose, arrange));

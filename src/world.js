@@ -1,6 +1,7 @@
 // 房间天色，按位置算明暗，屋里自己会动的小东西，还有小粒子。
 (() => {
   const { rnd, chance } = Nest;
+  const P = () => Nest.place;
 
   // 房间天色，窗帘和台灯开关，鱼缸和窝的位置。
   const TIME_FADE = 40;
@@ -18,27 +19,37 @@
     return 'night';
   }
 
-  const CURTAIN = { x0: 3, x1: 47, y0: 3, y1: 27 };
-  const LAMP_HIT = { x0: 52, x1: 67, y0: 16, y1: 35 };
-  const CABINET_HIT = { x0: 12, x1: 38, y0: 53, y1: 63 };
-  const HEART_HIT = { x0: 92, x1: 111, y0: 12, y1: 27 };
-  const inside = (r, x, y) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+  const inside = (r, x, y) => !!r && x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
 
-  Nest.BOWL = { x: 25, y: 39, r: 11 };
-  Nest.inBowl = (x, y) => (x - 25) ** 2 + (y - 39) ** 2 <= 10 ** 2 && y > 39 - 6;
+  Object.defineProperty(Nest, 'BOWL', { get: () => P().bowl, configurable: true });
+  Nest.inBowl = (x, y) => {
+    const b = P().bowl;
+    return !!b && (x - b.x) ** 2 + (y - b.y) ** 2 <= b.catchR ** 2 && y > b.y - b.catchTopOff;
+  };
 
-  // 窝的前沿每列要盖住的高度，用来遮住窝里两只的下半身。
-  const BASKET = [];
-  for (let x = 88; x < 116; x++) {
-    const e = ((x - 101.5) / 13.5) ** 2;
-    if (e > 1) continue;
-    let top = 54 + Math.round(e * 1.2);
-    const bot = 64 - Math.round(e * 1.5);
-    if (x >= 94 && x < 106) top = Math.min(top, 54);
-    BASKET.push([x, top, bot - top + 1]);
+  let basketSrc = null;
+  let basketCols = [];
+  function getBasket() {
+    const spec = P().nest?.basket || null;
+    if (spec === basketSrc) return basketCols;
+    basketSrc = spec;
+    basketCols = [];
+    if (!spec) return basketCols;
+    for (let x = spec.x0; x < spec.x1; x++) {
+      const e = ((x - spec.cx) / spec.rx) ** 2;
+      if (e > 1) continue;
+      let top = spec.top + Math.round(e * 1.2);
+      const bot = spec.bot - Math.round(e * 1.5);
+      if (x >= spec.flatX0 && x < spec.flatX1) top = Math.min(top, spec.top);
+      basketCols.push([x, top, bot - top + 1]);
+    }
+    return basketCols;
   }
 
-  Nest.inNestCatch = (x, yBefore, yNow) => x >= 90 && x <= 113 && yBefore < 57 && yNow >= 57;
+  Nest.inNestCatch = (x, yBefore, yNow) => {
+    const c = P().nest?.catch;
+    return !!c && x >= c.x0 && x <= c.x1 && yBefore < c.y && yNow >= c.y;
+  };
 
   const rooms = () => Nest.ROOMS || [{ id: 'home', prefix: 'room', thumb: 'scene_home', tip: '默认小屋。' }];
   const findRoom = (id) => rooms().find((r) => r.id === id) || rooms()[0];
@@ -145,20 +156,21 @@
   };
 
   room.click = (x, y) => {
-    if (inside(CURTAIN, x, y)) {
+    const pl = P();
+    if (inside(pl.window?.hit, x, y)) {
       room.setCurtain(room.curt === 'open' ? 'closed' : 'open', CLICK_FADE);
       return true;
     }
-    if (inside(LAMP_HIT, x, y)) {
+    if (inside(pl.lamp?.hit, x, y)) {
       room.setLamp(room.lamp === 'on' ? 'off' : 'on', CLICK_FADE);
       return true;
     }
-    if (inside(CABINET_HIT, x, y)) {
+    if (inside(pl.cabinet?.hit, x, y)) {
       room.setCabinet(!room.cabinet);
       Nest.onCabinetToggle?.(room.cabinet);
       return true;
     }
-    if (inside(HEART_HIT, x, y)) {
+    if (inside(pl.heart?.hit, x, y)) {
       Nest.onHeartClick?.();
       return true;
     }
@@ -236,16 +248,18 @@
 
   // 小木柜先按单一光影合成开合状态，再跟着房间渐变过渡明暗。
   function drawCabinetForLook(ctx, look, alpha) {
+    const cab = P().cabinet;
+    if (!cab) return;
     cabCtx.clearRect(0, 0, 22, 5);
     cabCtx.globalAlpha = 1;
-    cabCtx.drawImage(litSprite('cabinet_closed', CABINET_CLOSED_ART, 14, 54, look), 0, 0);
+    cabCtx.drawImage(litSprite('cabinet_closed', CABINET_CLOSED_ART, cab.x, cab.y, look), 0, 0);
     if (room.cabFade > 0) {
       cabCtx.globalAlpha = room.cabFade;
-      cabCtx.drawImage(litSprite('cabinet_open', CABINET_OPEN_ART, 14, 54, look), 0, 0);
+      cabCtx.drawImage(litSprite('cabinet_open', CABINET_OPEN_ART, cab.x, cab.y, look), 0, 0);
       cabCtx.globalAlpha = 1;
     }
     ctx.globalAlpha = alpha;
-    ctx.drawImage(cabBuf, 14, 54);
+    ctx.drawImage(cabBuf, cab.x, cab.y);
   }
 
   const roomLooks = () => {
@@ -269,18 +283,19 @@
       paintRoomLayer(ctx, cur);
     }
     const heartArt = HEART_ART[room.heartState];
+    const ht = P().heart;
     for (const [look, alpha] of roomLooks()) {
       drawCabinetForLook(ctx, look, alpha);
-      if (heartArt) {
+      if (heartArt && ht) {
         ctx.globalAlpha = alpha;
-        ctx.drawImage(litSprite(`heart_${room.heartState}`, heartArt, 96, 16, look), 96, 16);
+        ctx.drawImage(litSprite(`heart_${room.heartState}`, heartArt, ht.x, ht.y, look), ht.x, ht.y);
       }
     }
     ctx.globalAlpha = 1;
   };
 
   room.drawBasketFront = (ctx, bg) => {
-    for (const [x, y, h] of BASKET) ctx.drawImage(bg, x, y, 1, h, x, y, 1, h);
+    for (const [x, y, h] of getBasket()) ctx.drawImage(bg, x, y, 1, h, x, y, 1, h);
   };
 
   Nest.room = room;
@@ -290,11 +305,11 @@
     deep: [0.42, 0.45, 0.7], dawn: [0.62, 0.62, 0.8], morning: [1, 0.95, 0.93],
     day: [1.02, 0.99, 0.95], dusk: [1, 1, 1], night: [0.5, 0.54, 0.78],
   };
-  const LAMP_POS = { x: 59, y: 32 };
 
   function lightPx(rgb, x, y, time, curt, lamp) {
     let [r, g, b] = rgb;
-    const d = Math.hypot(x - LAMP_POS.x, y - LAMP_POS.y);
+    const lp = P().lamp?.pos;
+    const d = lp ? Math.hypot(x - lp.x, y - lp.y) : 999;
     if (lamp === 'on') {
       const k = Math.max(0, 1 - d / 60) ** 1.6 * 0.55;
       r = r * (1 + k * 0.62) + k * 6;
@@ -419,7 +434,8 @@
     if (x === 24 || x === 25 || y === 24 || y === 25) return false;
     const w = y < 22 ? 8 : Math.max(4, 8 - Math.floor((y - 22) / 6));
     if (x < 5 + w || x > 44 - w) return false;
-    return (x - 25) ** 2 + (y - 39) ** 2 > 11 * 11;
+    const b = P().bowl;
+    return !b || (x - b.x) ** 2 + (y - b.y) ** 2 > b.r * b.r;
   }
   const dot = (ctx, x, y, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); };
   const glassDot = (ctx, x, y, color) => { if (glassAt(Math.round(x), Math.round(y))) dot(ctx, x, y, color); };
@@ -453,22 +469,26 @@
   const bubbles = [];
   let bubbleWait = rnd(1, 3);
   function updateBowl(dt) {
+    const bub = P().bowl?.bubble;
+    if (!bub) { bubbles.length = 0; return; }
     bubbleWait -= dt;
     if (bubbleWait <= 0) {
       bubbleWait = rnd(2, 4);
       const n = 2 + Math.floor(Math.random() * 2);
-      for (let k = 0; k < n; k++) bubbles.push({ x: 20, y: 43 + k * 2, wob: rnd(0, 6) });
+      for (let k = 0; k < n; k++) bubbles.push({ x: bub.x, y: bub.y + k * 2, wob: rnd(0, 6) });
     }
     for (let i = bubbles.length - 1; i >= 0; i--) {
       const b = bubbles[i];
       b.y -= 6 * dt; b.wob += dt * 4;
-      if (b.y < 34) bubbles.splice(i, 1);
+      if (b.y < bub.top) bubbles.splice(i, 1);
     }
   }
   function drawBowl(ctx, bg) {
+    const weed = P().bowl?.weed;
+    if (!weed) return;
     const sway = Math.round(Math.sin(Nest.clock * 1.3));
     if (sway) {
-      for (const [x, y] of [[20, 43], [20, 44], [21, 45]]) {
+      for (const [x, y] of weed) {
         copy(ctx, bg, x - sway, y, x, y);
         copy(ctx, bg, x, y, x + sway, y);
       }
@@ -480,11 +500,13 @@
   const steam = [];
   let steamWait = 1;
   function updateSteam(dt) {
+    const cup = P().cup;
+    if (!cup) { steam.length = 0; return; }
     steamWait -= dt;
     const often = ['morning', 'dusk'].includes(room.time);
     if (steamWait <= 0) {
       steamWait = often ? rnd(0.8, 1.6) : rnd(2, 4);
-      steam.push({ x: 52, y: 38, age: 0, ph: rnd(0, 6) });
+      steam.push({ x: cup.x, y: cup.y, age: 0, ph: rnd(0, 6) });
     }
     for (let i = steam.length - 1; i >= 0; i--) {
       const s = steam[i];
@@ -605,9 +627,10 @@
     glint = Math.max(0, glint - dt);
   }
   function drawFrame(ctx) {
-    if (!glint || room.heartState === 'alert') return;
-    dot(ctx, 100, 18, '#FFFFFF');
-    if (glint > 0.15) for (const [x, y] of [[104, 15], [103, 16], [105, 16], [104, 17]]) dot(ctx, x, y, '#FFF6C8');
+    const gl = P().heart?.glint;
+    if (!gl || !glint || room.heartState === 'alert') return;
+    dot(ctx, gl[0][0], gl[0][1], '#FFFFFF');
+    if (glint > 0.15) for (let i = 1; i < gl.length; i++) dot(ctx, gl[i][0], gl[i][1], '#FFF6C8');
   }
 
   Nest.ambient = {

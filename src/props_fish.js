@@ -2,23 +2,26 @@
 // 预览可指定 toNest，bonk 和 comfort。
 (() => {
   const { rnd, chance, clamp } = Nest;
+  const P = () => Nest.place;
   const seq = (...a) => Nest.acts.seq(...a);
-  const { SURF, FLAKE, NEST_SPOT, items, byId, cx, lidOf, setOpen, push, save } = Nest.propsKit;
+  const { FLAKE, items, byId, cx, lidOf, setOpen, push, save } = Nest.propsKit;
 
   // 拱地上的东西，布盖子有时一路拱进窝里当小毯子。
   function fishPlay(f, p) {
     f.claim(p);
+    const np = P().nest;
     const toNest = p.id === 'berry_lid' && Nest.forced('toNest', () => chance(0.5));
-    const toward = toNest ? 100 : chance(0.3) ? (chance(0.5) ? 92 : 30) : cx(p) + (chance(0.5) ? 20 : -20);
+    const toward = toNest ? np.lidTargetX : chance(0.3) ? (chance(0.5) ? 92 : 30) : cx(p) + (chance(0.5) ? 20 : -20);
     const dir = Math.sign(toward - cx(p)) || 1;
     const n = 2 + Math.floor(Math.random() * 2);
     const round = (k) => {
       if (p.on !== 'floor') return f.idle();
-      if (toNest && cx(p) >= 84) {
+      if (toNest && cx(p) >= np.lidEnterX) {
         p.on = 'nest'; save();
+        const ns = np.propSpot;
         return f.intoNest(() => seq(f, [
           { d: 0.3 },
-          { d: 0.9, img: 'fish_happy', kick: 1.4, on: () => Nest.fx.heart(NEST_SPOT.x, NEST_SPOT.y - 10) },
+          { d: 0.9, img: 'fish_happy', kick: 1.4, on: () => Nest.fx.heart(ns.x, ns.y - 10) },
         ], { nest: true }, (w) => w.outOfNest()));
       }
       if (k >= (toNest ? 8 : n)) return seq(f, [{ d: 0.8, img: 'fish_happy' }], { floor: true }, (w) => w.idle());
@@ -37,7 +40,7 @@
 
   // 撞柜门把鱼食罐撞下来，顶开盖子啄着吃。
   function fishEat(f, tries = 0) {
-    const jar = byId('fishfood'), lid = lidOf(jar), s = SURF.stand;
+    const jar = byId('fishfood'), lid = lidOf(jar), s = P().surf.stand;
     f.claim(jar, lid);
     if (jar.on === 'stand') {
       const DX = -6, DY = -15;

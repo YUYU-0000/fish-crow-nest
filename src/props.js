@@ -1,34 +1,29 @@
 // 能拿起来挪的小物件，包含浆果罐，绿植，花生罐，鱼食罐和盖子。
 (() => {
   const { rnd, chance, clamp } = Nest;
+  const P = () => Nest.place;
   const ART = Nest.PROP_ART;
   const kit = {};
 
-  // 能放东西的台面高度和左右边界。
-  const SURF = {
-    shelf: { y: 31, x0: 69, x1: 89 },
-    desk: { y: 43, x0: 47, x1: 83 },
-    stand: { y: 49, x0: 11, x1: 39 },
-    floor: { y: 79, x0: 6, x1: 114 },
-  };
+  const surf = () => P().surf;
+  const nestSpot = () => P().nest.propSpot;
   const SHELF_IDS = ['berry', 'plant', 'nut'];
-  const HOME = { berry: ['shelf', 70], plant: ['shelf', 77], nut: ['shelf', 82], fishfood: ['stand', 35] };
   const LID = { berry: 'berry_lid', nut: 'nut_lid', fishfood: 'fishfood_lid' };
   const FLAKE = ['#E8A04A', '#F2C46A'];
-  const NEST_SPOT = { x: 95, y: 58 };
   const GRAV = 260;
   const SAVE_KEY = 'nest.props';
-  const DESK_Y = SURF.desk.y;
 
   const make = (id, on, x) => {
     const a = ART[id];
+    const sf = surf();
     return {
-      id, w: a.rows[0].length, h: a.rows.length, x, y: SURF[on] ? SURF[on].y : 0, on, open: false, vx: 0, vy: 0,
+      id, w: a.rows[0].length, h: a.rows.length, x, y: sf[on] ? sf[on].y : 0, on, open: false, vx: 0, vy: 0,
       slide: 0, hop: 0, lift: 0, by: null, ox: 0, ovx: 0, oy: 0, ovy: 0, ax: null, ay: null, avx: 0, avy: 0,
     };
   };
+  const home = P().propsHome;
   const items = [
-    ...Object.keys(HOME).map((id) => make(id, ...HOME[id])),
+    ...Object.keys(home).map((id) => make(id, ...home[id])),
     ...Object.values(LID).map((id) => make(id, 'jar', 0)),
   ];
   const byId = (id) => items.find((p) => p.id === id);
@@ -61,8 +56,9 @@
       const p = byId(q.id);
       if (!p) continue;
       if (q.on === 'jar' || q.on === 'nest') { p.on = q.on; continue; }
-      if (!SURF[q.on]) continue;
-      p.on = q.on; p.x = q.x; p.y = SURF[q.on].y;
+      const sf = surf();
+      if (!sf[q.on]) continue;
+      p.on = q.on; p.x = q.x; p.y = sf[q.on].y;
       if (LID[p.id]) setOpen(p, !!q.open);
     }
     // 盖子和罐子的开关状态对齐，避免读档后脱节。
@@ -78,16 +74,19 @@
   // 台面排布，叠住了往最近空位让一让，鱼缸架上顺手避开鱼缸玻璃中间。
   const on = (where) => items.filter((p) => p.on === where).sort((a, b) => a.x - b.x);
   const overlaps = (p, x, list) => list.some((q) => q !== p && x < q.x + q.w + 1 && q.x < x + p.w + 1);
-  const inBowlSpan = (p, where, x) => where === 'stand' && x + p.w > 17 && x < 34;
+  const inBowlSpan = (p, where, x) => {
+    const sp = P().bowl?.span;
+    return where === 'stand' && !!sp && x + p.w > sp.x0 && x < sp.x1;
+  };
   function fitX(p, where, x) {
-    const s = SURF[where], list = on(where).filter((q) => q !== p);
+    const s = surf()[where], list = on(where).filter((q) => q !== p);
     x = clamp(Math.round(x), s.x0, s.x1 - p.w);
     for (let d = 0; d <= s.x1 - s.x0; d++) {
       for (const t of [x - d, x + d]) {
         if (t >= s.x0 && t <= s.x1 - p.w && !inBowlSpan(p, where, t) && !overlaps(p, t, list)) return t;
       }
     }
-    return where === 'stand' ? (x < Nest.BOWL.x ? s.x0 : s.x1 - p.w) : x;
+    return where === 'stand' && P().bowl ? (x < P().bowl.x ? s.x0 : s.x1 - p.w) : x;
   }
 
   // 下落，落定和滑动。
@@ -102,16 +101,18 @@
   }
 
   function settle(p, where, y) {
+    const fl = surf().floor;
     p.vx = p.vy = 0;
     p.bonk = null;
     p.on = where; p.y = y;
-    p.x = where === 'floor' ? clamp(Math.round(p.x), SURF.floor.x0, SURF.floor.x1 - p.w) : fitX(p, where, p.x);
+    p.x = where === 'floor' ? clamp(Math.round(p.x), fl.x0, fl.x1 - p.w) : fitX(p, where, p.x);
     p.hop = 0.15;
     save();
     if (p.onLand) { const fn = p.onLand; p.onLand = null; fn(p); }
   }
 
   function fall(p, dt) {
+    const sf = surf();
     const y0 = p.y;
     p.vy += GRAV * dt; p.x += p.vx * dt; p.y += p.vy * dt;
     if (p.x < 4 || p.x + p.w > 116) { p.x = clamp(p.x, 4, 116 - p.w); p.vx = -p.vx * 0.5; }
@@ -132,11 +133,11 @@
       }
     }
     for (const where of ['shelf', 'desk', 'stand']) {
-      const s = SURF[where];
-      if (y0 <= s.y && p.y >= s.y && cx(p) >= s.x0 && cx(p) <= s.x1) return settle(p, where, s.y);
+      const s = sf[where];
+      if (s && y0 <= s.y && p.y >= s.y && cx(p) >= s.x0 && cx(p) <= s.x1) return settle(p, where, s.y);
     }
-    if (p.y < SURF.floor.y) return;
-    p.y = SURF.floor.y;
+    if (p.y < sf.floor.y) return;
+    p.y = sf.floor.y;
     if (p.vy > 50) {
       p.vy = -p.vy * 0.35; p.vx *= 0.5;
       if (p.id === 'plant') {
@@ -144,11 +145,11 @@
       }
       return;
     }
-    settle(p, 'floor', SURF.floor.y);
+    settle(p, 'floor', sf.floor.y);
   }
 
   function slide(p, dt) {
-    const s = SURF[p.on];
+    const s = surf()[p.on];
     p.x += p.slide * dt;
     p.slide *= Math.exp(-7 * dt);
     if (p.x < s.x0 || p.x + p.w > s.x1) { p.x = clamp(p.x, s.x0, s.x1 - p.w); p.slide = 0; }
@@ -203,7 +204,7 @@
       for (let k = 0; k < 4; k++) Nest.after(0.6 + k * 0.6, () => { if (inWater()) Nest.fx.bubble(f.x + f.face * 6, f.y - 6); }, f);
       Nest.after(2.8, rewardFish, f);
     } else if (f.isFree() && !Nest.life.sleepy(f)) {
-      f.goTo(44, () => f.jumpTo(B().x, B().y + 6, 0.5, 14, () => {
+      f.goTo(B().enterX, () => f.jumpTo(B().x, B().y + 6, 0.5, 14, () => {
         f.dunk(rnd(5, 8));
         Nest.after(2.0, rewardFish, f);
       }));
@@ -213,7 +214,7 @@
   const SHAKE_WAIT = 0.5, SWING = 6, SWING_SPEED = 60, SHAKE_CD = 0.22;
   function shake(p) {
     const isFish = p.id === 'fishfood';
-    const readyZone = isFish ? overBowl(cx(p), p.y - p.h) : p.y - p.h < SURF.floor.y - 6;
+    const readyZone = isFish ? overBowl(cx(p), p.y - p.h) : p.y - p.h < surf().floor.y - 6;
     if (Nest.clock - p.heldAt < SHAKE_WAIT || !readyZone) { p.swingFrom = cx(p); p.shakeDir = 0; return; }
     const dir = Math.sign(p.avx);
     if (Math.abs(p.avx) < SWING_SPEED || dir === p.shakeDir) return;
@@ -251,7 +252,7 @@
         if (!p.by || p.by.carrying !== p || !['walk', 'hop', 'jump', 'act'].includes(p.by.state)) drop(p);
         else { const b = beak(p.by); follow(p, b.x, b.y, dt); }
       } else if (p.slide) {
-        if (SURF[p.on]) slide(p, dt);
+        if (surf()[p.on]) slide(p, dt);
         else p.slide = 0;
       }
     }
@@ -260,8 +261,9 @@
   const looks = () => Nest.room.looks();
   function drawOne(ctx, p) {
     if (p.on === 'jar') return;
-    const x = p.on === 'nest' ? NEST_SPOT.x : Math.round(p.x + p.ox);
-    const y = p.on === 'nest' ? NEST_SPOT.y - p.h : Math.round(p.y + p.oy - p.h - (p.hop > 0.05 ? 1 : 0));
+    const ns = p.on === 'nest' ? nestSpot() : null;
+    const x = ns ? ns.x : Math.round(p.x + p.ox);
+    const y = ns ? ns.y - p.h : Math.round(p.y + p.oy - p.h - (p.hop > 0.05 ? 1 : 0));
     const key = p.open ? `${p.id}_open` : p.id;
     for (const [look, a] of looks()) {
       ctx.globalAlpha = a;
@@ -292,13 +294,16 @@
   api.handle = {
     hit(x, y) {
       grabbed = items.slice().reverse().find((p) => {
-        if (p.on === 'nest') return Math.abs(x - NEST_SPOT.x - 2) <= 3 && Math.abs(y - NEST_SPOT.y) <= 3;
+        if (p.on === 'nest') {
+          const ns = nestSpot();
+          return !!ns && Math.abs(x - ns.x - 2) <= 3 && Math.abs(y - ns.y) <= 3;
+        }
         const b = hitBox(p);
         return free(p) && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
       }) || null;
       return !!grabbed;
     },
-    center: () => (grabbed.on === 'nest' ? { x: NEST_SPOT.x + 2, y: NEST_SPOT.y } : { x: cx(grabbed), y: grabbed.y - grabbed.h / 2 }),
+    center: () => (grabbed.on === 'nest' ? { x: nestSpot().x + 2, y: nestSpot().y } : { x: cx(grabbed), y: grabbed.y - grabbed.h / 2 }),
     pickUp() {
       const p = grabbed;
       Object.assign(p, { on: 'held', hop: 0, slide: 0, bonk: null, onLand: null, parkedBy: null, heldAt: Nest.clock });
@@ -335,8 +340,13 @@
     }
   };
 
+  Object.defineProperties(kit, {
+    SURF: { get: () => P().surf, enumerable: true },
+    NEST_SPOT: { get: () => P().nest?.propSpot || null, enumerable: true },
+    DESK_Y: { get: () => P().surf.desk?.y, enumerable: true },
+  });
   Object.assign(kit, {
-    SURF, SHELF_IDS, LID, FLAKE, NEST_SPOT, DESK_Y, items, mind,
+    SHELF_IDS, LID, FLAKE, items, mind,
     byId, cx, free, isLid, lidOf, jarOf, setOpen, on, overlaps, fitX, push, release, drop, still, sprinkle, save,
   });
   Nest.propsKit = kit;
@@ -344,11 +354,11 @@
   api.decide = (c) => (c === Nest.fish ? api.fishDecide(c) : api.crowDecide(c));
   api.items = items;
   api.demo = {
-    move(id, where, x) { const p = byId(id); Object.assign(p, { on: where, x, y: SURF[where].y, slide: 0 }); },
+    move(id, where, x) { const p = byId(id); Object.assign(p, { on: where, x, y: surf()[where].y, slide: 0 }); },
     open(id, where) {
       const j = byId(id), l = lidOf(j);
       setOpen(j, true);
-      Object.assign(l, { on: where || 'desk', x: where === 'floor' ? 60 : 72, y: SURF[where || 'desk'].y });
+      Object.assign(l, { on: where || 'desk', x: where === 'floor' ? 60 : 72, y: surf()[where || 'desk'].y });
     },
     toNest(id) { byId(id).on = 'nest'; },
     sprinkle: (n) => sprinkle(B().x, B().y - B().r - 6, n || 3),
