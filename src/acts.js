@@ -401,12 +401,20 @@
     if (c !== Nest.crow) return false;
     const r = Math.random();
     if (r < 0.1) {
-      const ax = Nest.visitors?.avoidX?.(c);
-      if (ax !== null && ax !== undefined) c.goTo(ax, () => acts.preen(c));
-      else acts.preen(c);
+      if (Nest.visitors?.isBlockedX?.(c.x)) {
+        const ax = Nest.visitors.avoidX(c);
+        if (ax === null || ax === undefined) return false;
+        c.goTo(ax, () => (Nest.visitors?.isBlockedX?.(c.x) ? c.idle() : acts.preen(c)));
+      } else {
+        acts.preen(c);
+      }
       return true;
     }
-    if (r < 0.16 && hasPlace('window') && Nest.room.curt === 'open') { acts.lookOut(c); return true; }
+    if (r < 0.16 && hasPlace('window') && Nest.room.curt === 'open') {
+      if (Nest.visitors?.isBlockedX?.(P().window.lookX)) return false;
+      acts.lookOut(c);
+      return true;
+    }
     return false;
   };
 
@@ -695,10 +703,13 @@
     if (near && !meet.wasNear && Nest.clock > meet.coolUntil && Math.random() < MEET_CHANCE) {
       meet.coolUntil = Nest.clock + rnd(...COOL);
       const s = c.x < f.x ? 1 : -1;
-      let m = clamp((c.x + f.x) / 2, Math.max(30, Math.max(c.xMin, f.xMin) + 10), 95);
-      const vz = Nest.visitors?.stayZone?.();
-      if (vz && m + 10 >= vz[0] && m - 10 <= vz[1]) {
-        m = clamp(vz[0] - 12, Math.max(30, Math.max(c.xMin, f.xMin) + 10), 95);
+      const minM = Math.max(30, Math.max(c.xMin, f.xMin) + 10);
+      let m = clamp((c.x + f.x) / 2, minM, 95);
+      if (Nest.visitors?.isBlockedRange?.(m - 10, m + 10)) {
+        const vz = Nest.visitors.stayZone();
+        const cand = vz ? vz[0] - 12 : m;
+        if (cand < minM || Nest.visitors.isBlockedRange(cand - 10, cand + 10)) return;
+        m = cand;
       }
       const pool = [
         ...Object.keys(scenes).map((name) => [() => scenes[name](m, s), 1]),

@@ -285,28 +285,25 @@
   function standXFor(c) {
     const rx = item.x + 29;
     const lx = item.x - 9;
-    const vz = Nest.visitors?.stayZone?.();
-    const blocked = (x) => !!vz && x >= vz[0] && x <= vz[1];
+    const hasVis = !!Nest.visitors?.stayZone?.();
+    const blocked = (x) => hasVis && !!Nest.visitors?.isBlockedX?.(x);
     const okR = rx >= c.xMin && rx <= c.xMax && !blocked(rx);
     const okL = lx >= c.xMin && lx <= c.xMax && !blocked(lx);
     if (okR && okL) return Math.abs(c.x - lx) < Math.abs(c.x - rx) ? lx : rx;
     if (okR) return rx;
     if (okL) return lx;
-    const rawR = rx >= c.xMin && rx <= c.xMax;
-    const rawL = lx >= c.xMin && lx <= c.xMax;
-    if (rawR && rawL) return Math.abs(c.x - lx) < Math.abs(c.x - rx) ? lx : rx;
-    if (rawR) return rx;
-    if (rawL) return lx;
+    if (hasVis) return null;
     return clamp(rx, c.xMin, c.xMax);
   }
 
   function startListen(c) {
     if (!canListen(c) || listeners.size > 0) return false;
-    listenCoolUntil = Nest.clock + rnd(65, 120);
     const tx = standXFor(c);
+    if (tx === null) return false;
+    listenCoolUntil = Nest.clock + rnd(65, 120);
     c.claim(item);
     c.goTo(tx, () => {
-      if (!isAvailable() || c.carrying || c.inBed() || Nest.life.sleepy(c) || c.dozy() || Nest.feed?.isHungry?.(c)) {
+      if (!isAvailable() || c.carrying || c.inBed() || Nest.life.sleepy(c) || c.dozy() || Nest.feed?.isHungry?.(c) || Nest.visitors?.isBlockedX?.(c.x)) {
         return c.idle();
       }
       c.face = (item.x + 10) >= c.x ? 1 : -1;

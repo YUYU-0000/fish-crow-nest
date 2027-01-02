@@ -1801,26 +1801,60 @@
 
   window.addEventListener('beforeunload', onRoomLeave);
 
-  function stayZone() {
-    if (!hasBoxes() || phase !== 'stay' || !stay) return null;
+  function stayZones() {
+    if (!hasBoxes() || phase !== 'stay' || !stay) return [];
     const w = vcfgOf(stay.id)?.staySize?.w || 16;
     const cx = stay.x + w / 2;
-    return [cx - 16, cx + 16];
+    return [[cx - 16, cx + 16]];
+  }
+
+  function stayZone() {
+    const zs = stayZones();
+    if (!zs.length) return null;
+    let lo = zs[0][0], hi = zs[0][1];
+    for (let i = 1; i < zs.length; i++) {
+      if (zs[i][0] < lo) lo = zs[i][0];
+      if (zs[i][1] > hi) hi = zs[i][1];
+    }
+    return [lo, hi];
+  }
+
+  function isBlockedX(x) {
+    const zs = stayZones();
+    for (const [a, b] of zs) {
+      if (x >= a && x <= b) return true;
+    }
+    return false;
+  }
+
+  function isBlockedRange(x0, x1) {
+    const zs = stayZones();
+    for (const [a, b] of zs) {
+      if (x1 >= a && x0 <= b) return true;
+    }
+    return false;
   }
 
   function avoidX(c, probeX = c?.x) {
     if (!c || c.inNest() || c.y < c.floor - 2) return null;
-    const vz = stayZone();
-    if (!vz || probeX < vz[0] || probeX > vz[1]) return null;
+    const zs = stayZones();
+    if (!zs.length || !isBlockedX(probeX)) return null;
     const pad = c === Nest.fish ? 9 : 4;
-    const left = Math.round(vz[0] - pad);
-    const right = Math.round(vz[1] + pad);
-    const okL = left >= c.xMin && left <= c.xMax;
-    const okR = right >= c.xMin && right <= c.xMax;
-    if (okL && okR) return Math.abs(probeX - left) <= Math.abs(probeX - right) ? left : right;
-    if (okL) return left;
-    if (okR) return right;
-    return clamp(probeX < (vz[0] + vz[1]) / 2 ? c.xMin : c.xMax, c.xMin, c.xMax);
+    const cands = [];
+    for (const [a, b] of zs) {
+      cands.push(Math.round(a - pad), Math.round(b + pad));
+    }
+    const vz = stayZone();
+    cands.push(Math.round(vz[0] - pad), Math.round(vz[1] + pad));
+    const valid = cands.filter((x) => x >= c.xMin && x <= c.xMax && !isBlockedX(x));
+    if (valid.length) {
+      valid.sort((a, b) => Math.abs(a - probeX) - Math.abs(b - probeX));
+      return valid[0];
+    }
+    for (let x = Math.round(c.xMin); x <= Math.round(c.xMax); x += 2) {
+      if (!isBlockedX(x)) return x;
+    }
+    return null;
   }
 
   function holdsCreature(c) {
@@ -1851,6 +1885,7 @@
     clickFront,
     click,
     hitFloat: (x, y) => hitBox(floatHitBox(), x, y),
+    hitEgg: (x, y) => hitBox(eggHitBox(), x, y),
     hidesGramo,
     isHotspot,
     boxTipAt,
@@ -1858,7 +1893,10 @@
     isPrepping: () => phase === 'prep',
     isPresent: () => hasBoxes() && (active !== null || phase !== 'idle'),
     holdsCreature,
+    stayZones,
     stayZone,
+    isBlockedX,
+    isBlockedRange,
     avoidX,
     requestBedtimeLeave,
     onRoomLeave,

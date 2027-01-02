@@ -113,11 +113,12 @@
       if (!Nest.life.decide(this)) this.wander();
     }
     wander() {
-      const vz = Nest.visitors?.stayZone?.();
-      const bad = (x) => Math.abs(x - this.x) < 15 || (vz && x >= vz[0] && x <= vz[1]);
+      const hasVis = !!Nest.visitors?.stayZone?.();
+      const blocked = (x) => hasVis && !!Nest.visitors?.isBlockedX?.(x);
+      const bad = (x) => Math.abs(x - this.x) < 15 || blocked(x);
       let tx = rnd(this.xMin, this.xMax);
       for (let i = 0; i < 10 && bad(tx); i++) tx = rnd(this.xMin, this.xMax);
-      if (vz && tx >= vz[0] && tx <= vz[1]) {
+      if (blocked(tx)) {
         const ax = Nest.visitors?.avoidX?.(this, tx);
         if (ax !== null && ax !== undefined) tx = ax;
       }

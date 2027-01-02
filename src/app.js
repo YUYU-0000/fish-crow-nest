@@ -23,7 +23,7 @@
     hand.x = x; hand.y = y;
     hand.inRoom = true;
     hand.movedAt = Nest.clock;
-    if (Nest.visitors?.hitFloat?.(x, y)) { hand.press = { x, y }; return false; }
+    if (Nest.visitors?.hitFloat?.(x, y) || Nest.visitors?.hitEgg?.(x, y)) { hand.press = { x, y }; return false; }
     const dist = (h) => { const c = h.center(); return Math.hypot(c.x - x, c.y - y); };
     const hits = [
       Nest.shineActs.handle,
