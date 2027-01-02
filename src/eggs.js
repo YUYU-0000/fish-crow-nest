@@ -30,17 +30,6 @@
     '....o....',
     '.........',
   ];
-  const NEWYEAR_ICON = [
-    '....o....',
-    '.o..S..o.',
-    '..oSFSo..',
-    '..SFFFS..',
-    'oSFFSFFSo',
-    '..SFFFS..',
-    '..oSFSo..',
-    '.o..S..o.',
-    '....o....',
-  ];
   const BIG_Q = [
     '.xxx.',
     'x...x',
@@ -86,7 +75,7 @@
       desc: '第一朵太响，她往我身后躲。\n最后一朵是爱心。',
       dur: NY_DUR,
       crop: { x: 9, y: 8, w: 54, h: 70 },
-      icon: NEWYEAR_ICON,
+      iconImg: 'ui_egg_newyear',
       matchAuto: (d) => d.getMonth() === 11 && d.getDate() === 31 && d.getHours() === 0,
     },
   ];
@@ -374,8 +363,11 @@
 
     if (eIcon) {
       const ig = eIcon.getContext('2d');
+      ig.imageSmoothingEnabled = false;
       ig.clearRect(0, 0, eIcon.width, eIcon.height);
-      Nest.drawRows(ig, unlocked ? egg.icon : LOCKED_ICON, ICON_PAL, 0, 0);
+      const im = unlocked && egg.iconImg ? Nest.img[egg.iconImg] : null;
+      if (im) ig.drawImage(im, 0, 0);
+      else Nest.drawRows(ig, LOCKED_ICON, ICON_PAL, 0, 0);
     }
     if (unlocked) {
       if (!albumRunner || albumRunner.id !== egg.id) albumRunner = makeRunner(egg.id, true);

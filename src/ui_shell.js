@@ -66,20 +66,6 @@
       ],
       pal: { o: '#2a1a10', F: '#f6e7d2' },
     },
-    bWardrobe: {
-      rows: [
-        '.........',
-        '.ooo.ooo.',
-        'oFFoSoFFo',
-        'oFFFFFFFo',
-        'ooFFFFFoo',
-        '.oFFFFFo.',
-        '.oSSSSSo.',
-        '.ooooooo.',
-        '.........',
-      ],
-      pal: { o: '#2a1a10', F: '#f6e7d2', S: '#ffcf4a' },
-    },
     bHealth: {
       rows: [
         '.........',
@@ -326,12 +312,15 @@
       const ghost = document.createElement('div');
       ghost.className = 'barGhost';
       const srcCv = st.btn.querySelector('canvas');
+      const srcImg = st.btn.querySelector('img');
       if (srcCv) {
         const cv = document.createElement('canvas');
         cv.width = srcCv.width;
         cv.height = srcCv.height;
         cv.getContext('2d').drawImage(srcCv, 0, 0);
         ghost.appendChild(cv);
+      } else if (srcImg) {
+        ghost.appendChild(srcImg.cloneNode(true));
       }
       const gy = Nest.clamp(st.cy - st.shellTop - st.grabOffY, st.minTop, st.maxTop);
       ghost.style.left = `${Math.round(st.slotLeft)}px`;
@@ -656,7 +645,7 @@
     bNet: '看看梯子稳不稳，连在哪边，断网防漏也归这管。',
     bLog: '记小毛病的本子，空的就说明一切安稳。',
     bBot: 'Discord 那边的开关，主动追问和频道权限都在这。',
-    bWardrobe: '给两只换帽子的衣柜。左边这些图标按住能自己调顺序。',
+    bWardrobe: '物品图鉴。',
     bHealth: '看两只饿不饿，困不困，晃屋里罐子就能喂。',
     bEgg: '节日的彩蛋都收在这，没到日子也能先翻。',
     bManage: '置顶，开机自启，查更新和关掉小窝都在这。',
@@ -676,6 +665,7 @@
     closePanels,
     toggleHome,
     registerTips,
+    bindTip,
     refreshTip,
     clearCustomTip,
     bindHoverTip,

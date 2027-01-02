@@ -14,7 +14,7 @@
         <div id="barTop">
           <button id="bNet" class="barBtn"><canvas width="9" height="9"></canvas></button>
           <button id="bBot" class="barBtn"><canvas width="9" height="9"></canvas></button>
-          <button id="bWardrobe" class="barBtn"><canvas width="9" height="9"></canvas></button>
+          <button id="bWardrobe" class="barBtn"><img src="assets/ui_wardrobe.png" alt="" draggable="false"></button>
           <button id="bHealth" class="barBtn"><canvas width="9" height="9"></canvas></button>
           <button id="bEgg" class="barBtn"><canvas width="9" height="9"></canvas></button>
           <button id="bLog" class="barBtn"><canvas width="9" height="9"></canvas></button>
@@ -27,8 +27,8 @@
       <canvas id="room" width="120" height="90"></canvas>
       <div id="wardrobe" class="panel" hidden>
         <div id="wHeadRow" class="cfgRow">
-          <span id="wTitle" class="botStatus">衣柜</span>
-          <span id="wState" class="bpTag dim">都没戴</span>
+          <span id="wTitle" class="botStatus">物品图鉴</span>
+          <div id="wTabs" class="wTabs"></div>
         </div>
         <div class="wBody">
           <div id="wStageBox" class="wStageBox">
@@ -319,12 +319,14 @@
   <script src="src/props_fish.js"></script>
   <script src="src/trinkets.js"></script>
   <script src="src/feed.js"></script>
+  <script src="src/gramo.js"></script>
   <script src="src/acts_more.js"></script>
   <script src="src/hat_acts.js"></script>
   <script src="src/ui_shell.js"></script>
   <script src="src/ui_net.js"></script>
   <script src="src/ui_bot.js"></script>
   <script src="src/ui_manage.js"></script>
+  <script src="src/ui_wardrobe_shows.js"></script>
   <script src="src/ui_wardrobe_stage.js"></script>
   <script src="src/ui_wardrobe.js"></script>
   <script src="src/ui_health.js"></script>

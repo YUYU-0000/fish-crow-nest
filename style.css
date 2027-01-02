@@ -102,7 +102,7 @@ html, body {
   box-shadow: inset 1px 1px 0 #3e2619;
   border-color: var(--line);
 }
-.barBtn.dragSlot canvas { opacity: 0.2; }
+.barBtn.dragSlot canvas, .barBtn.dragSlot img { opacity: 0.2; }
 .barGhost {
   position: absolute;
   z-index: 45;
@@ -119,20 +119,24 @@ html, body {
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
   pointer-events: none;
 }
-.barGhost canvas {
+.barGhost canvas, .barGhost img {
+  display: block;
   width: 18px;
   height: 18px;
   image-rendering: pixelated;
+  pointer-events: none;
 }
 .barBtn.alert {
   background: var(--red);
   box-shadow: inset 1px 1px 0 var(--red-hi);
 }
 .barBtn.alert:hover { background: var(--red-hi); }
-.barBtn canvas {
+.barBtn canvas, .barBtn img {
+  display: block;
   width: 18px;
   height: 18px;
   image-rendering: pixelated;
+  pointer-events: none;
 }
 .barFold canvas {
   width: 10px;
@@ -470,6 +474,41 @@ html, body {
 #wardrobe {
   min-height: 0;
 }
+#wardrobe #wHeadRow {
+  height: 28px;
+  padding: 0 3px 0 6px;
+}
+.wTabs {
+  display: flex;
+  gap: 3px;
+}
+.wTabs .wTab {
+  width: 22px;
+  height: 22px !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  background: var(--wood);
+  border: 2px solid var(--line);
+  box-shadow: inset 1px 1px 0 var(--hi);
+}
+.wTabs .wTab:hover {
+  background: var(--hi);
+}
+.wTabs .wTab img {
+  display: block;
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+  pointer-events: none;
+  flex: 0 0 18px;
+}
+.wTabs .wTab.on {
+  border-color: var(--gold);
+  background: var(--hi);
+  box-shadow: inset 1px 1px 0 #9f7932;
+}
 #wardrobe.dropReady #wRight {
   outline: 1px solid var(--gold);
   outline-offset: 1px;
@@ -523,9 +562,15 @@ html, body {
   background: var(--wood);
   border: 2px solid var(--line);
   box-shadow: inset 1px 1px 0 var(--hi);
-  cursor: grab;
+  cursor: pointer;
 }
+.wSlot.hat { cursor: grab; }
 .wSlot:hover { background: var(--hi); }
+.wSlot.placed {
+  background: var(--hi);
+  border-color: var(--gold);
+  box-shadow: inset 1px 1px 0 #9f7932;
+}
 .wSlot.worn {
   box-shadow: inset 1px 1px 0 var(--gold), inset -1px -1px 0 var(--gold);
 }

@@ -30,6 +30,7 @@
       ...(Nest.feed?.handle ? [Nest.feed.handle] : []),
       ...[...Nest.creatures].reverse(),
       Nest.props.handle,
+      ...(Nest.gramo?.handle ? [Nest.gramo.handle] : []),
     ].filter((h) => h.hit(x, y));
     const who = hits.reduce((best, h) => (!best || dist(h) < dist(best) ? h : best), null);
     if (!who) { hand.press = { x, y }; return false; }
@@ -207,6 +208,7 @@
     Nest.alert.update(dt);
     Nest.shineActs.update(dt);
     Nest.props.update(dt);
+    Nest.gramo?.update?.(dt);
     Nest.trinkets?.update?.(dt);
     Nest.feed?.update?.(dt);
     Nest.runTimers();
@@ -254,7 +256,9 @@
     Nest.drawNestProps(ctx);
     if (nest.length || Nest.blanket) Nest.room.drawBasketFront(ctx, bg);
     for (const c of ground) c.drawShadow(ctx);
+    Nest.gramo?.drawShadow?.(ctx);
     const layers = ground.map((c) => ({ y: creatureDepth(c), draw: () => { c.draw(ctx); drawCarried(ctx, c); } }));
+    Nest.gramo?.collectLayers?.(layers, ctx);
     if (letterActive) layers.push({ y: 72.5, draw: () => Nest.updateLetter.draw(ctx) });
     const shineY = Nest.shineActs.floorY?.();
     if (shineY !== null && shineY !== undefined) layers.push({ y: shineY, draw: () => Nest.shineActs.draw(ctx, 'floor') });
@@ -274,6 +278,7 @@
       drawCarried(ctx, c);
     }
     Nest.props.draw(ctx, 'front');
+    Nest.gramo?.drawFront?.(ctx);
     Nest.shineActs.draw(ctx, 'front');
     Nest.trinkets?.drawFront?.(ctx);
     Nest.feed?.draw?.(ctx, 'front');

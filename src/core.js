@@ -13,6 +13,7 @@ window.Nest = {};
     'crow_drowsy', 'crow_tuck', 'crow_walk_drowsy', 'fish_drowsy', 'fish_cry', 'fish_cry_back', 'fish_hungry', 'fish_wilt',
     'crow_hop', 'crow_hop_drowsy', 'fish_hop', 'fish_hop_drowsy',
     'crow_snub', 'berry_one',
+    'gramophone', 'curio_gramo', 'fx_note', 'fx_dust', 'fx_star_pale', 'fx_star_gold', 'ui_egg_newyear',
   ];
   for (const t of TIMES) {
     for (const c of ['open', 'closed']) {

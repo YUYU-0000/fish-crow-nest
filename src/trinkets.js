@@ -202,7 +202,7 @@
   });
 
   Nest.trinkets = {
-    FLOOR_Y, items, handle, update, take, release, drop, returnToNest, tidy, pickForGift, drawOne,
+    ART, FLOOR_Y, items, handle, update, take, release, drop, returnToNest, tidy, pickForGift, drawOne,
     getActive: () => active,
     setActive: (tr) => { active = tr; },
     floorItems: () => items.filter((tr) => tr.state === 'floor' || tr.state === 'waiting'),

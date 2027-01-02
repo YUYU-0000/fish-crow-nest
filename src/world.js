@@ -284,6 +284,60 @@
 
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const spriteCache = new Map();
+  const imgDataCache = new WeakMap();
+
+  function readImgPixels(im) {
+    let rec = imgDataCache.get(im);
+    if (rec) return rec;
+    const w = im.width, h = im.height;
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const c = cv.getContext('2d');
+    c.drawImage(im, 0, 0);
+    rec = { w, h, data: c.getImageData(0, 0, w, h).data };
+    imgDataCache.set(im, rec);
+    return rec;
+  }
+
+  function litImage(id, im, x0, y0, look) {
+    const key = `im|${id}|${x0}|${y0}|${look}`;
+    let cv = spriteCache.get(key);
+    if (cv) return cv;
+    if (spriteCache.size > 400) spriteCache.clear();
+    const [time, curt, lamp] = look.split('_');
+    const src = readImgPixels(im);
+    cv = document.createElement('canvas');
+    cv.width = src.w; cv.height = src.h;
+    const c = cv.getContext('2d'), out = c.createImageData(src.w, src.h);
+    const sd = src.data, od = out.data;
+    for (let y = 0; y < src.h; y++) {
+      for (let x = 0; x < src.w; x++) {
+        const i = (y * src.w + x) * 4;
+        if (!sd[i + 3]) continue;
+        const [r, g, b] = lightPx([sd[i], sd[i + 1], sd[i + 2]], x0 + x, y0 + y, time, curt, lamp);
+        od[i] = r; od[i + 1] = g; od[i + 2] = b; od[i + 3] = sd[i + 3];
+      }
+    }
+    c.putImageData(out, 0, 0);
+    spriteCache.set(key, cv);
+    return cv;
+  }
+
+  function drawLitImage(ctx, id, im, x0, y0, alpha = 1) {
+    if (!im || alpha <= 0.01) return;
+    const rx = Math.round(x0), ry = Math.round(y0);
+    const prev = ctx.globalAlpha;
+    if (alpha >= 0.99 || room.fade >= 1 || !room.prev) {
+      for (const [look, a] of roomLooks()) {
+        ctx.globalAlpha = prev * alpha * a;
+        ctx.drawImage(litImage(id, im, rx, ry, look), rx, ry);
+      }
+    } else {
+      ctx.globalAlpha = prev * alpha;
+      ctx.drawImage(litImage(id, im, rx, ry, `${room.time}_${room.curt}_${room.lamp}`), rx, ry);
+    }
+    ctx.globalAlpha = prev;
+  }
 
   function litSprite(id, art, x0, y0, look) {
     const key = `${id}|${x0}|${y0}|${look}`;
@@ -310,7 +364,7 @@
     return cv;
   }
 
-  Nest.light = { lightPx, sprite: litSprite };
+  Nest.light = { lightPx, sprite: litSprite, image: litImage, drawImage: drawLitImage };
 
   // 屋里自己会动的小东西，包括阳光灰，鱼缸泡泡，热气，窗外云鸟流星，窗帘和相框。
   const isNight = () => ['night', 'deep', 'dawn'].includes(room.time);
@@ -563,6 +617,15 @@
   }
   function drawFx(ctx) {
     for (const p of fxList) {
+      if (p.img) {
+        const im = Nest.img[p.img];
+        if (!im) continue;
+        const r = p.age / p.life;
+        ctx.globalAlpha = p.fade === false ? 1 : Math.max(0, r > 0.5 ? (1 - r) / 0.5 : 1);
+        ctx.drawImage(im, Math.round(p.x), Math.round(p.y));
+        ctx.globalAlpha = 1;
+        continue;
+      }
       if (p.art) {
         const a = FX_ART[p.art];
         if (!a) continue;

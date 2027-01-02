@@ -1,14 +1,14 @@
-// 衣柜格子翻页与跨舞台小屋的拖拽戴摘帽交互。
 (() => {
-  const { clamp } = Nest;
+  const { clamp, drawRows } = Nest;
   const ui = Nest.ui;
   const stage = Nest.wardrobeStage;
+  const shows = Nest.wardrobeShows;
   const $ = (id) => document.getElementById(id);
 
   const bWardrobe = $('bWardrobe');
   const panel = $('wardrobe');
   const wTitle = $('wTitle');
-  const wState = $('wState');
+  const wTabs = $('wTabs');
   const stageBox = $('wStageBox');
   const wRight = $('wRight');
   const wGrid = $('wGrid');
@@ -22,65 +22,155 @@
 
   const PER_PAGE = 6;
   const GRAB_MOVE = 4;
-  let page = 0;
+  let curTab = 'hat';
+  const pageByTab = { hat: 0, sound: 0, food: 0, find: 0 };
   let drag = null;
   let pendingGrab = null;
 
   function updateHeader() {
-    wTitle.textContent = drag && drag.from !== 'slot' ? '松手收回衣柜' : '衣柜';
-    const ch = Nest.hats.get(Nest.crow);
-    const fh = Nest.hats.get(Nest.fish);
-    if (ch && fh) ui.setTag(wState, '两只都戴着', '');
-    else if (ch) ui.setTag(wState, '乌鸦戴着', '');
-    else if (fh) ui.setTag(wState, '小鱼戴着', '');
-    else ui.setTag(wState, '都没戴', 'dim');
+    wTitle.textContent = drag && drag.from !== 'slot' ? '松手收回' : '物品图鉴';
+  }
+
+  function integerScale(w, h) {
+    return clamp(Math.floor(22 / Math.max(w, h)), 3, 6);
+  }
+
+  function makeIconCanvas(item) {
+    let w = 0, h = 0;
+    const cv = document.createElement('canvas');
+    if (item.iconType === 'img') {
+      const im = Nest.img[item.iconKey];
+      if (!im) return null;
+      w = im.width;
+      h = im.height;
+      cv.width = w;
+      cv.height = h;
+      const g = cv.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.drawImage(im, 0, 0);
+    } else {
+      const art = item.iconType === 'prop' ? Nest.PROP_ART?.[item.iconKey] : Nest.trinkets?.ART?.[item.iconKey];
+      if (!art) return null;
+      w = art.rows[0].length;
+      h = art.rows.length;
+      cv.width = w;
+      cv.height = h;
+      drawRows(cv.getContext('2d'), art.rows, art.pal, 0, 0);
+    }
+    const sc = integerScale(w, h);
+    cv.style.width = `${w * sc}px`;
+    cv.style.height = `${h * sc}px`;
+    return cv;
+  }
+
+  function renderTabs() {
+    if (!wTabs) return;
+    if (!wTabs.children.length) {
+      for (const tab of shows.TABS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'wTab';
+        btn.dataset.tab = tab.id;
+        const img = document.createElement('img');
+        img.src = `assets/tab_${tab.id}.png`;
+        img.alt = '';
+        img.draggable = false;
+        btn.appendChild(img);
+        ui.bindTip(btn, tab.tip);
+        btn.onclick = () => {
+          if (curTab === tab.id) return;
+          curTab = tab.id;
+          renderAll();
+          ui.refreshTip();
+        };
+        wTabs.appendChild(btn);
+      }
+    }
+    for (const btn of wTabs.children) {
+      btn.classList.toggle('on', btn.dataset.tab === curTab);
+    }
+  }
+
+  function onItemClick(item, cell) {
+    if (item.id === 'gramo') {
+      const wasPlaced = Nest.gramo.isPlaced();
+      const nowPlaced = Nest.gramo.setPlaced(!wasPlaced);
+      cell.classList.toggle('placed', nowPlaced);
+      if (!wasPlaced && nowPlaced) {
+        stage.playShow('gramo');
+      } else if (!nowPlaced && stage.currentShow() === 'gramo') {
+        stage.stopShow(false);
+      }
+      stage.draw();
+      return;
+    }
+    stage.playShow(item.id);
+    stage.draw();
   }
 
   function renderGrid() {
-    const all = Nest.HAT_LIST || [];
+    const isHat = curTab === 'hat';
+    const all = isHat ? (Nest.HAT_LIST || []) : shows.tabItems(curTab);
     const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
-    page = clamp(page, 0, pages - 1);
+    const page = clamp(pageByTab[curTab] || 0, 0, pages - 1);
+    pageByTab[curTab] = page;
     wPage.textContent = `${page + 1}/${pages}`;
     wPrev.disabled = page === 0;
     wNext.disabled = page >= pages - 1;
     if (wPager) wPager.hidden = pages <= 1;
 
     const slice = all.slice(page * PER_PAGE, (page + 1) * PER_PAGE);
-    const wornSet = new Set([Nest.hats.get(Nest.crow), Nest.hats.get(Nest.fish)].filter(Boolean));
+    const wornSet = isHat ? new Set([Nest.hats.get(Nest.crow), Nest.hats.get(Nest.fish)].filter(Boolean)) : null;
     wGrid.innerHTML = '';
 
     for (let i = 0; i < PER_PAGE; i++) {
-      const hat = slice[i];
+      const entry = slice[i];
       const cell = document.createElement('button');
       cell.type = 'button';
-      if (!hat) {
+      if (!entry) {
         cell.className = 'wSlot empty';
         cell.disabled = true;
         wGrid.appendChild(cell);
         continue;
       }
-      cell.className = 'wSlot' + (wornSet.has(hat.id) ? ' worn' : '');
-      cell.dataset.hat = hat.id;
-      const ic = Nest.hats.sprite(hat.id, 'ui');
-      if (ic) {
-        const cv = document.createElement('canvas');
-        cv.width = ic.width;
-        cv.height = ic.height;
-        cv.style.width = `${ic.width * 3}px`;
-        cv.style.height = `${ic.height * 3}px`;
-        cv.getContext('2d').drawImage(ic, 0, 0);
-        cell.appendChild(cv);
+
+      if (isHat) {
+        cell.className = 'wSlot hat' + (wornSet.has(entry.id) ? ' worn' : '');
+        cell.dataset.hat = entry.id;
+        const ic = Nest.hats.sprite(entry.id, 'ui');
+        if (ic) {
+          const cv = document.createElement('canvas');
+          cv.width = ic.width;
+          cv.height = ic.height;
+          cv.style.width = `${ic.width * 3}px`;
+          cv.style.height = `${ic.height * 3}px`;
+          cv.getContext('2d').drawImage(ic, 0, 0);
+          cell.appendChild(cv);
+        }
+        ui.bindTip(cell, `${entry.name}，拖到头顶戴上，拖回格子摘下。`);
+        cell.addEventListener('pointerdown', (ev) => {
+          if (ev.button !== 0 || drag || pendingGrab) return;
+          ev.preventDefault();
+          startDrag(ev, entry.id, 'slot');
+        });
+      } else {
+        const placed = entry.id === 'gramo' && Nest.gramo.isPlaced();
+        cell.className = 'wSlot' + (placed ? ' placed' : '');
+        cell.dataset.item = entry.id;
+        const cv = makeIconCanvas(entry);
+        if (cv) cell.appendChild(cv);
+        ui.bindTip(cell, `${entry.name}，${entry.desc}`);
+        cell.onclick = () => onItemClick(entry, cell);
       }
-      ui.bindHoverTip(cell, `${hat.name}，拖到头顶上方松手就戴上，摘的时候抓帽子拖回格子。`);
-      cell.addEventListener('pointerdown', (ev) => {
-        if (ev.button !== 0 || drag || pendingGrab) return;
-        ev.preventDefault();
-        startDrag(ev, hat.id, 'slot');
-      });
       wGrid.appendChild(cell);
     }
     updateHeader();
     stage.draw();
+  }
+
+  function renderAll() {
+    renderTabs();
+    renderGrid();
   }
 
   function toRoomCoords(clientX, clientY) {
@@ -89,7 +179,6 @@
     return [(clientX - r.left) * 120 / r.width, (clientY - r.top) * 90 / r.height];
   }
 
-  // 小屋拖帽放上去的范围，头顶上方到脚底这一竖列松手都会自动落下。
   function hitRoomDrop(clientX, clientY) {
     const pt = toRoomCoords(clientX, clientY);
     if (!pt || !Nest.creatures) return null;
@@ -126,6 +215,7 @@
   function startDrag(ev, hatId, from) {
     const ic = Nest.hats.sprite(hatId, 'ui');
     if (!ic) return;
+    stage.stopShow(true);
     ghost.width = ic.width;
     ghost.height = ic.height;
     ghost.style.width = `${ic.width * 3}px`;
@@ -203,7 +293,6 @@
     renderGrid();
   }
 
-  // 点身体触发点击动画，按住帽子并拖开四像素才起拖摘帽。
   stageBox.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || drag || pendingGrab) return;
     const hatWho = stage.hitHat(ev.clientX, ev.clientY);
@@ -234,10 +323,19 @@
   window.addEventListener('pointercancel', (ev) => endDrag(ev, true));
   window.addEventListener('blur', () => endDrag(null, true));
 
-  wPrev.onclick = () => { if (page > 0) { page--; renderGrid(); } };
+  wPrev.onclick = () => {
+    if ((pageByTab[curTab] || 0) > 0) {
+      pageByTab[curTab]--;
+      renderGrid();
+    }
+  };
   wNext.onclick = () => {
-    const pages = Math.max(1, Math.ceil((Nest.HAT_LIST || []).length / PER_PAGE));
-    if (page + 1 < pages) { page++; renderGrid(); }
+    const all = curTab === 'hat' ? (Nest.HAT_LIST || []) : shows.tabItems(curTab);
+    const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
+    if ((pageByTab[curTab] || 0) + 1 < pages) {
+      pageByTab[curTab]++;
+      renderGrid();
+    }
   };
 
   function allowOutside(ev) {
@@ -260,22 +358,24 @@
       pendingGrab = null;
       if (drag) endDrag(null, true);
       stage.reset();
+      Nest.gramo?.endPanel?.();
     }
   }, allowOutside);
 
   ui.registerTips({
-    wHeadRow: '挑顶帽子拖到头顶松手就戴上了，不想戴抓帽子拖回格子。',
-    wStageBox: '点身子会搭理你，想摘帽子直接抓头顶往右边拖。',
+    wStageBox: '戳戳它们。',
     wPrev: '上一页。',
     wNext: '下一页。',
   });
 
   bWardrobe.onclick = () => {
     if (!ui.toggleHome(panel)) return;
+    Nest.gramo?.beginPanel?.();
+    stage.reset();
     stage.syncClock();
     stage.playAnim(Nest.fish, 'greet');
     stage.playAnim(Nest.crow, 'greet');
-    renderGrid();
+    renderAll();
   };
 
   Nest.hats.onChange(() => {
@@ -285,8 +385,14 @@
 
   Nest.wardrobe = {
     draw: stage.draw,
-    refresh: renderGrid,
+    refresh: renderAll,
     playAnim: stage.playAnim,
+    playShow: stage.playShow,
+    selectTab(id) {
+      if (!shows.TABS.some((t) => t.id === id)) return;
+      curTab = id;
+      renderAll();
+    },
     tryGrabFromRoom,
     isDragging: () => !!(drag || pendingGrab),
   };

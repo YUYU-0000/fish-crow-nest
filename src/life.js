@@ -430,7 +430,7 @@
     if (alert.drowsy(c)) { Nest.wake.decide(c); return true; }
     if (canStartNap(c)) { c.goNap(); return true; }
     return watchOver(c) || Nest.chores.daytime(c) || Nest.feed?.decide?.(c) || Nest.props.decide(c) || Nest.shineActs.decide(c) ||
-      Nest.acts.idleAction(c) || nestTime(c);
+      Nest.gramo?.decide?.(c) || Nest.acts.idleAction(c) || nestTime(c);
   };
 
   function toBed(c) {

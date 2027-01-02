@@ -10,6 +10,7 @@
   sctx.imageSmoothingEnabled = false;
 
   const stageAnim = { crow: null, fish: null };
+  let itemShow = null;
   const stageSpring = {
     crow: { sq: 0, sqv: 0 },
     fish: { sq: 0, sqv: 0 },
@@ -118,6 +119,11 @@
 
   function playAnim(who, kind, hatId = null, dropDy = -6) {
     if (!who) return;
+    if (itemShow) {
+      seedEase('crow');
+      seedEase('fish');
+      itemShow = null;
+    }
     const isCrow = who === Nest.crow;
     const prev = stageAnim[who.name];
     const isIdleAct = IDLE_ACTS.includes(kind);
@@ -147,7 +153,38 @@
     else if (kind === 'greet' && !isCrow) kickSpring(who, 0.14, 0);
   }
 
+  function playShow(id) {
+    const built = Nest.wardrobeShows?.createShow?.(id, kickSpring);
+    if (!built) return false;
+    seedEase('crow');
+    seedEase('fish');
+    stageAnim.crow = stageAnim.fish = null;
+    nextIdleAt = null;
+    itemShow = { ...built, start: Nest.clock || 0 };
+    return true;
+  }
+
+  function stopShow(snap = false) {
+    if (snap) {
+      itemShow = null;
+      stageAnim.crow = stageAnim.fish = null;
+      stageSpring.crow.sq = stageSpring.crow.sqv = 0;
+      stageSpring.fish.sq = stageSpring.fish.sqv = 0;
+      lastOff.crow.dx = lastOff.crow.dy = 0;
+      lastOff.fish.dx = lastOff.fish.dy = 0;
+      easeOff.crow = easeOff.fish = null;
+      nextIdleAt = null;
+      return;
+    }
+    if (!itemShow) return;
+    seedEase('crow');
+    seedEase('fish');
+    itemShow = null;
+    nextIdleAt = null;
+  }
+
   function reset() {
+    itemShow = null;
     stageAnim.crow = stageAnim.fish = null;
     stageSpring.crow.sq = stageSpring.crow.sqv = 0;
     stageSpring.fish.sq = stageSpring.fish.sqv = 0;
@@ -161,9 +198,8 @@
     nextIdleAt = null;
   }
 
-  // 两只都闲着时每隔五到八秒随机演一个小动作，不连着重复，拖帽子或指着它们时往后推。
   function tickIdle(now) {
-    if (stageAnim.crow || stageAnim.fish || dragFrom || hoverTarget || pointerHover) { nextIdleAt = null; return; }
+    if (itemShow || stageAnim.crow || stageAnim.fish || dragFrom || hoverTarget || pointerHover) { nextIdleAt = null; return; }
     if (nextIdleAt === null) { nextIdleAt = now + 5 + Math.random() * 3; return; }
     if (now < nextIdleAt) return;
     const pool = IDLE_ACTS.filter((k) => k !== lastIdle);
@@ -183,10 +219,34 @@
 
   function evalActor(who, now) {
     const isCrow = who === Nest.crow;
-    const anim = stageAnim[who.name];
     let imgName = isCrow ? 'crow' : 'fish';
     let dx = 0, dy = 0, flip = false, blush = false, heart = null, sigh = null, dropHat = null;
     const bubbles = [];
+
+    if (itemShow) {
+      const t = now - itemShow.start;
+      const st = itemShow.evalActor(who, t);
+      if (st) {
+        imgName = st.imgName || imgName;
+        dx = st.dx || 0;
+        dy = st.dy || 0;
+        flip = !!st.flip;
+        blush = !!st.blush;
+        heart = st.heart || null;
+        sigh = st.sigh || null;
+      }
+      const e = easeOff[who.name];
+      if (e) {
+        const rem = Math.max(0, 1 - e.t / e.dur);
+        dx += Math.round(e.dx * rem);
+        dy += Math.round(e.dy * rem);
+      }
+      lastOff[who.name].dx = dx;
+      lastOff[who.name].dy = dy;
+      return { imgName, dx, dy, flip, blush, heart, sigh, dropHat, bubbles };
+    }
+
+    const anim = stageAnim[who.name];
 
     if (anim) {
       const t = now - anim.start;
@@ -438,13 +498,20 @@
       easeOff[name].t += dt;
       if (easeOff[name].t >= easeOff[name].dur) easeOff[name] = null;
     }
+    if (itemShow && now - itemShow.start >= itemShow.dur) {
+      itemShow = null;
+      nextIdleAt = null;
+    }
     tickIdle(now);
 
     sctx.drawImage(stageBg, 0, 0);
+    const showT = itemShow ? now - itemShow.start : 0;
+    if (itemShow && itemShow.drawBack) itemShow.drawBack(sctx, showT);
     const crowSt = drawActor(Nest.crow, 6, 27, now);
     const fishSt = drawActor(Nest.fish, 24, 28, now);
     drawActorFx(crowSt);
     drawActorFx(fishSt);
+    if (itemShow && itemShow.drawFront) itemShow.drawFront(sctx, showT);
 
     // 小鱼扑亮点时，被盯上的那颗亮点往上一闪躲开，中途被打断也会平滑飘回原处。
     const ch = stageAnim.fish && stageAnim.fish.kind === 'chase' ? now - stageAnim.fish.start : -1;
@@ -488,13 +555,13 @@
     return [(clientX - r.left) * SW / r.width, (clientY - r.top) * SH / r.height];
   }
 
-  // 小舞台点击身体，放帽与摘帽的命中判定。
   function hitCreature(clientX, clientY) {
     const pt = toCoords(clientX, clientY);
     if (!pt) return null;
     const [nx, ny] = pt;
-    if (nx >= 6 && nx <= 21 && ny >= 8 && ny <= 27) return Nest.crow;
-    if (nx >= 24 && nx <= 39 && ny >= 12 && ny <= 28) return Nest.fish;
+    const co = lastOff.crow, fo = lastOff.fish;
+    if (nx >= 6 + co.dx && nx <= 21 + co.dx && ny >= 8 + co.dy && ny <= 27 + co.dy) return Nest.crow;
+    if (nx >= 24 + fo.dx && nx <= 39 + fo.dx && ny >= 12 + fo.dy && ny <= 28 + fo.dy) return Nest.fish;
     return null;
   }
 
@@ -512,14 +579,18 @@
     const pt = toCoords(clientX, clientY);
     if (!pt) return null;
     const [nx, ny] = pt;
-    if (Nest.hats.get(Nest.crow) && nx >= 9 && nx <= 20 && ny >= 7 && ny <= 15) return Nest.crow;
-    if (Nest.hats.get(Nest.fish) && nx >= 25 && nx <= 36 && ny >= 11 && ny <= 19) return Nest.fish;
+    const co = lastOff.crow, fo = lastOff.fish;
+    if (Nest.hats.get(Nest.crow) && nx >= 9 + co.dx && nx <= 20 + co.dx && ny >= 7 + co.dy && ny <= 15 + co.dy) return Nest.crow;
+    if (Nest.hats.get(Nest.fish) && nx >= 25 + fo.dx && nx <= 36 + fo.dx && ny >= 11 + fo.dy && ny <= 19 + fo.dy) return Nest.fish;
     return null;
   }
 
   Nest.wardrobeStage = {
     draw,
     playAnim,
+    playShow,
+    stopShow,
+    currentShow: () => (itemShow ? itemShow.id : null),
     reset,
     clearStaleWear,
     syncClock: () => { lastStageClock = Nest.clock || 0; },
